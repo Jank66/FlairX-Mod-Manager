@@ -1,0 +1,27 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / IDE state
+.vs/
+.vscode/
+*.suo
+*.user
+_ReSharper*/
+*.DotSettings.user
+
+# Things the app writes next to itself at runtime
+ModLibrary/
+rawDump/
+Backups/
+Settings/
+*.log
+
+# WebView2 runtime cache
+*.exe.WebView2/
+*.WebView2/
+
+# OS metadata
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,917 @@
+<UserControl
+    x:Class="FlairX_Mod_Manager.Pages.GameBananaBrowserUserControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
+    xmlns:ctrl="using:FlairX_Mod_Manager.Controls"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style x:Key="NoHoverTileButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="RootGrid" Background="{TemplateBinding Background}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed"/>
+                                    <VisualState x:Name="Disabled"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            Padding="{TemplateBinding Padding}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        
+        <!-- Header with Back button (always visible) -->
+        <Grid Grid.Row="0" Padding="16" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button x:Name="BackButton" Width="48" Height="48" Click="BackButton_Click" VerticalAlignment="Center"
+                        PointerEntered="BackButton_PointerEntered" PointerExited="BackButton_PointerExited">
+                    <FontIcon x:Name="BackIcon" Glyph="&#xE711;" FontSize="20">
+                        <FontIcon.RenderTransform>
+                            <ScaleTransform x:Name="BackIconScale" ScaleX="1" ScaleY="1"/>
+                        </FontIcon.RenderTransform>
+                    </FontIcon>
+                </Button>
+                <TextBlock x:Name="TitleText" Text="Browse GameBanana Mods" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                
+                <!-- Version badge (next to title) -->
+                <Border x:Name="DetailVersionBadge"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8" 
+                        Padding="12,6" 
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="DetailVersionText" FontSize="14" FontWeight="SemiBold"/>
+                </Border>
+                
+                <!-- Installed badge (next to version) -->
+                <Border x:Name="DetailInstalledBadge"
+                        Background="#CC00AA00" 
+                        CornerRadius="8" 
+                        Padding="12,6" 
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="White"/>
+                        <TextBlock x:Name="DetailInstalledBadgeText" Text="Installed" FontSize="14" Foreground="White" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Session widget: profile (click = author's mods) + logout, or just Login -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                <Button x:Name="SessionProfileButton"
+                        Click="SessionProfileButton_Click"
+                        Padding="8,4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PersonPicture x:Name="SessionAvatar" Width="26" Height="26"/>
+                        <TextBlock x:Name="SessionNameText" Text="Login" VerticalAlignment="Center" FontSize="14"/>
+                        <FontIcon x:Name="SessionChevron" Glyph="&#xE70D;" FontSize="10"
+                                  VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+        
+        <!-- Content area -->
+        <Grid Grid.Row="1">
+            <!-- Main content (mods list) -->
+            <Grid x:Name="ModsListGrid">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+            <!-- Search and filters -->
+            <Grid x:Name="FiltersToolbarGrid" Grid.Row="0" Padding="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <!-- Category filter -->
+                <ComboBox x:Name="CategoryFilterComboBox"
+                          Grid.Column="0"
+                          MinWidth="160"
+                          Margin="0,0,12,0"
+                          VerticalAlignment="Bottom"
+                          SelectionChanged="CategoryFilterComboBox_SelectionChanged"/>
+
+                <!-- Sort order (only visible for Character Skins) -->
+                <ComboBox x:Name="SortOrderComboBox"
+                          Grid.Column="2"
+                          MinWidth="160"
+                          Margin="0,0,12,0"
+                          VerticalAlignment="Bottom"
+                          Visibility="Collapsed"
+                          SelectionChanged="SortOrderComboBox_SelectionChanged"/>
+                
+                <AutoSuggestBox x:Name="SearchBox"
+                                Grid.Column="3"
+                                PlaceholderText="Search mods or enter URL/ID..."
+                                QueryIcon="Find"
+                                QuerySubmitted="SearchBox_QuerySubmitted"
+                                TextChanged="SearchBox_TextChanged"/>
+                
+                <!-- Starter Pack button -->
+                <Button x:Name="StarterPackButton"
+                        Grid.Column="4"
+                        Margin="12,0,0,0"
+                        Click="StarterPackButton_Click"
+                        ToolTipService.ToolTip="Download Starter Pack">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                        <TextBlock x:Name="StarterPackButtonText" Text="Starter Pack"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+            
+            <!-- Connection error notification -->
+            <InfoBar x:Name="ConnectionErrorBar"
+                     Grid.Row="1"
+                     Severity="Error"
+                     IsOpen="False"
+                     Margin="16,0,16,8"
+                     IsClosable="True"
+                     Closed="ConnectionErrorBar_Closed">
+                <InfoBar.ActionButton>
+                    <Button x:Name="RetryButton" 
+                            Content="Retry" 
+                            Click="RetryButton_Click"/>
+                </InfoBar.ActionButton>
+            </InfoBar>
+            
+            <!-- Mod unavailable notification -->
+            <InfoBar x:Name="ModUnavailableBar"
+                     Grid.Row="1"
+                     Severity="Warning"
+                     IsOpen="False"
+                     Margin="16,0,16,8"
+                     IsClosable="True"/>
+
+        <!-- Mods grid -->
+        <ScrollViewer x:Name="ModsScrollViewer" Grid.Row="2" Padding="16">
+            <StackPanel>
+                <!-- Loading indicator -->
+                <StackPanel x:Name="LoadingPanel" 
+                            HorizontalAlignment="Center" 
+                            VerticalAlignment="Center"
+                            Spacing="12"
+                            Visibility="Collapsed">
+                    <ProgressBar x:Name="LoadingProgressBar" 
+                                 Width="300" 
+                                 Height="4"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="0"
+                                 IsIndeterminate="True"/>
+                    <TextBlock x:Name="LoadingText" Text="Loading mods..." FontSize="14" Opacity="0.7"/>
+                </StackPanel>
+
+                <!-- Empty state -->
+                <StackPanel x:Name="EmptyPanel"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="12"
+                            Visibility="Collapsed">
+                    <FontIcon Glyph="&#xE8B0;" FontSize="48" Opacity="0.5"/>
+                    <TextBlock x:Name="EmptyText" Text="No mods found" FontSize="16" Opacity="0.7"/>
+                </StackPanel>
+
+                <!-- Mods list -->
+                <GridView x:Name="ModsGridView"
+                          SelectionMode="None"
+                          IsItemClickEnabled="False"
+                          Padding="0,0,0,20">
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource NoHoverTileButtonStyle}"
+                                    Margin="12"
+                                    Click="ModTile_Click"
+                                    Tag="{Binding}"
+                                    PointerEntered="ModTile_PointerEntered"
+                                    PointerExited="ModTile_PointerExited"
+                                    RightTapped="ModTile_RightTapped"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch">
+                                <Button.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Blacklist Author" 
+                                                        Icon="BlockContact"
+                                                        Click="BlacklistAuthor_Click"
+                                                        Tag="{Binding}"/>
+                                        <MenuFlyoutItem Text="Blacklist Mod Name" 
+                                                        Icon="Cancel"
+                                                        Click="BlacklistModName_Click"
+                                                        Tag="{Binding}"/>
+                                    </MenuFlyout>
+                                </Button.ContextFlyout>
+                                <Border x:Name="TileBorder"
+                                        CornerRadius="8"
+                                        Height="357"
+                                        Width="277"
+                                        Padding="0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        
+                                        <!-- Full Image Background -->
+                                        <Image Grid.Row="0" Grid.RowSpan="2"
+                                               Source="{Binding ImageSource}" 
+                                               Stretch="UniformToFill"
+                                               VerticalAlignment="Center"
+                                               HorizontalAlignment="Center"
+                                               Opacity="{Binding ImageOpacity}"/>
+                                        
+                                        <!-- Installed badge -->
+                                        <Border Grid.Row="0"
+                                                Background="#CC00AA00" 
+                                                CornerRadius="4" 
+                                                Padding="8,4" 
+                                                Margin="8"
+                                                HorizontalAlignment="Right" 
+                                                VerticalAlignment="Top"
+                                                Visibility="{Binding IsInstalledVisibility}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="White"/>
+                                                <TextBlock Text="{Binding InstalledText}" FontSize="12" Foreground="White" FontWeight="SemiBold"/>
+                                            </StackPanel>
+                                        </Border>
+                                        
+                                        <!-- Description Section -->
+                                        <Grid Grid.Row="1"
+                                              Height="80"
+                                              CornerRadius="0,0,7,7">
+                                            <Border Background="{ThemeResource TileCaptionAcrylicBrush}" 
+                                                    CornerRadius="0,0,7,7"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Stretch" />
+                                            <Grid Padding="12,8">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="*"/>
+                                                </Grid.RowDefinitions>
+                                                
+                                                <TextBlock Grid.Row="0"
+                                                           Text="{Binding Name}" 
+                                                           FontWeight="Bold" 
+                                                           FontSize="14" 
+                                                           Foreground="{ThemeResource TileCaptionForeground}" 
+                                                           TextTrimming="CharacterEllipsis" 
+                                                           TextWrapping="NoWrap"
+                                                           MaxLines="1"
+                                                           ToolTipService.ToolTip="{Binding Name}"/>
+                                                <TextBlock Grid.Row="1"
+                                                           Text="{Binding AuthorName}" 
+                                                           FontSize="12"
+                                                           Foreground="{ThemeResource TileCaptionForeground}"
+                                                           Opacity="0.7"
+                                                           Margin="0,4,0,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                
+                                                <!-- Stats and dates in bottom -->
+                                                <Grid Grid.Row="2" VerticalAlignment="Bottom">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    
+                                                    <!-- Dates on left -->
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6">
+                                                            <Run Text="📅"/>
+                                                            <Run Text="{Binding DateAddedFormatted}"/>
+                                                        </TextBlock>
+                                                        <TextBlock FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6" Visibility="{Binding HasUpdate}">
+                                                            <Run Text="🔄"/>
+                                                            <Run Text="{Binding DateUpdatedFormatted}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    
+                                                    <!-- Stats on right -->
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <FontIcon Glyph="&#xE8E1;" FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6"/>
+                                                            <TextBlock Text="{Binding LikeCountFormatted}" FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6"/>
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <FontIcon Glyph="&#xE890;" FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6"/>
+                                                            <TextBlock Text="{Binding ViewCountFormatted}" FontSize="10" Foreground="{ThemeResource TileCaptionForeground}" Opacity="0.6"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Grid>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                
+                <!-- Load More Button for Main View (Search/Browse) -->
+                <Button x:Name="LoadMoreMainModsButton"
+                        HorizontalAlignment="Center"
+                        Margin="0,20,0,12"
+                        Padding="24,12"
+                        Visibility="Collapsed"
+                        Click="LoadMoreMainModsButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                        <TextBlock x:Name="LoadMoreMainButtonText" Text="Load More" FontSize="14"/>
+                    </StackPanel>
+                </Button>
+                
+                <!-- Load More Button for Author Mods -->
+                <Button x:Name="LoadMoreAuthorModsButton"
+                        HorizontalAlignment="Center"
+                        Margin="0,20,0,12"
+                        Padding="24,12"
+                        Visibility="Collapsed"
+                        Click="LoadMoreAuthorModsButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                        <TextBlock x:Name="LoadMoreButtonText" Text="Load More" FontSize="14"/>
+                    </StackPanel>
+                </Button>
+                
+                <!-- Loading Progress Bar -->
+                <ProgressBar x:Name="LoadMoreProgressBar"
+                             IsIndeterminate="True"
+                             Visibility="Collapsed"
+                             Width="300"
+                             Margin="0,0,0,60"
+                             HorizontalAlignment="Center"/>
+            </StackPanel>
+        </ScrollViewer>
+
+
+            </Grid>
+        
+            <!-- Details panel (full view) - vertical layout like ModDetailUserControl -->
+            <Grid x:Name="DetailsPanel" 
+                  Visibility="Collapsed">
+                <ScrollViewer x:Name="DetailsScrollViewer" VerticalScrollBarVisibility="Auto" Padding="0,0,0,12">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="8*" MaxWidth="1000"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="1" Spacing="4" Margin="0,24,0,24">
+                        
+                        <!-- 1. Author and Category Section -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Author Card -->
+                            <Border Grid.Column="0" 
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" 
+                                    BorderThickness="1" 
+                                    CornerRadius="8" 
+                                    Padding="16" 
+                                    Margin="0,0,4,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <!-- Avatar -->
+                                    <Border Grid.Column="0" Width="48" Height="48"
+                                            CornerRadius="8"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="2"
+                                            PointerEntered="AuthorAvatar_PointerEntered"
+                                            PointerExited="AuthorAvatar_PointerExited"
+                                            Tapped="AuthorProfile_Tapped"
+                                            Background="Transparent"
+                                            VerticalAlignment="Center">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform x:Name="DetailAuthorAvatarScale" 
+                                                          ScaleX="1" ScaleY="1"
+                                                          CenterX="24" CenterY="24"/>
+                                        </Border.RenderTransform>
+                                        <Border CornerRadius="6" Margin="2">
+                                            <Image x:Name="DetailAuthorAvatar" Stretch="UniformToFill"/>
+                                        </Border>
+                                    </Border>
+                                    
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="DetailAuthorLabel" Text="Author" FontWeight="SemiBold" FontSize="14"/>
+                                        <TextBlock x:Name="DetailAuthor" FontSize="12" Opacity="0.7" Margin="0,2,0,0" Tapped="AuthorProfile_Tapped"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <HyperlinkButton x:Name="DetailAuthorProfileLink" 
+                                                            FontSize="11"
+                                                            Padding="0"
+                                                            Margin="0"
+                                                            Click="DetailAuthorProfileLink_Click">
+                                                <TextBlock x:Name="DetailViewProfileText" Text="View Profile"/>
+                                            </HyperlinkButton>
+                                            <TextBlock Text="|" FontSize="11" Opacity="0.5" VerticalAlignment="Center"/>
+                                            <HyperlinkButton x:Name="DetailAuthorModsLink" 
+                                                            FontSize="11"
+                                                            Padding="0"
+                                                            Margin="0"
+                                                            Click="DetailAuthorModsLink_Click">
+                                                <TextBlock x:Name="DetailViewAuthorModsText" Text="View All Author's Mods"/>
+                                            </HyperlinkButton>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            
+                            <!-- Category Card -->
+                            <Border Grid.Column="1" 
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" 
+                                    BorderThickness="1" 
+                                    CornerRadius="8" 
+                                    Padding="16" 
+                                    Margin="4,0,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <!-- Category Icon with hover effect -->
+                                    <Border Grid.Column="0" Width="48" Height="48"
+                                            CornerRadius="8"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="2"
+                                            PointerEntered="CategoryIcon_PointerEntered"
+                                            PointerExited="CategoryIcon_PointerExited"
+                                            Background="Transparent"
+                                            VerticalAlignment="Center">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform x:Name="DetailCategoryIconScale" 
+                                                          ScaleX="1" ScaleY="1"
+                                                          CenterX="24" CenterY="24"/>
+                                        </Border.RenderTransform>
+                                        <Border CornerRadius="6" Margin="2">
+                                            <Image x:Name="DetailCategoryIcon" Stretch="UniformToFill"/>
+                                        </Border>
+                                    </Border>
+                                    
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="DetailCategoryLabel" Text="Category" FontWeight="SemiBold" FontSize="14"/>
+                                        <TextBlock x:Name="DetailCategory" FontSize="12" Opacity="0.7" Margin="0,2,0,0"/>
+                                        <HyperlinkButton x:Name="DetailCategoryLink"
+                                                        FontSize="11"
+                                                        Padding="0"
+                                                        Margin="0,2,0,0"
+                                                        Click="DetailCategoryLink_Click">
+                                            <TextBlock x:Name="DetailCategoryViewText" Text="View Category"/>
+                                        </HyperlinkButton>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        
+                        <!-- 2. Preview Section Header with Navigation -->
+                        <Grid Margin="0,12,0,12">
+                            <!-- Left Navigation Button -->
+                            <Border x:Name="DetailPrevImageButton" Width="36" Height="36" 
+                                    VerticalAlignment="Center" HorizontalAlignment="Left"
+                                    Visibility="Collapsed"
+                                    CornerRadius="8"
+                                    Background="{ThemeResource LauncherAcrylicBrush}"
+                                    PointerPressed="DetailPrevImageButton_Click">
+                                <FontIcon Glyph="&#xE76B;" FontSize="14" 
+                                          Foreground="{ThemeResource ButtonForeground}" 
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            
+                            <!-- Preview Header (centered) -->
+                            <TextBlock x:Name="DetailPreviewHeader" Text="Preview" FontSize="20" FontWeight="SemiBold" 
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            
+                            <!-- Right Navigation Button -->
+                            <Border x:Name="DetailNextImageButton" Width="36" Height="36" 
+                                    VerticalAlignment="Center" HorizontalAlignment="Right"
+                                    Visibility="Collapsed"
+                                    CornerRadius="8"
+                                    Background="{ThemeResource LauncherAcrylicBrush}"
+                                    PointerPressed="DetailNextImageButton_Click">
+                                <FontIcon Glyph="&#xE76C;" FontSize="14" 
+                                          Foreground="{ThemeResource ButtonForeground}" 
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        
+                        <!-- Image section -->
+                        <Grid Margin="0,0,0,24">
+                            <!-- Image container with fixed height -->
+                            <Grid Height="600" MaxWidth="1000" HorizontalAlignment="Center">
+                            <!-- Coordinate field for tilt -->
+                            <Grid x:Name="DetailImageCoordinateField" 
+                                  Background="Transparent"
+                                  PointerEntered="DetailImageCoordinateField_PointerEntered"
+                                  PointerExited="DetailImageCoordinateField_PointerExited"
+                                  PointerMoved="DetailImageCoordinateField_PointerMoved"
+                                  PointerPressed="DetailImageCoordinateField_PointerPressed"/>
+                            
+                            <!-- Content with tilt animation -->
+                            <Grid x:Name="DetailImageContentRoot" Margin="20" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <!-- Detail Image Loading Progress Bar -->
+                                <ProgressBar x:Name="DetailImageLoadingBar"
+                                             Minimum="0" Maximum="100" Value="0"
+                                             Width="200"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             Visibility="Collapsed"/>
+                                <Border x:Name="DetailImageBorder" CornerRadius="12" Opacity="0">
+                                    <Border CornerRadius="8">
+                                        <Image x:Name="DetailImage" Stretch="Uniform"/>
+                                    </Border>
+                                </Border>
+                            </Grid>
+                            </Grid>
+                            
+                            <!-- Image Counter -->
+                            <Border Background="{ThemeResource LauncherAcrylicBrush}" 
+                                    CornerRadius="12" Padding="8,4" 
+                                    VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                    Margin="0,0,0,40"
+                                    x:Name="DetailImageCounterBorder" Visibility="Collapsed">
+                                <TextBlock x:Name="DetailImageCounterText" Text="1 / 1" FontSize="12" 
+                                           Foreground="{ThemeResource ButtonForeground}"/>
+                            </Border>
+                        </Grid>
+                        
+                        <!-- 3. Description Section -->
+                        <TextBlock x:Name="DetailDescriptionTitle" Text="Description" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" 
+                                BorderThickness="1" 
+                                CornerRadius="8" 
+                                Padding="16" 
+                                Margin="0,0,0,12">
+                            <StackPanel Spacing="12">
+                                <ScrollViewer x:Name="DetailDescriptionScrollViewer" 
+                                              MaxHeight="400" 
+                                              VerticalScrollBarVisibility="Auto"
+                                              SizeChanged="DetailDescriptionScrollViewer_SizeChanged">
+                                    <ctk:MarkdownTextBlock x:Name="DetailDescriptionMarkdown"
+                                                          Loaded="DetailDescriptionMarkdown_Loaded"/>
+                                </ScrollViewer>
+                                
+                                <!-- Load Images button — visible only when description has images -->
+                                <Button x:Name="LoadImagesButton"
+                                        Visibility="Collapsed"
+                                        HorizontalAlignment="Stretch"
+                                        Click="LoadImagesButton_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon x:Name="LoadImagesIcon" Glyph="&#xEB9F;" FontSize="16"/>
+                                        <TextBlock x:Name="LoadImagesButtonText" Text="Load Images" FontSize="14"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- 4. Files Section -->
+                        <TextBlock x:Name="DetailFilesTitle" Text="Files" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,12"/>
+                        
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" 
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" 
+                                BorderThickness="1" 
+                                CornerRadius="8" 
+                                Padding="8" 
+                                Margin="0,0,0,12">
+                            <ListView x:Name="DetailFilesList" 
+                                      SelectionMode="None"
+                                      MaxHeight="300">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Padding="12,8">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                
+                                                <TextBlock Grid.Row="0" Text="{Binding FileName}" FontWeight="SemiBold"/>
+                                                <TextBlock Grid.Row="1" Text="{Binding Description}" 
+                                                           TextWrapping="Wrap" 
+                                                           Opacity="0.7" 
+                                                           FontSize="12"
+                                                           Margin="0,4,0,0"
+                                                           Visibility="{Binding HasDescription}"/>
+                                                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
+                                                    <TextBlock FontSize="12" Opacity="0.6">
+                                                        <Run Text="{Binding SizeLabel}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding FileSizeFormatted}"/>
+                                                    </TextBlock>
+                                                    <TextBlock FontSize="12" Opacity="0.6">
+                                                        <Run Text="{Binding DownloadsLabel}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding DownloadCountFormatted}"/>
+                                                    </TextBlock>
+                                                    <TextBlock FontSize="12" Opacity="0.6">
+                                                        <Run Text="{Binding AddedLabel}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding DateAddedFormatted}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Border>
+                        
+                        <!-- 5. Action Buttons -->
+                        <Grid Margin="0,12,0,0" HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Main download button -->
+                            <Button x:Name="DetailDownloadButton" 
+                                    Grid.Column="0"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Click="DetailDownloadButton_Click"
+                                    Height="48">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                                    <TextBlock x:Name="DetailDownloadButtonText" Text="Download and Install" FontSize="14" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+                            
+                            <!-- Download Previews button (only visible if mod is installed) -->
+                            <Button x:Name="DetailDownloadPreviewsButton" 
+                                    Grid.Column="2"
+                                    HorizontalAlignment="Stretch"
+                                    Click="DetailDownloadPreviewsButton_Click"
+                                    Height="48"
+                                    Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE91B;" FontSize="16"/>
+                                    <TextBlock x:Name="DetailDownloadPreviewsButtonText" Text="Download Previews" FontSize="14" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+                            
+                            <!-- Open in browser button -->
+                            <Button x:Name="DetailOpenBrowserButton" 
+                                    Grid.Column="4"
+                                    HorizontalAlignment="Stretch"
+                                    Click="DetailOpenBrowserButton_Click"
+                                    Height="48">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE774;" FontSize="16"/>
+                                    <TextBlock x:Name="DetailOpenBrowserButtonText" Text="Open in Browser" FontSize="14" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        
+                        <!-- 6. Show Comments Button -->
+                        <Button x:Name="ShowCommentsButton"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,12,0,0"
+                                Height="48"
+                                Visibility="Collapsed"
+                                Click="ShowCommentsButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="ShowCommentsIcon" Glyph="&#xE8F2;" FontSize="16"/>
+                                <TextBlock x:Name="ShowCommentsButtonText" Text="Show Comments" FontSize="14"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- 7. Comments Section -->
+                        <StackPanel x:Name="CommentsSection" Visibility="Collapsed" Margin="0,4,0,0">
+
+                            <!-- Comments loading indicator -->
+                            <StackPanel x:Name="CommentsLoadingPanel"
+                                        HorizontalAlignment="Center"
+                                        Spacing="12"
+                                        Margin="0,16,0,16"
+                                        Visibility="Collapsed">
+                                <ProgressRing IsActive="True" Width="36" Height="36"/>
+                                <TextBlock x:Name="CommentsLoadingText" Text="Loading comments..." FontSize="14" Opacity="0.7"/>
+                            </StackPanel>
+
+                            <!-- Comments error / empty -->
+                            <TextBlock x:Name="CommentsErrorText"
+                                       FontSize="14" Opacity="0.6"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       MaxWidth="560"
+                                       Margin="0,16,0,8"
+                                       Visibility="Collapsed"/>
+
+                            <Button x:Name="CommentsLoginButton"
+                                    Content="Login"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,16"
+                                    Visibility="Collapsed"
+                                    Click="CommentsLoginButton_Click"/>
+
+                            <!-- Comments list -->
+                            <ItemsControl x:Name="CommentsList">
+                                <ItemsControl.ItemTemplate>                                    <DataTemplate>
+                                        <!-- Top-level comment card -->
+                                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="16"
+                                                Margin="0,0,0,8">
+                                            <StackPanel Spacing="0">
+
+                                                <!-- Comment header + body -->
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="12"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <!-- Avatar -->
+                                                    <Border Grid.Column="0"
+                                                            Width="36" Height="36"
+                                                            CornerRadius="6"
+                                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                            BorderThickness="1"
+                                                            VerticalAlignment="Top">
+                                                        <Border CornerRadius="5" Margin="1">
+                                                            <Image Source="{Binding AvatarSource}" Stretch="UniformToFill"/>
+                                                        </Border>
+                                                    </Border>
+
+                                                    <!-- Author + date + body -->
+                                                    <StackPanel Grid.Column="2" Spacing="4">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding AuthorName}"
+                                                                       FontWeight="SemiBold"
+                                                                       FontSize="13"
+                                                                       VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding DateFormatted}"
+                                                                       FontSize="11"
+                                                                       Opacity="0.45"
+                                                                       VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Body}"
+                                                                   FontSize="13"
+                                                                   TextWrapping="Wrap"
+                                                                   Opacity="0.85"
+                                                                   LineHeight="20"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <!-- Replies -->
+                                                <ItemsControl ItemsSource="{Binding Replies}"
+                                                              Visibility="{Binding RepliesVisibility}"
+                                                              Margin="48,12,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,8">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="10"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <!-- Reply avatar (smaller) -->
+                                                                <Border Grid.Column="0"
+                                                                        Width="28" Height="28"
+                                                                        CornerRadius="5"
+                                                                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                                        BorderThickness="1"
+                                                                        VerticalAlignment="Top">
+                                                                    <Border CornerRadius="4" Margin="1">
+                                                                        <Image Source="{Binding AvatarSource}" Stretch="UniformToFill"/>
+                                                                    </Border>
+                                                                </Border>
+
+                                                                <!-- Reply content -->
+                                                                <StackPanel Grid.Column="2" Spacing="3">
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Grid.Column="0"
+                                                                                   Text="{Binding AuthorName}"
+                                                                                   FontWeight="SemiBold"
+                                                                                   FontSize="12"
+                                                                                   VerticalAlignment="Center"/>
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="{Binding DateFormatted}"
+                                                                                   FontSize="10"
+                                                                                   Opacity="0.45"
+                                                                                   VerticalAlignment="Center"/>
+                                                                    </Grid>
+                                                                    <TextBlock Text="{Binding Body}"
+                                                                               FontSize="12"
+                                                                               TextWrapping="Wrap"
+                                                                               Opacity="0.8"
+                                                                               LineHeight="18"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Load More Comments button -->
+                            <Button x:Name="CommentsLoadMoreButton"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,8,0,0"
+                                    Visibility="Collapsed"
+                                    Click="LoadMoreComments_Click">
+                                <TextBlock Text="Load More"/>
+                            </Button>
+
+                        </StackPanel>
+
+                        <!-- Loading indicator -->
+                        <StackPanel x:Name="DetailLoadingPanel" 
+                                    HorizontalAlignment="Center" 
+                                    Spacing="12"
+                                    Margin="0,24,0,0"
+                                    Visibility="Collapsed">
+                            <ProgressRing IsActive="True" Width="48" Height="48"/>
+                            <TextBlock Text="Loading details..." FontSize="14" Opacity="0.7"/>
+                        </StackPanel>
+                        
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
