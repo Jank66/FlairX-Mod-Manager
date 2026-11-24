@@ -130,9 +130,7 @@ namespace FlairX_Mod_Manager
                     return null;
                 }
 
-                var zipAsset = assets.FirstOrDefault(a =>
-                    a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
-                    a.Url.Contains(".zip", StringComparison.OrdinalIgnoreCase));
+                var zipAsset = assets.FirstOrDefault(IsUpdateZipAsset);
                 if (zipAsset == null)
                 {
                     Logger.LogWarning("No .zip download asset found");
@@ -184,6 +182,26 @@ namespace FlairX_Mod_Manager
                 return null;
             }
 #endif
+        }
+
+        private static bool IsUpdateZipAsset(ReleaseAsset asset)
+        {
+            // A checksum asset is often named "Something.zip.sha256" or has a
+            // ".zip.sha256" URL. Never treat that as the update archive.
+            if (asset.Name.Contains("sha256", StringComparison.OrdinalIgnoreCase) ||
+                asset.Name.Contains("checksum", StringComparison.OrdinalIgnoreCase) ||
+                asset.Url.Contains(".sha256", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (asset.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var path = asset.Url.Split('?')[0].Split('#')[0];
+            return path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string? ExtractSha256(string? text)
