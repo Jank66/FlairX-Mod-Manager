@@ -12,12 +12,14 @@ namespace FlairX_Mod_Manager.Dialogs
         private TextBlock _statusText;
         private string _downloadUrl;
         private string _latestVersion;
+        private string? _sha256;
         private bool _clearSettings;
 
-        public ManagerUpdateDialog(string latestVersion, string downloadUrl, string changelog = "", bool forceUpdate = false, bool clearSettings = false)
+        public ManagerUpdateDialog(string latestVersion, string downloadUrl, string changelog = "", bool forceUpdate = false, bool clearSettings = false, string? sha256 = null)
         {
             _latestVersion = latestVersion;
             _downloadUrl = downloadUrl;
+            _sha256 = sha256;
             _clearSettings = clearSettings;
 
             var lang = SharedUtilities.LoadLanguageDictionary();
@@ -111,7 +113,7 @@ namespace FlairX_Mod_Manager.Dialogs
                     });
 
                     var success = await UpdateChecker.DownloadAndInstallUpdateAsync(_downloadUrl, progress,
-                        clearSettings: _clearSettings);
+                        clearSettings: _clearSettings, expectedSha256: _sha256);
 
                     if (!success)
                     {

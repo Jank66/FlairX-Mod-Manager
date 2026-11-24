@@ -1,17 +1,24 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace FlairX_Mod_Manager
 {
     public class UpdateChecker
     {
-        private const string GITHUB_REPO_OWNER = "Jank8";
-        private const string GITHUB_REPO_NAME = "FlairX-Mod-Manager";
+        // GitLab is the active update source. GitHub is disabled while the
+        // Jank8 GitHub account is suspended; the old implementation is kept
+        // under GITHUB_UPDATER_ENABLED at the bottom of this file.
+        private const string GITLAB_PROJECT = "Jank8%2Fflairx-mod-manager";
+        private const string GITLAB_RELEASES_URL =
+            "https://gitlab.com/api/v4/projects/" + GITLAB_PROJECT + "/releases?per_page=1";
         
         private static readonly HttpClient _httpClient = CreateHttpClient();
 
@@ -29,37 +36,45 @@ namespace FlairX_Mod_Manager
             };
             
             client.DefaultRequestHeaders.Add("User-Agent", $"Mozilla/5.0 (Windows NT 10.0; Win64; x64) FlairX-Mod-Manager/{AppConstants.APP_VERSION}");
-            client.DefaultRequestHeaders.Add("Accept", "application/vnd.github.v3+json");
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
             
             return client;
         }
 
-        public static async Task<(bool updateAvailable, string latestVersion, string downloadUrl, string changelog)?> CheckForUpdatesAsync()
+        private sealed record ReleaseAsset(string Name, string Url);
+
+        public static async Task<(bool updateAvailable, string latestVersion, string downloadUrl, string changelog, string? sha256)?> CheckForUpdatesAsync()
         {
-            Logger.LogInfo("=== UPDATE CHECK STARTED ===");
+#if GITHUB_UPDATER_ENABLED
+            return await CheckForUpdatesFromGitHubAsync();
+#else
+            Logger.LogInfo("=== UPDATE CHECK STARTED (GitLab) ===");
             try
             {
-                var url = $"https://api.github.com/repos/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest";
-                Logger.LogInfo($"Checking for updates at: {url}");
-                
-                var response = await _httpClient.GetStringAsync(url);
-                Logger.LogInfo($"Received response from GitHub API");
-                
+                Logger.LogInfo($"Checking for updates at: {GITLAB_RELEASES_URL}");
+
+                var response = await _httpClient.GetStringAsync(GITLAB_RELEASES_URL);
                 using var doc = JsonDocument.Parse(response);
                 var root = doc.RootElement;
-                
-                // Use tag_name for version
-                string? versionSource = root.GetProperty("tag_name").GetString();
+
+                if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
+                {
+                    Logger.LogWarning("GitLab returned no releases");
+                    return null;
+                }
+
+                var release = root[0];
+                string? versionSource = release.TryGetProperty("tag_name", out var tagElement)
+                    ? tagElement.GetString()
+                    : null;
                 Logger.LogInfo($"Latest release tag: {versionSource}");
-                
+
                 if (string.IsNullOrEmpty(versionSource))
                 {
                     Logger.LogWarning("Release tag is empty");
                     return null;
                 }
-                
-                // Extract version number from name or tag
-                // Supports formats: "3.0.0", "v3.0.0", "Release 3.0.0"
+
                 var latestVersion = ExtractVersionFromTag(versionSource);
                 if (string.IsNullOrEmpty(latestVersion))
                 {
@@ -67,59 +82,95 @@ namespace FlairX_Mod_Manager
                     return null;
                 }
                 Logger.LogInfo($"Extracted version: {latestVersion}");
-                
-                // Get changelog from body
+
                 string changelog = "";
-                if (root.TryGetProperty("body", out var bodyElement))
+                if (release.TryGetProperty("description", out var descriptionElement))
                 {
-                    changelog = bodyElement.GetString() ?? "";
+                    changelog = descriptionElement.GetString() ?? "";
                     Logger.LogInfo($"Changelog length: {changelog.Length} characters");
                 }
-                
-                // Get download URL for .zip asset
-                string? downloadUrl = null;
-                if (root.TryGetProperty("assets", out var assets))
+
+                var assets = new List<ReleaseAsset>();
+                if (release.TryGetProperty("assets", out var assetsElement) &&
+                    assetsElement.TryGetProperty("links", out var linksElement) &&
+                    linksElement.ValueKind == JsonValueKind.Array)
                 {
-                    Logger.LogInfo($"Found {assets.GetArrayLength()} assets");
-                    foreach (var asset in assets.EnumerateArray())
+                    foreach (var link in linksElement.EnumerateArray())
                     {
-                        var name = asset.GetProperty("name").GetString();
-                        Logger.LogInfo($"Asset: {name}");
-                        if (name?.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) == true)
+                        var name = link.TryGetProperty("name", out var nameElement)
+                            ? nameElement.GetString() ?? ""
+                            : "";
+                        var url = link.TryGetProperty("direct_asset_url", out var directElement)
+                            ? directElement.GetString()
+                            : null;
+                        if (string.IsNullOrWhiteSpace(url) &&
+                            link.TryGetProperty("url", out var urlElement))
                         {
-                            downloadUrl = asset.GetProperty("browser_download_url").GetString();
-                            Logger.LogInfo($"Found .zip asset: {downloadUrl}");
-                            break;
+                            url = urlElement.GetString();
                         }
+
+                        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
+                        {
+                            continue;
+                        }
+
+                        if (Uri.TryCreate(url, UriKind.Relative, out _))
+                        {
+                            url = new Uri(new Uri("https://gitlab.com"), url).ToString();
+                        }
+
+                        Logger.LogInfo($"Release asset: {name} -> {url}");
+                        assets.Add(new ReleaseAsset(name, url));
                     }
                 }
-                else
+
+                if (assets.Count == 0)
                 {
-                    Logger.LogWarning("No assets found in release");
-                }
-                
-                if (string.IsNullOrEmpty(downloadUrl))
-                {
-                    Logger.LogWarning("No .zip download URL found");
+                    Logger.LogWarning("No release asset links found");
                     return null;
                 }
-                
-                // Compare versions
+
+                var zipAsset = assets.FirstOrDefault(a =>
+                    a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                    a.Url.Contains(".zip", StringComparison.OrdinalIgnoreCase));
+                if (zipAsset == null)
+                {
+                    Logger.LogWarning("No .zip download asset found");
+                    return null;
+                }
+
+                var shaAsset = assets.FirstOrDefault(a =>
+                    a.Name.Contains("sha256", StringComparison.OrdinalIgnoreCase) ||
+                    a.Url.Contains(".sha256", StringComparison.OrdinalIgnoreCase) ||
+                    a.Name.Contains("checksum", StringComparison.OrdinalIgnoreCase));
+
+                var sha256 = shaAsset != null
+                    ? ExtractSha256ForFile(await _httpClient.GetStringAsync(shaAsset.Url), zipAsset.Name)
+                    : ExtractSha256(changelog);
+
+                if (string.IsNullOrEmpty(sha256))
+                {
+                    Logger.LogError("No SHA-256 checksum found for the update ZIP; refusing the update. " +
+                                    "Publish a .sha256 sidecar asset or put the hash in the release description.");
+                    return null;
+                }
+
+                Logger.LogInfo($"Update SHA-256: {sha256[..12]}...");
+
                 var updateAvailable = IsNewerVersion(AppConstants.APP_VERSION, latestVersion);
                 Logger.LogInfo($"Current version: {AppConstants.APP_VERSION}, Latest version: {latestVersion}, Update available: {updateAvailable}");
-                
-                return (updateAvailable, latestVersion, downloadUrl, changelog);
+
+                return (updateAvailable, latestVersion, zipAsset.Url, changelog, sha256);
             }
             catch (HttpRequestException ex)
             {
-                // Log detailed information about the HTTP error
                 var innerMessage = ex.InnerException?.Message ?? "No inner exception";
                 Logger.LogError($"HTTP error checking for updates: {ex.Message} | Inner: {innerMessage} | StatusCode: {ex.StatusCode}", ex);
                 return null;
             }
             catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
             {
-                Logger.LogError($"Timeout while checking for updates (2 min limit exceeded)", ex);
+                Logger.LogError("Timeout while checking for updates (2 min limit exceeded)", ex);
                 return null;
             }
             catch (JsonException ex)
@@ -129,11 +180,39 @@ namespace FlairX_Mod_Manager
             }
             catch (Exception ex)
             {
-                // Log the full exception chain for debugging SSL/network issues
-                var fullError = ex.ToString();
-                Logger.LogError($"Unexpected error checking for updates: {ex.Message} | Full: {fullError}", ex);
+                Logger.LogError($"Unexpected error checking for updates: {ex.Message} | Full: {ex}", ex);
                 return null;
             }
+#endif
+        }
+
+        private static string? ExtractSha256(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            var match = Regex.Match(text, @"(?i)\b(?:sha256[:\s]*)?([a-f0-9]{64})\b");
+            return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
+        }
+
+        private static string? ExtractSha256ForFile(string checksums, string fileName)
+        {
+            foreach (var line in checksums.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (line.Contains(fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var hash = ExtractSha256(line);
+                    if (!string.IsNullOrEmpty(hash))
+                    {
+                        return hash;
+                    }
+                }
+            }
+
+            // A checksum file with a single hash and no filename is still valid.
+            return ExtractSha256(checksums);
         }
 
         private static string? ExtractVersionFromTag(string tag)
@@ -187,7 +266,7 @@ namespace FlairX_Mod_Manager
             }
         }
 
-        public static async Task<bool> DownloadAndInstallUpdateAsync(string downloadUrl, IProgress<int>? progress = null, bool clearSettings = false)
+        public static async Task<bool> DownloadAndInstallUpdateAsync(string downloadUrl, IProgress<int>? progress = null, bool clearSettings = false, string? expectedSha256 = null)
         {
             try
             {
@@ -228,6 +307,22 @@ namespace FlairX_Mod_Manager
                 }
                 
                 Logger.LogInfo("Download completed, extracting update...");
+
+                if (!string.IsNullOrWhiteSpace(expectedSha256))
+                {
+                    var actualSha256 = await ComputeSha256Async(archivePath);
+                    if (!actualSha256.Equals(expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException(
+                            $"Update archive SHA-256 mismatch. Expected {expectedSha256}, got {actualSha256}.");
+                    }
+
+                    Logger.LogInfo("Update archive SHA-256 verified");
+                }
+                else
+                {
+                    Logger.LogWarning("Update archive has no SHA-256 checksum; verification was skipped");
+                }
                 
                 // Extract to temp directory using SharpSevenZip
                 var extractPath = Path.Combine(tempDir, "extracted");
@@ -361,9 +456,111 @@ rmdir /s /q ""{tempDir}""
             }
         }
 
+        private static async Task<string> ComputeSha256Async(string filePath)
+        {
+            await using var stream = File.OpenRead(filePath);
+            var hash = await SHA256.HashDataAsync(stream);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+
         public static string GetCurrentVersion()
         {
             return AppConstants.APP_VERSION_DISPLAY;
         }
+
+#if GITHUB_UPDATER_ENABLED
+        // GitHub updater kept for when the account is restored. Define
+        // GITHUB_UPDATER_ENABLED and route CheckForUpdatesAsync here to use it.
+        private const string GITHUB_REPO_OWNER = "Jank8";
+        private const string GITHUB_REPO_NAME = "FlairX-Mod-Manager";
+
+        private static async Task<(bool updateAvailable, string latestVersion, string downloadUrl, string changelog, string? sha256)?> CheckForUpdatesFromGitHubAsync()
+        {
+            try
+            {
+                var url = $"https://api.github.com/repos/{GITHUB_REPO_OWNER}/{GITHUB_REPO_NAME}/releases/latest";
+                Logger.LogInfo($"Checking for updates at: {url}");
+
+                var response = await _httpClient.GetStringAsync(url);
+                using var doc = JsonDocument.Parse(response);
+                var root = doc.RootElement;
+
+                var versionSource = root.GetProperty("tag_name").GetString();
+                if (string.IsNullOrEmpty(versionSource))
+                {
+                    return null;
+                }
+
+                var latestVersion = ExtractVersionFromTag(versionSource);
+                if (string.IsNullOrEmpty(latestVersion))
+                {
+                    return null;
+                }
+
+                var changelog = root.TryGetProperty("body", out var bodyElement)
+                    ? bodyElement.GetString() ?? ""
+                    : "";
+
+                ReleaseAsset? zipAsset = null;
+                ReleaseAsset? checksumAsset = null;
+                string? digest = null;
+
+                if (root.TryGetProperty("assets", out var assets))
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        var name = asset.GetProperty("name").GetString() ?? "";
+                        var assetUrl = asset.GetProperty("browser_download_url").GetString() ?? "";
+                        if (string.IsNullOrEmpty(assetUrl))
+                        {
+                            continue;
+                        }
+
+                        if (name.Contains("sha256", StringComparison.OrdinalIgnoreCase) ||
+                            name.Contains("checksum", StringComparison.OrdinalIgnoreCase))
+                        {
+                            checksumAsset = new ReleaseAsset(name, assetUrl);
+                        }
+                        else if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        {
+                            zipAsset = new ReleaseAsset(name, assetUrl);
+                            digest = asset.TryGetProperty("digest", out var digestElement)
+                                ? digestElement.GetString()
+                                : null;
+                        }
+                    }
+                }
+
+                if (zipAsset == null)
+                {
+                    Logger.LogWarning("No .zip download asset found");
+                    return null;
+                }
+
+                var sha256 = ExtractSha256(digest);
+                if (string.IsNullOrEmpty(sha256) && checksumAsset != null)
+                {
+                    sha256 = ExtractSha256(await _httpClient.GetStringAsync(checksumAsset.Url));
+                }
+                if (string.IsNullOrEmpty(sha256))
+                {
+                    sha256 = ExtractSha256(changelog);
+                }
+                if (string.IsNullOrEmpty(sha256))
+                {
+                    Logger.LogError("No SHA-256 checksum found for the GitHub update ZIP");
+                    return null;
+                }
+
+                var updateAvailable = IsNewerVersion(AppConstants.APP_VERSION, latestVersion);
+                return (updateAvailable, latestVersion, zipAsset.Url, changelog, sha256);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("GitHub update check failed", ex);
+                return null;
+            }
+        }
+#endif
     }
 }

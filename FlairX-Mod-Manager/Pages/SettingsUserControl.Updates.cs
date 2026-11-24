@@ -49,7 +49,8 @@ namespace FlairX_Mod_Manager.Pages
                     var updateDialog = new FlairX_Mod_Manager.Dialogs.ManagerUpdateDialog(
                         result.Value.latestVersion,
                         result.Value.downloadUrl,
-                        result.Value.changelog
+                        result.Value.changelog,
+                        sha256: result.Value.sha256
                     );
                     updateDialog.XamlRoot = this.XamlRoot;
                     await updateDialog.ShowAsync();
@@ -111,7 +112,8 @@ namespace FlairX_Mod_Manager.Pages
                             result.Value.downloadUrl,
                             result.Value.changelog,
                             forceUpdate: true,
-                            clearSettings: clearSettingsCheckBox.IsChecked == true
+                            clearSettings: clearSettingsCheckBox.IsChecked == true,
+                            sha256: result.Value.sha256
                         );
                         updateDialog.XamlRoot = this.XamlRoot;
                         await updateDialog.ShowAsync();
@@ -134,7 +136,7 @@ namespace FlairX_Mod_Manager.Pages
         {
             var startInfo = new System.Diagnostics.ProcessStartInfo
             {
-                FileName = "https://github.com/Jank8/FlairX-Mod-Manager/issues/new",
+                FileName = "https://gitlab.com/Jank8/flairx-mod-manager/-/issues/new",
                 UseShellExecute = true
             };
             System.Diagnostics.Process.Start(startInfo);
@@ -206,7 +208,7 @@ namespace FlairX_Mod_Manager.Pages
                 stackPanel.Children.Add(new HyperlinkButton
                 {
                     Content = "Jank8",
-                    NavigateUri = new Uri("https://github.com/Jank8"),
+                    NavigateUri = new Uri("https://gitlab.com/Jank8"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     FontSize = 15,
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,

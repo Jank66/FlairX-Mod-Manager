@@ -4,7 +4,7 @@
 
 **Modern mod manager for XXMI-supported games**
 
-[![Version](https://img.shields.io/badge/version-4.2.0-orange)](https://gitlab.com/Jank8/flairx-mod-manager/-/tags)
+[![Version](https://img.shields.io/badge/version-4.2.1-orange)](https://gitlab.com/Jank8/flairx-mod-manager/-/tags)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
@@ -42,8 +42,8 @@ works with a controller. Built with .NET 10 and WinUI 3.
 ## Requirements
 
 - **Windows 11** (recommended) or **Windows 10 22H2**
-- **.NET 10.0.13 Runtime** — automatically installed if missing
-- **Windows App SDK 2.5.1** — automatically installed if missing
+- **.NET 10.0.15 Runtime** — automatically installed if missing
+- **Windows App SDK 2.7.0** — automatically installed if missing
 - 4 GB RAM (8 GB recommended)
 - 1280×720 display resolution
 - 500 MB free disk space
@@ -53,7 +53,7 @@ works with a controller. Built with .NET 10 and WinUI 3.
 1. Download the latest release
 2. Extract files to your desired location
 3. Run `FlairX Mod Manager Launcher.exe`
-4. If .NET 10.0.13 or Windows App SDK 2.5.1 is missing, FlairX will prompt you to install it
+4. If .NET 10.0.15 or Windows App SDK 2.7.0 is missing, FlairX will prompt you to install it
 5. Select your game and start managing mods
 
 ## Quick start
@@ -290,8 +290,8 @@ Correct: `XXMI/GIMI/Mods/Raiden/Outfit_Casual/` — wrong: `XXMI/GIMI/Mods/Chara
 **Prerequisites**
 
 - **Visual Studio 2026** (required for .NET 10 support) or **Visual Studio 2022** with preview .NET 10 SDK
-- **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** (10.0.402 or newer)
-- **[Windows App SDK 2.5.1](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)** (stable release with SemVer)
+- **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** (10.0.404 or newer)
+- **[Windows App SDK 2.7.0](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)** (stable release with SemVer)
 
 > **Important:** .NET 10 is officially supported only in Visual Studio 2026. Visual Studio 2022
 > requires enabling preview .NET SDK support and may have compatibility issues.
@@ -316,11 +316,11 @@ dotnet publish "FlairX-Mod-Manager Launcher/FlairX Mod Manager Launcher.csproj" 
 
 **Key technologies**
 
-- **Microsoft.WindowsAppSDK (2.5.1)** — modern Windows UI
+- **Microsoft.WindowsAppSDK (2.7.0)** — modern Windows UI
 - **CommunityToolkit.WinUI (7.1.2) + controls (8.2.251219)** — UI components
-- **Microsoft.Web.WebView2 (1.0.4314.35)** — GameBanana browser
-- **SharpSevenZip (2.0.128)** — archive extraction
-- **SixLabors.ImageSharp (4.1.3)** — image processing
+- **Microsoft.Web.WebView2 (1.0.4370.26)** — GameBanana browser
+- **SharpSevenZip (2.0.130)** — archive extraction
+- **SixLabors.ImageSharp (4.1.4)** — image processing
 - **NLua (1.7.9)** — Lua scripting
 
 ## Credits

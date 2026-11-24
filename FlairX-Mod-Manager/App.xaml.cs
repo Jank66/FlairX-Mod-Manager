@@ -722,7 +722,8 @@ namespace FlairX_Mod_Manager
                                 var updateDialog = new Dialogs.ManagerUpdateDialog(
                                     updateResult.Value.latestVersion,
                                     updateResult.Value.downloadUrl,
-                                    updateResult.Value.changelog
+                                    updateResult.Value.changelog,
+                                    sha256: updateResult.Value.sha256
                                 );
                                 updateDialog.XamlRoot = mainWindow.Content.XamlRoot;
                                 await FlairX_Mod_Manager.MainWindow.ShowDialogAsync(updateDialog);
