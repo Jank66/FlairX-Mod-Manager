@@ -237,6 +237,10 @@ FlairX supports **29 languages** with automatic detection:
 **Updates**
 
 - Automatic update check on startup
+- Updates are delivered through GitLab
+- Every update ZIP is verified with SHA-256 before installation
+- Existing 4.2.0 installations must install 4.2.1 manually once, because 4.2.0
+  still checks the old GitHub source
 
 ## Folder structure
 
