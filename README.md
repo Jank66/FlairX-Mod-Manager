@@ -4,14 +4,13 @@
 
 **Modern mod manager for XXMI-supported games**
 
-[![Version](https://img.shields.io/badge/version-4.2.1-orange)](https://gitlab.com/Jank8/flairx-mod-manager/-/tags)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
-![.NET](https://img.shields.io/badge/.NET-10-512BD4)
+![.NET](https://img.shields.io/badge/.NET-11-512BD4)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
 
 Manages game modifications across every XXMI-supported game from one window: a mod library that
 stays fast with 1500+ mods, GameBanana built in, preview image tooling, and an in-game overlay that
-works with a controller. Built with .NET 10 and WinUI 3.
+works with a controller. Built with .NET 11 and WinUI 3.
 
 **Repository:** https://gitlab.com/Jank8/flairx-mod-manager
 
@@ -26,7 +25,9 @@ works with a controller. Built with .NET 10 and WinUI 3.
 - Screenshot capture with smart cropping and preview management
 - Game overlay with full controller support (native XInput)
 - 29 languages with specialized font support
-- One-click updates and automatic XXMI framework installation
+- One-click updates and XXMI Launcher download/setup when missing
+- Incremental mod refresh after installs and updates — no full library rescan
+- Self-contained .NET 11 build; no separate .NET runtime install required
 
 ## Supported Games
 
@@ -42,8 +43,8 @@ works with a controller. Built with .NET 10 and WinUI 3.
 ## Requirements
 
 - **Windows 11** (recommended) or **Windows 10 22H2**
-- **.NET 10.0.15 Runtime** — automatically installed if missing
-- **Windows App SDK 2.7.0** — automatically installed if missing
+- **.NET 11** — bundled with the self-contained release; no separate runtime install needed
+- **Windows App SDK 2.7.2** — automatically installed if missing
 - 4 GB RAM (8 GB recommended)
 - 1280×720 display resolution
 - 500 MB free disk space
@@ -51,9 +52,10 @@ works with a controller. Built with .NET 10 and WinUI 3.
 ## Installation
 
 1. Download the latest release
-2. Extract files to your desired location
+2. Extract the ZIP to your desired location, keeping `app\` and
+   `FlairX Mod Manager Launcher.exe` together
 3. Run `FlairX Mod Manager Launcher.exe`
-4. If .NET 10.0.15 or Windows App SDK 2.7.0 is missing, FlairX will prompt you to install it
+4. If Windows App SDK 2.7.2 is missing, FlairX will prompt you to install it
 5. Select your game and start managing mods
 
 ## Quick start
@@ -103,7 +105,8 @@ works with a controller. Built with .NET 10 and WinUI 3.
 - **One-click activation**: toggle a mod by clicking the footer area
 - **Category navigation**: left sidebar with expandable categories
 - **Game selection**: top dropdown for switching between games
-- **Advanced search**: real-time filtering across all mods
+- **Advanced search**: real-time filtering across all mods; the active search
+  survives opening and closing mod details
 - **Multiple view modes**: mods grid, categories grid and table view
 - **Duplicate detection**: identify and manage duplicate mods
 - **Persistent views**: remembers Active/Broken/Outdated filter states
@@ -119,6 +122,8 @@ works with a controller. Built with .NET 10 and WinUI 3.
 
 - **Preview gallery**: navigate through multiple images
 - **Download previews**: fetch preview images from GameBanana for installed mods
+- **Thumbnail stability**: generated thumbnails stay visible after opening and
+  closing mod details
 - **Update monitoring**: track dates and author changes
 - **Author information**: avatar, name and **View Profile** open the creator's GameBanana profile in the built-in browser, using the current session
 - **NSFW control**: per-mod adult content marking
@@ -136,15 +141,17 @@ works with a controller. Built with .NET 10 and WinUI 3.
 - **Installation status**: visual indicators for downloaded mods
 - **Download previews**: fetch preview images for mods in browser or library
 - **NSFW control**: filtering with blur options
-- **Auto-update**: automatically fetch versions, dates and authors on startup (configurable interval: 1–365 days)
+- **Auto-update**: when enabled, fetch versions, dates and authors on startup (configurable interval: 1–365 days)
 
 **Download system:**
 
 - **Flexible options**: full install or previews-only
 - **Preview management**: keep, combine or replace images
 - **Clean install**: remove existing files before updates
-- **Automatic backups**: backup before updates
+- **Optional backups**: create a backup before updates
 - **Progress tracking**: real-time download and extraction progress
+- **Incremental refresh**: after an install or quick update, only the affected
+  mod is refreshed and added to the collection
 
 **Batch operations:**
 
@@ -156,12 +163,17 @@ works with a controller. Built with .NET 10 and WinUI 3.
 ## Image system
 
 - **Screenshot capture**: built-in capture with cropping
-- **Smart cropping**: Center, Smart, Entropy, Attention and Manual modes
-- **Batch processing**: optimize a whole library at once
-- **Automatic thumbnails**: generate minitile, catprev, catmini
+- **Smart cropping**: Center, Smart, Entropy and Attention strategies, with
+  optional manual crop inspection
+- **Batch processing**: optimize a whole library at once; complete mods are
+  skipped unless **Reoptimize** is enabled
+- **No repeated prompts**: once a mod has a complete thumbnail set, manual
+  optimization does not ask for its minitile source again
+- **Automatic thumbnails**: generate minitile, minitile-wide, catprev and catmini
 - **Drag & drop**: add images with automatic optimization
-- **Quality control**: adjustable JPEG quality (1–100%)
-- **Backup safety**: ZIP archives before optimization
+- **Format support**: JPEG or WebP output
+- **Quality control**: adjustable JPEG/WebP quality (1–100%)
+- **Optional backup safety**: create ZIP archives before optimization
 
 ## Game overlay
 
@@ -185,10 +197,9 @@ works with a controller. Built with .NET 10 and WinUI 3.
 | `Ctrl+D` | Deactivate all mods |
 | `Alt+W` | Toggle game overlay |
 | `Alt+A` | Filter active mods |
-| `Ctrl` + mouse wheel | Zoom (100%–250%) |
 | `Esc` | Close all sliding panels |
 
-All hotkeys are customizable in Settings.
+Most hotkeys are customizable in Settings; the developer-tools shortcut is fixed.
 
 ## Multi-language support
 
@@ -209,7 +220,7 @@ FlairX supports **29 languages** with automatic detection:
 
 - Theme: Auto, Light, Dark
 - Backdrop effect: Mica, Mica Alt, Acrylic, Acrylic Thin, None
-- Preview effect: None, Frame, Accent, Parallax, Glass
+- Preview effect: Default, Border, Accent, Parallax, Glassmorphism
 - Language: 29 languages with automatic detection
 
 **Behavior**
@@ -218,11 +229,10 @@ FlairX supports **29 languages** with automatic detection:
 - Move active mods to top
 - Auto-deactivate conflicting mods (can be disabled; re-enable to reset the "don't ask again" preference)
 - Dynamic filtering
-- Grid zoom (100%–250%)
 - Minimize to tray
 - Hide NSFW content
 
-**GameBanana auto-update**
+**GameBanana Update** (Settings → GameBanana Update)
 
 - Enable/disable automatic updates
 - Configurable interval (1–365 days)
@@ -239,8 +249,8 @@ FlairX supports **29 languages** with automatic detection:
 - Automatic update check on startup
 - Updates are delivered through GitLab
 - Every update ZIP is verified with SHA-256 before installation
-- Existing 4.2.0 installations must install 4.2.1 manually once, because 4.2.0
-  still checks the old GitHub source
+- Self-contained package; no separate .NET runtime is required
+- Requires Windows App SDK 2.7.2 or newer
 
 ## Folder structure
 
@@ -293,12 +303,12 @@ Correct: `XXMI/GIMI/Mods/Raiden/Outfit_Casual/` — wrong: `XXMI/GIMI/Mods/Chara
 
 **Prerequisites**
 
-- **Visual Studio 2026** (required for .NET 10 support) or **Visual Studio 2022** with preview .NET 10 SDK
-- **[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)** (10.0.404 or newer)
-- **[Windows App SDK 2.7.0](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)** (stable release with SemVer)
+- **[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)** (11.0.100 or newer)
+  — Visual Studio 2026 or a command-line build
+- **[Windows App SDK 2.7.2](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)** (stable release with SemVer)
 
-> **Important:** .NET 10 is officially supported only in Visual Studio 2026. Visual Studio 2022
-> requires enabling preview .NET SDK support and may have compatibility issues.
+> **Important:** .NET 11 is officially supported in Visual Studio 2026. Older
+> Visual Studio versions may require preview SDK support and are not recommended.
 
 **Build steps**
 
@@ -312,19 +322,38 @@ dotnet build "FlairX-Mod-Manager/FlairX-Mod-Manager.csproj" -c Release -p:Platfo
 The x64 flag matters: without it the Release output goes to `bin\Release` instead of
 `bin\x64\Release\...\win-x64`.
 
+The repository includes `global.json` to pin the .NET 11 SDK. On a machine with
+multiple SDKs installed, this keeps builds reproducible.
+
 **Build the launcher**
 
 ```bash
 dotnet publish "FlairX-Mod-Manager Launcher/FlairX Mod Manager Launcher.csproj" -c Release -p:PublishSingleFile=true -r win-x64 --self-contained true
 ```
 
+**Build a release ZIP**
+
+From the repository root:
+
+```bat
+make-release.cmd
+```
+
+This builds the app and launcher, then creates `FlairX Mod Manager.zip` and
+`FlairX Mod Manager.zip.sha256` in the repository root. The ZIP uses the same
+layout as the published release (`app\` plus the launcher at the root) and is
+compressed with NanaZip at the ultra level. Paths and the NanaZip location are
+configured at the top of `make-release.cmd`.
+
 **Key technologies**
 
-- **Microsoft.WindowsAppSDK (2.7.0)** — modern Windows UI
-- **CommunityToolkit.WinUI (7.1.2) + controls (8.2.251219)** — UI components
+- **.NET 11** — application and launcher runtime
+- **Microsoft.WindowsAppSDK (2.7.2)** — modern Windows UI
+- **CommunityToolkit.WinUI (7.1.2) + controls (8.3.261208)** — UI components
 - **Microsoft.Web.WebView2 (1.0.4370.26)** — GameBanana browser
 - **SharpSevenZip (2.0.130)** — archive extraction
 - **SixLabors.ImageSharp (4.1.4)** — image processing
+- **System.Drawing.Common (11.0.1)** — Windows imaging support
 - **NLua (1.7.9)** — Lua scripting
 
 ## Credits
