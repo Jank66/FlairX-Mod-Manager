@@ -106,12 +106,18 @@ namespace FlairX_Mod_Manager
 
         // Every keystroke can start a menu rebuild. Only the newest run may touch the menu.
         private int _menuSearchGeneration;
+        private string _lastSearchQuery = "";
 
         private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
         {
             try
             {
                 var generation = ++_menuSearchGeneration;
+
+                if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+                {
+                    _lastSearchQuery = sender.Text;
+                }
 
                 string query = sender.Text.Trim().ToLower();
 
@@ -327,6 +333,31 @@ namespace FlairX_Mod_Manager
             catch (System.Exception ex)
             {
                 Logger.LogError("MainWindow.SearchBox_TextChanged failed", ex);
+            }
+        }
+
+        private void RestoreSearchFilterIfNeeded()
+        {
+            if (string.IsNullOrWhiteSpace(_lastSearchQuery))
+            {
+                return;
+            }
+
+            try
+            {
+                if (SearchBox != null && SearchBox.Text != _lastSearchQuery)
+                {
+                    SearchBox.Text = _lastSearchQuery;
+                }
+
+                if (contentFrame.Content is Pages.ModGridPage modGridPage)
+                {
+                    modGridPage.FilterMods(_lastSearchQuery);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug($"Could not restore search filter: {ex.Message}");
             }
         }
 

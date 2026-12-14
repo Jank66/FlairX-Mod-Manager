@@ -1,6 +1,16 @@
 # Build output
 [Bb]in/
 [Oo]bj/
+[Bb]uild/
+[Dd]ist/
+
+# Release automation (local credentials)
+publish-release.ps1
+publish-release.cmd
+
+# Generated release artifacts
+FlairX Mod Manager.zip
+FlairX Mod Manager.zip.sha256
 
 # Visual Studio / IDE state
 .vs/

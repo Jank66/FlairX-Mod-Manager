@@ -214,7 +214,11 @@ namespace FlairX_Mod_Manager.Services
                 var progressMessage = SharedUtilities.GetTranslation(lang, "ConvertingImages") ?? "Converting images, please wait...";
                 
                 Logger.LogInfo($"[BATCH_PROCESS] Checking if App.Current is available");
-                if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
+                // Manual optimization already has its own progress bar and runs on a
+                // background thread; creating a ContentDialog there throws and aborts
+                // the whole mod processing. Only show this dialog for non-manual work.
+                if (context.Trigger != OptimizationTrigger.Manual &&
+                    App.Current is App app && app.MainWindow is MainWindow mainWindow)
                 {
                     Logger.LogInfo($"[BATCH_PROCESS] MainWindow found, creating progress dialog");
                     progressDialog = new Dialogs.ProgressDialog(progressTitle, progressMessage);

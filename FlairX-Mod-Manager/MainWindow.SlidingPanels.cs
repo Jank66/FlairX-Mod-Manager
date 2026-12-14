@@ -639,11 +639,12 @@ namespace FlairX_Mod_Manager
                             {
                                 await closeWithAnimationAsync();
 
-                                // Reload mods if any mod was installed during this session
+                                // The installed mod was added to the cached list and the
+                                // current view was refreshed incrementally in OnModInstalled.
                                 if (args.ModWasInstalled)
                                 {
-                                    await ReloadModsAsync();
-                                    Logger.LogInfo("Refreshed mod grid after closing GameBanana browser (mod was installed)");
+                                    RefreshGameBananaBrowserInstallationStatus();
+                                    Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
                                 }
                             }
                             catch (System.OperationCanceledException)
@@ -658,7 +659,11 @@ namespace FlairX_Mod_Manager
                     }
                     else if (userControl is ModDetailUserControl modDetailControl)
                     {
-                        modDetailControl.CloseRequested += (s, args) => closeWithAnimation();
+                        modDetailControl.CloseRequested += (s, args) =>
+                        {
+                            closeWithAnimation();
+                            RestoreSearchFilterIfNeeded();
+                        };
                     }
                     else if (userControl is Controls.ImageCropInspectionPanel cropPanel)
                     {
@@ -688,11 +693,12 @@ namespace FlairX_Mod_Manager
                                 // Close all panels instead of just this one
                                 await CloseAllPanelsAsync();
                                 args.Handled = true;
+                                RestoreSearchFilterIfNeeded();
 
                                 if (modWasInstalled)
                                 {
-                                    await ReloadModsAsync();
-                                    Logger.LogInfo("Refreshed mod grid after closing all panels via Escape (GameBanana mod was installed)");
+                                    RefreshGameBananaBrowserInstallationStatus();
+                                    Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
                                 }
                             }
                         }

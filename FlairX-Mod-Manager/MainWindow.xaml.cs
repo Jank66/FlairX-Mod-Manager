@@ -457,11 +457,12 @@ namespace FlairX_Mod_Manager
 
                             await CloseAllPanelsAsync();
                             args.Handled = true;
+                            RestoreSearchFilterIfNeeded();
 
                             if (modWasInstalled)
                             {
-                                await ReloadModsAsync();
-                                Logger.LogInfo("Refreshed mod grid after Escape (GameBanana mod was installed)");
+                                RefreshGameBananaBrowserInstallationStatus();
+                                Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
                             }
                         }
                     }

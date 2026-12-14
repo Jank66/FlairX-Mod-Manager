@@ -47,10 +47,12 @@ namespace FlairX_Mod_Manager.Services
                 return;
             }
             
-            // Check if already optimized and skip if reoptimize is disabled
-            // Skip this check for GameBanana downloads, DragDropMod, and Manual - they should always process new files
-            if (!context.Reoptimize && context.Trigger != OptimizationTrigger.GameBananaDownload && 
-                context.Trigger != OptimizationTrigger.DragDropMod && context.Trigger != OptimizationTrigger.Manual &&
+            // Check if already optimized and skip if reoptimize is disabled.
+            // Manual optimization must respect the "Reoptimize" setting too,
+            // otherwise every run asks for minitile sources again for the whole library.
+            if (!context.Reoptimize &&
+                context.Trigger != OptimizationTrigger.GameBananaDownload &&
+                context.Trigger != OptimizationTrigger.DragDropMod &&
                 OptimizationHelper.IsModAlreadyOptimized(modDir))
             {
                 Logger.LogInfo($"Skipping already optimized mod: {modDir}");

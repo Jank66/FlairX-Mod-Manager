@@ -296,7 +296,7 @@
     "RuntimeCheck_Download_Button": "Pobierz",
     "RuntimeCheck_MaybeLater_Button": "Może później",
     "RuntimeCheck_DotNet_Update_Title": "Wymagana aktualizacja .NET Runtime",
-    "RuntimeCheck_DotNet_Update_Content": ".NET 10 Runtime wymaga aktualizacji.\n\nZainstalowana wersja: {0}\nWymagana wersja: {1} lub nowsza\n\nAby zaktualizować, pobierz z:\nhttps://dotnet.microsoft.com/download/dotnet/10.0\n\nLub użyj winget:\nwinget install Microsoft.DotNet.Runtime.10",
+    "RuntimeCheck_DotNet_Update_Content": ".NET 11 Runtime wymaga aktualizacji.\n\nZainstalowana wersja: {0}\nWymagana wersja: {1} lub nowsza\n\nAby zaktualizować, pobierz z:\nhttps://dotnet.microsoft.com/download/dotnet/11.0\n\nLub użyj winget:\nwinget install Microsoft.DotNet.Runtime.11",
     "CategoryConflict_DontAskAgain": "Nie pytaj ponownie",
     "ProcessingImages": "Przetwarzanie obrazów",
     "ConvertingImages": "Konwersja obrazów, proszę czekać...",

@@ -26,15 +26,19 @@ namespace FlairX_Mod_Manager
 
                 // .NET Runtime - compare only against versions that were actually found.
                 // A failed scan returns null and must not be reported as "outdated".
-                var requiredDotNetVersion = new Version(10, 0, 15);
-                var installedDotNetVersion = GetHighestInstalledDotNetVersion();
-                bool dotNetNeedsUpdate = installedDotNetVersion != null &&
+                var requiredDotNetVersion = new Version(11, 0, 1);
+                // The published app is self-contained, so it carries its own .NET runtime.
+                // Only check the system runtime for framework-dependent builds.
+                bool isSelfContained = File.Exists(Path.Combine(AppContext.BaseDirectory, "coreclr.dll"));
+                var installedDotNetVersion = isSelfContained ? null : GetHighestInstalledDotNetVersion();
+                bool dotNetNeedsUpdate = !isSelfContained &&
+                                         installedDotNetVersion != null &&
                                          installedDotNetVersion < requiredDotNetVersion;
 
                 // Windows App Runtime - same rule: unknown is not outdated. The old code
                 // treated a failed Appx query as "needs update", which produced a blocking
                 // dialog on every start and could not be dismissed for good.
-                var requiredWinAppVersion = new Version(2, 7, 0);
+                var requiredWinAppVersion = new Version(2, 7, 2);
                 bool winAppMissing = App.IsWindowsAppRuntimeMissing;
                 Version? installedWinAppVersion = null;
                 if (!winAppMissing)
@@ -128,7 +132,7 @@ namespace FlairX_Mod_Manager
 
                 if (result == ContentDialogResult.Primary)
                 {
-                    await OpenDownloadPageAsync("https://dotnet.microsoft.com/download/dotnet/10.0");
+                    await OpenDownloadPageAsync("https://dotnet.microsoft.com/download/dotnet/11.0");
                 }
                 else if (result == ContentDialogResult.Secondary)
                 {
@@ -142,7 +146,7 @@ namespace FlairX_Mod_Manager
         }
 
         /// <summary>
-        /// Get the highest installed .NET 10 patch version by scanning the runtime folder on disk.
+        /// Get the highest installed .NET 11 patch version by scanning the runtime folder on disk.
         /// Returns null if the folder cannot be read.
         /// </summary>
         private static Version? GetHighestInstalledDotNetVersion()
@@ -173,7 +177,7 @@ namespace FlairX_Mod_Manager
                     foreach (var dir in System.IO.Directory.GetDirectories(runtimeDir))
                     {
                         var name = System.IO.Path.GetFileName(dir);
-                        if (Version.TryParse(name, out var v) && v.Major == 10)
+                        if (Version.TryParse(name, out var v) && v.Major == 11)
                         {
                             Logger.LogInfo($"GetHighestInstalledDotNetVersion: found {v}");
                             if (highest == null || v > highest)

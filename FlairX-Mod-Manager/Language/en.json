@@ -310,7 +310,7 @@
     "GameBanana_AuthorBlacklisted": "Author '{0}' has been blacklisted and will no longer appear in search results.",
     "GameBanana_ModNameBlacklisted": "Mods containing '{0}' in their name will no longer appear in search results.",
     "RuntimeCheck_DotNet_Update_Title": ".NET Runtime Update Required",
-    "RuntimeCheck_DotNet_Update_Content": ".NET 10 Runtime needs to be updated.\n\nInstalled version: {0}\nRequired version: {1} or newer\n\nTo update, download from:\nhttps://dotnet.microsoft.com/download/dotnet/10.0\n\nOr use winget:\nwinget install Microsoft.DotNet.Runtime.10",
+    "RuntimeCheck_DotNet_Update_Content": ".NET 11 Runtime needs to be updated.\n\nInstalled version: {0}\nRequired version: {1} or newer\n\nTo update, download from:\nhttps://dotnet.microsoft.com/download/dotnet/11.0\n\nOr use winget:\nwinget install Microsoft.DotNet.Runtime.11",
     "ProcessingImages": "Processing Images",
     "ConvertingImages": "Converting images, please wait...",
     "ImageOptimizer_Quality_Description": "Higher quality = larger file size",

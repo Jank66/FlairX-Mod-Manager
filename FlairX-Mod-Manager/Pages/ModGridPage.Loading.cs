@@ -781,6 +781,59 @@ namespace FlairX_Mod_Manager.Pages
         }
 
         /// <summary>
+        /// Rebuilds the current grid view from the cached mod lists after a single mod
+        /// install/update. This avoids rescanning and reloading the whole library.
+        /// </summary>
+        public void RefreshAfterModInstalled()
+        {
+            if (!DispatcherQueue.HasThreadAccess)
+            {
+                DispatcherQueue.TryEnqueue(RefreshAfterModInstalled);
+                return;
+            }
+
+            try
+            {
+                if (CurrentViewMode == ViewMode.Categories)
+                {
+                    LoadCategories();
+                    return;
+                }
+
+                switch (_currentCategory?.ToLowerInvariant())
+                {
+                    case "active":
+                        LoadAllMods();
+                        LoadActiveModsOnly();
+                        return;
+                    case "broken":
+                        LoadAllMods();
+                        LoadBrokenModsOnly();
+                        return;
+                    case "outdated":
+                        LoadAllMods();
+                        LoadOutdatedModsOnly();
+                        return;
+                    case "nopreviews":
+                        LoadAllMods();
+                        LoadNoPreviewModsOnly();
+                        return;
+                    case null:
+                    case "":
+                        LoadAllMods();
+                        return;
+                    default:
+                        LoadModsByCategory(_currentCategory);
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("Failed to refresh grid after mod install/update", ex);
+            }
+        }
+
+        /// <summary>
         /// Lightweight refresh of a single mod's active state (for overlay toggle)
         /// </summary>
         public void RefreshSingleModState(string modPath)

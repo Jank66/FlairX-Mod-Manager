@@ -170,7 +170,25 @@ namespace FlairX_Mod_Manager.Pages
                         }
                         catch { }
                         
-                        ModListManager.UpdateModInLists(categoryName, cleanName, isActive, isNSFW, isBroken, hasUpdate);
+                        var upserted = ModListManager.UpsertModFromFolder(e.ModPath);
+
+                        // Refresh only the current view from the cached lists instead of
+                        // rebuilding and rescanning the entire mod library.
+                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
+                        {
+                            if (upserted)
+                            {
+                                mainWindow.CurrentModGridPage?.RefreshAfterModInstalled();
+                            }
+                            else
+                            {
+                                // Fall back to a full reload if the targeted update failed.
+                                _ = mainWindow.ReloadModsAsync();
+                            }
+
+                            mainWindow.RefreshGameBananaBrowserInstallationStatus();
+                        }
+
                         Logger.LogInfo($"Updated persistent lists for installed mod: {cleanName} (Category: {categoryName}, Active: {isActive}, NSFW: {isNSFW}, Broken: {isBroken}, HasUpdate: {hasUpdate})");
                     }
                 }

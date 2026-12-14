@@ -284,17 +284,31 @@ namespace FlairX_Mod_Manager.Pages
 
                                 // Track if mod was installed
                                 bool modWasInstalled = false;
-                                extractDialog.ModInstalled += (s, e) => { modWasInstalled = true; };
+                                string? installedModPath = null;
+                                extractDialog.ModInstalled += (s, e) =>
+                                {
+                                    modWasInstalled = true;
+                                    installedModPath = e.ModPath;
+                                };
 
                                 var result = await extractDialog.ShowAsync();
 
-                                // Reload mod grid only if mod was actually installed
+                                // Reload only the installed mod instead of rescanning the library
                                 if (modWasInstalled)
                                 {
                                     var mainWindow = (Application.Current as App)?.MainWindow as MainWindow;
                                     if (mainWindow != null)
                                     {
-                                        await mainWindow.ReloadModsAsync();
+                                        if (!string.IsNullOrEmpty(installedModPath) &&
+                                            ModListManager.UpsertModFromFolder(installedModPath))
+                                        {
+                                            RefreshAfterModInstalled();
+                                            mainWindow.RefreshGameBananaBrowserInstallationStatus();
+                                        }
+                                        else
+                                        {
+                                            await mainWindow.ReloadModsAsync();
+                                        }
                                     }
                                 }
                             }

@@ -567,6 +567,10 @@ namespace FlairX_Mod_Manager.Dialogs
         {
             try
             {
+                // Refresh the cached master entry too: previews/minitiles are generated
+                // after ModInstalled fires, so the earlier upsert may have no ImagePath.
+                ModListManager.UpsertModFromFolder(modPath);
+
                 var mainWindow = (App.Current as App)?.MainWindow as MainWindow;
                 mainWindow?.CurrentModGridPage?.RefreshModTileImage(modPath);
                 
