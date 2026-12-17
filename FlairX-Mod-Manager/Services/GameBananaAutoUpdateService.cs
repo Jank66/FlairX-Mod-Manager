@@ -60,7 +60,10 @@ namespace FlairX_Mod_Manager.Services
         /// <summary>
         /// Run auto-update in background (silent mode)
         /// </summary>
-        public static async Task RunAutoUpdateAsync(MainWindow? mainWindow = null)
+        public static async Task RunAutoUpdateAsync(
+            MainWindow? mainWindow = null,
+            IProgress<(int current, int total)>? progress = null,
+            CancellationToken cancellationToken = default)
         {
             try
             {
@@ -76,16 +79,12 @@ namespace FlairX_Mod_Manager.Services
                     _failedMods.Clear();
                 }
 
-                // Show "in progress" notification
                 var lang = SharedUtilities.LoadLanguageDictionary("GBAuthorUpdate");
-                if (mainWindow != null)
-                {
-                    mainWindow.DispatcherQueue.TryEnqueue(() =>
-                        mainWindow.ShowInfoBar("", SharedUtilities.GetTranslation(lang, "UpdateInProgress"),
-                            Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational, autoCloseDelayMs: 0));
-                }
 
-                await FetchAllDataAsync(CancellationToken.None, silent: true);
+                // The operation queue already shows the update as running. Do not add a
+                // second persistent "in progress" InfoBar; report progress to the queue instead.
+                await FetchAllDataAsync(cancellationToken, silent: true, progress: progress);
+                cancellationToken.ThrowIfCancellationRequested();
                 
                 Logger.LogInfo($"GameBanana auto-update completed - Success: {_success}, Failed: {_fail}, Skipped: {_skip}");
 
@@ -117,6 +116,11 @@ namespace FlairX_Mod_Manager.Services
                         }
                     });
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                Logger.LogDebug("GameBanana auto-update cancelled");
+                throw;
             }
             catch (Exception ex)
             {
@@ -301,6 +305,7 @@ namespace FlairX_Mod_Manager.Services
             }).ToList();
 
             await Task.WhenAll(tasks);
+            token.ThrowIfCancellationRequested();
 
             return (_success, _fail, _skip, new List<string>(_failedMods), new List<string>(_skippedMods));
         }

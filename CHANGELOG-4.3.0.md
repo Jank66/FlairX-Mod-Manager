@@ -1,4 +1,4 @@
-# FlairX Mod Manager 4.3
+# FlairX Mod Manager 4.3.0
 
 Release date: 2026-12-17
 
@@ -29,6 +29,7 @@ Release date: 2026-12-17
   - minitile/category thumbnail regeneration and image drag & drop.
 - Automatic Status Keeper sync and GameBanana auto-update run through the queue while retaining their original automatic behavior.
 - Cancelling the automatic Status Keeper sync task no longer disables dynamic synchronization itself.
+- Automatic GameBanana updates report their progress to the queue and no longer show a separate persistent "update in progress" notification; cancelling the queue entry stops the update sweep.
 
 ## GameBanana and installers
 

@@ -19,7 +19,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     
     <!-- Version Information -->
-    <Version>4.3</Version>
+    <Version>4.3.0</Version>
     <AssemblyVersion>4.3.0.0</AssemblyVersion>
     <FileVersion>4.3.0.0</FileVersion>
     <AssemblyTitle>FlairX Mod Manager</AssemblyTitle>
@@ -47,7 +47,7 @@
        
        IMPORTANT: Check for package updates regularly!
        Command: dotnet list package (outdated flag)
-    Last updated: 2026-12-17 (v4.3)
+    Last updated: 2026-12-17 (v4.3.0)
        ======================================== -->
   <ItemGroup>
     <!-- WinUI 3 Community Toolkit -->

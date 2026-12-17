@@ -804,18 +804,31 @@ namespace FlairX_Mod_Manager
                 {
                     Logger.LogInfo("Starting GameBanana auto-update...");
                     var mw = MainWindow as MainWindow;
+                    var gbLang = SharedUtilities.LoadLanguageDictionary("GBAuthorUpdate");
                     Services.OperationQueue.Enqueue(
                         SharedUtilities.GetTranslation(
                             SharedUtilities.LoadLanguageDictionary(), "Queue_GameBananaAutoUpdateTitle"),
-                        "", async context =>
-                    {
-                        try { await Services.GameBananaAutoUpdateService.RunAutoUpdateAsync(mw); }
-                        catch (Exception ex)
+                        SharedUtilities.GetTranslation(gbLang, "UpdateInProgress"),
+                        async context =>
                         {
-                            Logger.LogError("GameBanana auto-update failed", ex);
-                            throw;
-                        }
-                    }, "gamebanana-auto-update");
+                            var progress = new Progress<(int current, int total)>(p =>
+                                context.Report(progress: p.total > 0 ? (double)p.current / p.total * 100 : 0));
+                            try
+                            {
+                                await Services.GameBananaAutoUpdateService.RunAutoUpdateAsync(
+                                    mw, progress, context.CancellationToken);
+                                context.ThrowIfCancellationRequested();
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                throw;
+                            }
+                            catch (Exception ex)
+                            {
+                                Logger.LogError("GameBanana auto-update failed", ex);
+                                throw;
+                            }
+                        }, "gamebanana-auto-update");
                 }
             }
             catch (Exception ex)
