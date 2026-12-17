@@ -417,10 +417,7 @@ namespace FlairX_Mod_Manager.Pages
             if (HiddenCategoriesDescription != null) HiddenCategoriesDescription.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_HiddenCategories_Description") ?? "Hide categories from the navigation menu";
             if (ShuffleExcludedCategoriesDescription != null) ShuffleExcludedCategoriesDescription.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_ShuffleExcludedCategories_Description") ?? "Exclude categories from shuffle hotkey (keeps mods as-is)";
             if (ConflictExcludedCategoriesDescription != null) ConflictExcludedCategoriesDescription.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_ConflictExcludedCategories_Description") ?? "Exclude categories from conflict detection (all mods remain active)";
-            if (AddPinnedCategoryComboBox != null) AddPinnedCategoryComboBox.PlaceholderText = SharedUtilities.GetTranslation(lang, "SettingsPage_PinnedCategories_Placeholder") ?? string.Empty;
-            if (AddHiddenCategoryComboBox != null) AddHiddenCategoryComboBox.PlaceholderText = SharedUtilities.GetTranslation(lang, "SettingsPage_HiddenCategories_Placeholder") ?? string.Empty;
-            if (AddShuffleExcludedCategoryComboBox != null) AddShuffleExcludedCategoryComboBox.PlaceholderText = SharedUtilities.GetTranslation(lang, "SettingsPage_ShuffleExcludedCategories_Placeholder") ?? string.Empty;
-            if (AddConflictExcludedCategoryComboBox != null) AddConflictExcludedCategoryComboBox.PlaceholderText = SharedUtilities.GetTranslation(lang, "SettingsPage_ConflictExcludedCategories_Placeholder") ?? string.Empty;
+            UpdateCategoryManagementTexts(lang);
             if (FastDownloadDescription != null) FastDownloadDescription.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_FastDownload_Description") ?? string.Empty;
             if (MaxConnectionsDescription != null) MaxConnectionsDescription.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_MaxConnections_Description") ?? string.Empty;
             

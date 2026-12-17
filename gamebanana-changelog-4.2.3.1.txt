@@ -1,0 +1,5 @@
+Category management now allows selecting several categories before confirming., Improvement
+Pinned categories use a multi-select picker., Improvement
+Hidden categories use a multi-select picker., Improvement
+Shuffle exclusions use a multi-select picker., Improvement
+Conflict exclusions use a multi-select picker., Improvement

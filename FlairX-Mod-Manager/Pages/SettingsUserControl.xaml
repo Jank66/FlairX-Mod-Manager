@@ -349,10 +349,49 @@
                             <controls:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE840;"/></controls:SettingsExpander.HeaderIcon>
                             <controls:SettingsExpander.Header><TextBlock x:Name="PinnedCategoriesLabel" Text=""/></controls:SettingsExpander.Header>
                             <controls:SettingsExpander.Description><TextBlock x:Name="PinnedCategoriesDescription" Text="" TextWrapping="Wrap"/></controls:SettingsExpander.Description>
-                            <ComboBox x:Name="AddPinnedCategoryComboBox"
-                                      SelectionChanged="AddPinnedCategoryComboBox_SelectionChanged"
-                                      MinWidth="240"
-                                      PlaceholderText="Select category to pin..."/>
+                            <Button x:Name="AddPinnedCategoriesButton" MinWidth="240">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                                    <TextBlock x:Name="AddPinnedCategoriesButtonText" Text="Add"/>
+                                </StackPanel>
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddPinnedCategoriesFlyout"
+                                            Placement="BottomEdgeAlignedRight"
+                                            Opening="AddPinnedCategoriesFlyout_Opening">
+                                        <StackPanel Width="320" Spacing="10">
+                                            <TextBlock x:Name="AddPinnedCategoriesTitle"
+                                                       Text="Select categories to pin..."
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"/>
+                                            <ListView x:Name="AddPinnedCategoriesListView"
+                                                      SelectionMode="Multiple"
+                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      Height="260"
+                                                      HorizontalContentAlignment="Stretch">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                            <TextBlock x:Name="AddPinnedCategoriesEmptyText"
+                                                       Visibility="Collapsed"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                <Button x:Name="AddPinnedCategoriesCancelButton" Click="AddPinnedCategoriesCancel_Click">
+                                                    <TextBlock x:Name="AddPinnedCategoriesCancelText" Text="Cancel"/>
+                                                </Button>
+                                                <Button x:Name="AddPinnedCategoriesConfirmButton"
+                                                        Style="{StaticResource AccentButtonStyle}"
+                                                        Click="AddPinnedCategoriesConfirm_Click">
+                                                    <TextBlock x:Name="AddPinnedCategoriesConfirmText" Text="Add"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                             <controls:SettingsExpander.Items>
                                 <controls:SettingsCard ContentAlignment="Left">
                                     <ItemsControl x:Name="PinnedCategoriesItemsControl">
@@ -381,10 +420,49 @@
                             <controls:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xED1A;"/></controls:SettingsExpander.HeaderIcon>
                             <controls:SettingsExpander.Header><TextBlock x:Name="HiddenCategoriesLabel" Text=""/></controls:SettingsExpander.Header>
                             <controls:SettingsExpander.Description><TextBlock x:Name="HiddenCategoriesDescription" Text="" TextWrapping="Wrap"/></controls:SettingsExpander.Description>
-                            <ComboBox x:Name="AddHiddenCategoryComboBox"
-                                      SelectionChanged="AddHiddenCategoryComboBox_SelectionChanged"
-                                      MinWidth="240"
-                                      PlaceholderText="Select category to hide..."/>
+                            <Button x:Name="AddHiddenCategoriesButton" MinWidth="240">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                                    <TextBlock x:Name="AddHiddenCategoriesButtonText" Text="Add"/>
+                                </StackPanel>
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddHiddenCategoriesFlyout"
+                                            Placement="BottomEdgeAlignedRight"
+                                            Opening="AddHiddenCategoriesFlyout_Opening">
+                                        <StackPanel Width="320" Spacing="10">
+                                            <TextBlock x:Name="AddHiddenCategoriesTitle"
+                                                       Text="Select categories to hide..."
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"/>
+                                            <ListView x:Name="AddHiddenCategoriesListView"
+                                                      SelectionMode="Multiple"
+                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      Height="260"
+                                                      HorizontalContentAlignment="Stretch">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                            <TextBlock x:Name="AddHiddenCategoriesEmptyText"
+                                                       Visibility="Collapsed"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                <Button x:Name="AddHiddenCategoriesCancelButton" Click="AddHiddenCategoriesCancel_Click">
+                                                    <TextBlock x:Name="AddHiddenCategoriesCancelText" Text="Cancel"/>
+                                                </Button>
+                                                <Button x:Name="AddHiddenCategoriesConfirmButton"
+                                                        Style="{StaticResource AccentButtonStyle}"
+                                                        Click="AddHiddenCategoriesConfirm_Click">
+                                                    <TextBlock x:Name="AddHiddenCategoriesConfirmText" Text="Add"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                             <controls:SettingsExpander.Items>
                                 <controls:SettingsCard ContentAlignment="Left">
                                     <ItemsControl x:Name="HiddenCategoriesItemsControl">
@@ -413,10 +491,49 @@
                             <controls:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE8B1;"/></controls:SettingsExpander.HeaderIcon>
                             <controls:SettingsExpander.Header><TextBlock x:Name="ShuffleExcludedCategoriesLabel" Text=""/></controls:SettingsExpander.Header>
                             <controls:SettingsExpander.Description><TextBlock x:Name="ShuffleExcludedCategoriesDescription" Text="" TextWrapping="Wrap"/></controls:SettingsExpander.Description>
-                            <ComboBox x:Name="AddShuffleExcludedCategoryComboBox"
-                                      SelectionChanged="AddShuffleExcludedCategoryComboBox_SelectionChanged"
-                                      MinWidth="240"
-                                      PlaceholderText="Select category to exclude from shuffle..."/>
+                            <Button x:Name="AddShuffleExcludedCategoriesButton" MinWidth="240">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                                    <TextBlock x:Name="AddShuffleExcludedCategoriesButtonText" Text="Add"/>
+                                </StackPanel>
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddShuffleExcludedCategoriesFlyout"
+                                            Placement="BottomEdgeAlignedRight"
+                                            Opening="AddShuffleExcludedCategoriesFlyout_Opening">
+                                        <StackPanel Width="320" Spacing="10">
+                                            <TextBlock x:Name="AddShuffleExcludedCategoriesTitle"
+                                                       Text="Select categories to exclude from shuffle..."
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"/>
+                                            <ListView x:Name="AddShuffleExcludedCategoriesListView"
+                                                      SelectionMode="Multiple"
+                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      Height="260"
+                                                      HorizontalContentAlignment="Stretch">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                            <TextBlock x:Name="AddShuffleExcludedCategoriesEmptyText"
+                                                       Visibility="Collapsed"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                <Button x:Name="AddShuffleExcludedCategoriesCancelButton" Click="AddShuffleExcludedCategoriesCancel_Click">
+                                                    <TextBlock x:Name="AddShuffleExcludedCategoriesCancelText" Text="Cancel"/>
+                                                </Button>
+                                                <Button x:Name="AddShuffleExcludedCategoriesConfirmButton"
+                                                        Style="{StaticResource AccentButtonStyle}"
+                                                        Click="AddShuffleExcludedCategoriesConfirm_Click">
+                                                    <TextBlock x:Name="AddShuffleExcludedCategoriesConfirmText" Text="Add"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                             <controls:SettingsExpander.Items>
                                 <controls:SettingsCard ContentAlignment="Left">
                                     <ItemsControl x:Name="ShuffleExcludedCategoriesItemsControl">
@@ -445,10 +562,49 @@
                             <controls:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE7BA;"/></controls:SettingsExpander.HeaderIcon>
                             <controls:SettingsExpander.Header><TextBlock x:Name="ConflictExcludedCategoriesLabel" Text=""/></controls:SettingsExpander.Header>
                             <controls:SettingsExpander.Description><TextBlock x:Name="ConflictExcludedCategoriesDescription" Text="" TextWrapping="Wrap"/></controls:SettingsExpander.Description>
-                            <ComboBox x:Name="AddConflictExcludedCategoryComboBox"
-                                      SelectionChanged="AddConflictExcludedCategoryComboBox_SelectionChanged"
-                                      MinWidth="240"
-                                      PlaceholderText="Select category to exclude from conflicts..."/>
+                            <Button x:Name="AddConflictExcludedCategoriesButton" MinWidth="240">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE710;" FontSize="14"/>
+                                    <TextBlock x:Name="AddConflictExcludedCategoriesButtonText" Text="Add"/>
+                                </StackPanel>
+                                <Button.Flyout>
+                                    <Flyout x:Name="AddConflictExcludedCategoriesFlyout"
+                                            Placement="BottomEdgeAlignedRight"
+                                            Opening="AddConflictExcludedCategoriesFlyout_Opening">
+                                        <StackPanel Width="320" Spacing="10">
+                                            <TextBlock x:Name="AddConflictExcludedCategoriesTitle"
+                                                       Text="Select categories to exclude from conflicts..."
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"/>
+                                            <ListView x:Name="AddConflictExcludedCategoriesListView"
+                                                      SelectionMode="Multiple"
+                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      Height="260"
+                                                      HorizontalContentAlignment="Stretch">
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                            <TextBlock x:Name="AddConflictExcludedCategoriesEmptyText"
+                                                       Visibility="Collapsed"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                <Button x:Name="AddConflictExcludedCategoriesCancelButton" Click="AddConflictExcludedCategoriesCancel_Click">
+                                                    <TextBlock x:Name="AddConflictExcludedCategoriesCancelText" Text="Cancel"/>
+                                                </Button>
+                                                <Button x:Name="AddConflictExcludedCategoriesConfirmButton"
+                                                        Style="{StaticResource AccentButtonStyle}"
+                                                        Click="AddConflictExcludedCategoriesConfirm_Click">
+                                                    <TextBlock x:Name="AddConflictExcludedCategoriesConfirmText" Text="Add"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                             <controls:SettingsExpander.Items>
                                 <controls:SettingsCard ContentAlignment="Left">
                                     <ItemsControl x:Name="ConflictExcludedCategoriesItemsControl">
