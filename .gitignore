@@ -38,3 +38,6 @@ desktop.ini
 
 # Local source backups
 _backups/
+
+# Local GameBanana release notes
+gamebanana-changelog-*.txt

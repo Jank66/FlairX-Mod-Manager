@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
@@ -599,21 +601,8 @@ namespace FlairX_Mod_Manager
                         {
                             if (args.Key == Windows.System.VirtualKey.Escape)
                             {
-                                // Check before closing - _openPanelOverlays is cleared inside CloseAllPanelsAsync
-                                var modWasInstalled = _openPanelOverlays
-                                    .SelectMany(o => FindUserControlsInOverlay<Pages.GameBananaBrowserUserControl>(o))
-                                    .Any(gb => gb._modWasInstalled);
-
-                                // Close all panels instead of just this one
-                                await CloseAllPanelsAsync();
                                 args.Handled = true;
-                                RestoreSearchFilterIfNeeded();
-
-                                if (modWasInstalled)
-                                {
-                                    RefreshGameBananaBrowserInstallationStatus();
-                                    Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
-                                }
+                                await HandleEscapeClosePanelsAsync();
                             }
                         }
                         catch (System.OperationCanceledException)
@@ -641,6 +630,75 @@ namespace FlairX_Mod_Manager
         /// <summary>
         /// Close all open sliding panels
         /// </summary>
+        private async Task<bool> HandleEscapeClosePanelsAsync()
+        {
+            if (_openPanelOverlays.Count == 0)
+                return false;
+
+            try
+            {
+                // Check before closing - _openPanelOverlays is cleared inside CloseAllPanelsAsync
+                var modWasInstalled = _openPanelOverlays
+                    .SelectMany(o => FindUserControlsInOverlay<Pages.GameBananaBrowserUserControl>(o))
+                    .Any(gb => gb._modWasInstalled);
+
+                await CloseAllPanelsAsync();
+                RestoreSearchFilterIfNeeded();
+
+                if (modWasInstalled)
+                {
+                    RefreshGameBananaBrowserInstallationStatus();
+                    Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
+                }
+                return true;
+            }
+            catch (System.OperationCanceledException)
+            {
+                Logger.LogDebug("MainWindow.HandleEscapeClosePanelsAsync failed: canceled");
+                return false;
+            }
+            catch (System.Exception ex)
+            {
+                Logger.LogError("MainWindow.HandleEscapeClosePanelsAsync failed", ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// True when keyboard focus is inside a ContentDialog, Flyout, ComboBox dropdown or
+        /// another popup. Escape must be handled by that popup first instead of closing the
+        /// sliding panel underneath it.
+        /// </summary>
+        private bool IsKeyboardFocusInPopup()
+        {
+            try
+            {
+                var xamlRoot = Content?.XamlRoot;
+                if (xamlRoot == null)
+                    return false;
+
+                var focused = FocusManager.GetFocusedElement(xamlRoot) as DependencyObject;
+                while (focused != null)
+                {
+                    if (focused is Popup || focused is ContentDialog || focused is FlyoutPresenter)
+                        return true;
+
+                    var typeName = focused.GetType().Name;
+                    if (typeName.Contains("PopupRoot", StringComparison.Ordinal) ||
+                        typeName.Contains("FlyoutPresenter", StringComparison.Ordinal) ||
+                        typeName.Contains("ContentDialog", StringComparison.Ordinal))
+                        return true;
+
+                    focused = VisualTreeHelper.GetParent(focused);
+                }
+            }
+            catch
+            {
+                // Focus inspection is best-effort; fall through and let the panel close.
+            }
+            return false;
+        }
+
         private async Task CloseAllPanelsAsync()
         {
             try

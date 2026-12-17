@@ -126,6 +126,8 @@ namespace FlairX_Mod_Manager
         private const uint MF_STRING = 0x0000;
         private const uint WM_COMMAND = 0x0111;
         private const uint WM_HOTKEY = 0x0312;
+        private const uint WM_KEYDOWN = 0x0100;
+        private const int VK_ESCAPE = 0x1B;
         private const uint TRAY_SHOW_ID = 1001;
         private const uint TRAY_EXIT_ID = 1002;
         
@@ -175,6 +177,17 @@ namespace FlairX_Mod_Manager
 
                 _globalHotkeyManager?.OnHotkeyPressed(id);
                 return IntPtr.Zero;
+            }
+            else if (msg == WM_KEYDOWN && wParam.ToInt32() == VK_ESCAPE && _openPanelOverlays.Count > 0)
+            {
+                // Sliding panels normally use their own KeyDown handler, but focus can move
+                // outside the overlay after a dialog closes (for example after queueing a
+                // mod download). Handle Escape at window level so the panel still closes.
+                if (!IsKeyboardFocusInPopup())
+                {
+                    DispatcherQueue.TryEnqueue(async () => await HandleEscapeClosePanelsAsync());
+                    return IntPtr.Zero;
+                }
             }
             else if (msg == WM_TRAYICON)
             {

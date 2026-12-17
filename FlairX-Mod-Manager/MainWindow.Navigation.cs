@@ -115,6 +115,7 @@ namespace FlairX_Mod_Manager
 
         // Every keystroke can start a menu rebuild. Only the newest run may touch the menu.
         private int _menuSearchGeneration;
+        private int _dynamicSearchGeneration;
         private string _lastSearchQuery = "";
 
         private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -122,6 +123,7 @@ namespace FlairX_Mod_Manager
             try
             {
                 var generation = ++_menuSearchGeneration;
+                var searchGeneration = ++_dynamicSearchGeneration;
 
                 if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
                 {
@@ -280,67 +282,10 @@ namespace FlairX_Mod_Manager
                     }
                 });
 
-                // Dynamic mod filtering only if enabled in settings and query has at least 3 characters
+                // Dynamic mod filtering is debounced; typing must not rebuild the full grid on every key.
                 if (FlairX_Mod_Manager.SettingsManager.Current.DynamicModSearchEnabled)
                 {
-                    if (!string.IsNullOrEmpty(query) && query.Length >= 3)
-                    {
-                        // Always navigate to ModGridPage for search to ensure we search in all mods
-                        if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
-                        {
-                            // Load all mods first, then apply filter
-                            modGridPage.LoadAllMods();
-                            modGridPage.FilterMods(query);
-                        }
-                        else
-                        {
-                            // Navigate to ModGridPage for all mods search
-                            contentFrame.Navigate(
-                                typeof(FlairX_Mod_Manager.Pages.ModGridPage),
-                                null,
-                                new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
-
-                            // Apply filter after navigation and restore focus to SearchBox
-                            DispatcherQueue.TryEnqueue(() =>
-                            {
-                                if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage newModGridPage)
-                                {
-                                    newModGridPage.LoadAllMods();
-                                    newModGridPage.FilterMods(query);
-                                    // Restore focus to search box after navigation
-                                    RestoreSearchBoxFocus();
-                                }
-                            });
-                        }
-                    }
-                    else if (string.IsNullOrEmpty(query))
-                    {
-                        // Clear search - navigate appropriately based on view mode
-                        if (IsCurrentlyInCategoryMode())
-                        {
-                            // In category mode, navigate to ModGridPage and load all categories
-                            if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPageForCategories)
-                            {
-                                modGridPageForCategories.LoadAllCategories();
-                            }
-                            else
-                            {
-                                contentFrame.Navigate(typeof(FlairX_Mod_Manager.Pages.ModGridPage));
-                                DispatcherQueue.TryEnqueue(() =>
-                                {
-                                    if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage newModGridPageForCategories)
-                                    {
-                                        newModGridPageForCategories.LoadAllCategories();
-                                    }
-                                });
-                            }
-                        }
-                        else if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
-                        {
-                            // In mods mode, just clear the filter
-                            modGridPage.FilterMods(query);
-                        }
-                    }
+                    ScheduleDynamicSearch(query, searchGeneration);
                 }
             }
             catch (System.OperationCanceledException)
@@ -375,6 +320,55 @@ namespace FlairX_Mod_Manager
             catch (Exception ex)
             {
                 Logger.LogDebug($"Could not restore search filter: {ex.Message}");
+            }
+        }
+
+        private void ScheduleDynamicSearch(string query, int generation)
+        {
+            if (string.IsNullOrEmpty(query) || query.Length < 3)
+                return;
+            _ = DebouncedDynamicSearchAsync(query, generation);
+        }
+
+        private async Task DebouncedDynamicSearchAsync(string query, int generation)
+        {
+            try
+            {
+                await Task.Delay(180);
+                if (generation != _dynamicSearchGeneration)
+                    return;
+
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (generation != _dynamicSearchGeneration)
+                        return;
+
+                    if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
+                    {
+                        modGridPage.FilterMods(query);
+                        return;
+                    }
+
+                    contentFrame.Navigate(
+                        typeof(FlairX_Mod_Manager.Pages.ModGridPage),
+                        null,
+                        new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight });
+
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (generation != _dynamicSearchGeneration)
+                            return;
+                        if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage newModGridPage)
+                        {
+                            newModGridPage.FilterMods(query);
+                            RestoreSearchBoxFocus();
+                        }
+                    });
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("Debounced dynamic search failed", ex);
             }
         }
 

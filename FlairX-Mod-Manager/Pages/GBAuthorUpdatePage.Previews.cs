@@ -73,31 +73,10 @@ namespace FlairX_Mod_Manager.Pages
             };
             var result = await confirmDialog.ShowAsync();
             if (result == ContentDialogResult.None)
-            {
                 return;
-            }
 
-            bool combinePreviews = result == ContentDialogResult.Secondary;
-
-            _ctsAllPreviews = new CancellationTokenSource();
-            _isFetchingAllPreviews = true;
-            
-            // Reset ImageOptimizationService cancellation flag before starting
-            Services.ImageOptimizationService.ResetCancellation();
-            
-            lock (_lockObject)
-            {
-                _success = 0; _fail = 0; _skip = 0;
-                _skippedMods.Clear();
-                _failedMods.Clear();
-                _progressValue = 0;
-                _totalMods = 0;
-            }
-            NotifyProgressChanged(); // This will update button states via UpdateButtonStates()
-            await FetchPreviewsAsync(_ctsAllPreviews.Token, fetchAll: true, combinePreviews: combinePreviews);
-            ResetAllPreviewsButtonToFetchState();
+            EnqueueFetchPreviews(lang, fetchAll: true, combinePreviews: result == ContentDialogResult.Secondary);
         }
-
         private void ResetAllPreviewsButtonToFetchState()
         {
             _isFetchingAllPreviews = false;
@@ -142,31 +121,11 @@ namespace FlairX_Mod_Manager.Pages
                 CloseButtonText = SharedUtilities.GetTranslation(mainLang, "Cancel"),
                 XamlRoot = this.XamlRoot
             };
-            var result = await confirmDialog.ShowAsync();
-            if (result != ContentDialogResult.Primary)
-            {
+            if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary)
                 return;
-            }
 
-            _ctsMissingPreviews = new CancellationTokenSource();
-            _isFetchingMissingPreviews = true;
-            
-            // Reset ImageOptimizationService cancellation flag before starting
-            Services.ImageOptimizationService.ResetCancellation();
-            
-            lock (_lockObject)
-            {
-                _success = 0; _fail = 0; _skip = 0;
-                _skippedMods.Clear();
-                _failedMods.Clear();
-                _progressValue = 0;
-                _totalMods = 0;
-            }
-            NotifyProgressChanged(); // This will update button states via UpdateButtonStates()
-            await FetchPreviewsAsync(_ctsMissingPreviews.Token, fetchAll: false, combinePreviews: false);
-            ResetMissingPreviewsButtonToFetchState();
+            EnqueueFetchPreviews(lang, fetchAll: false, combinePreviews: false);
         }
-
         private void ResetMissingPreviewsButtonToFetchState()
         {
             _isFetchingMissingPreviews = false;
@@ -461,31 +420,8 @@ namespace FlairX_Mod_Manager.Pages
                     summary += "\n\n" + SharedUtilities.GetTranslation(lang, "ModsWithIssues") + "\n" + string.Join("\n", allIssues);
                 }
 
-                var textBlock = new TextBlock
-                {
-                    Text = summary,
-                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true,
-                    Width = 500
-                };
-
-                var scrollViewer = new ScrollViewer
-                {
-                    Content = textBlock,
-                    VerticalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Disabled,
-                    MaxHeight = 400,
-                    Padding = new Microsoft.UI.Xaml.Thickness(10)
-                };
-
-                var dialog = new ContentDialog
-                {
-                    Title = SharedUtilities.GetTranslation(lang, "PreviewsSummaryTitle"),
-                    Content = scrollViewer,
-                    CloseButtonText = "OK",
-                    XamlRoot = this.XamlRoot
-                };
-                await dialog.ShowAsync();
+                if (App.Current is App queuedApp && queuedApp.MainWindow is MainWindow queuedMw)
+                    queuedMw.ShowSuccessInfo(summary);
                 
                 // Reload mods to update ModListManager lists and refresh thumbnails
                 var mainWindow = (App.Current as App)?.MainWindow as MainWindow;

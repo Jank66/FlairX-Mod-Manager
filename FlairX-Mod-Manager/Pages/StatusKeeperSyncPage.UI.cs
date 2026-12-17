@@ -197,7 +197,7 @@ namespace FlairX_Mod_Manager.Pages
             // Perform automatic synchronization in the background
             if (DynamicSyncToggle.IsOn)
             {
-                _ = SyncPersistentVariables();
+                QueueAutomaticStatusSync();
             }
         }
 
@@ -303,7 +303,7 @@ namespace FlairX_Mod_Manager.Pages
                 StartPeriodicSync();
                 LogStatic("Auto-updater enabled. File monitoring active.");
                 // Perform automatic synchronization immediately after enabling
-                _ = SyncPersistentVariables();
+                QueueAutomaticStatusSync();
             }
             else
             {
@@ -313,73 +313,26 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private async void ManualSyncButton_Click(object sender, RoutedEventArgs e)
+        private void ManualSyncButton_Click(object sender, RoutedEventArgs e)
         {
-            try
+            if (!BackupConfirmationToggle.IsOn)
             {
-                // Check if backup is confirmed before allowing manual sync
-                if (!BackupConfirmationToggle.IsOn)
-                {
-                    LogStatic("Cannot sync: Backup not confirmed", "WARNING");
-                    return;
-                }
-
-                // Check if the d3dx_user.ini file exists
-                var d3dxUserPath = GetD3dxUserPathStatic();
-                if (string.IsNullOrEmpty(d3dxUserPath))
-                {
-                    LogStatic("Cannot sync: d3dx_user.ini path not set or file not found", "ERROR");
-                    var lang = SharedUtilities.LoadLanguageDictionary("StatusKeeper");
-                    await ShowInfoDialog(SharedUtilities.GetTranslation(lang, "StatusKeeper_D3dxMissing_Title"), SharedUtilities.GetTranslation(lang, "StatusKeeper_D3dxMissing_Message"));
-                    return;
-                }
-
-                try
-                {
-                    var lang = SharedUtilities.LoadLanguageDictionary("StatusKeeper");
-                    ManualSyncButton.IsEnabled = false;
-                    ManualSyncProgressBar.Visibility = Visibility.Visible;
-                    ManualSyncButtonText.Text = SharedUtilities.GetTranslation(lang, "StatusKeeper_Syncing");
-
-                    LogStatic("Syncing persistent variables...");
-
-                    var result = await SyncPersistentVariables();
-
-                    var message = $"Sync complete! Updated {result.updateCount} variables in {result.fileCount} files";
-                    if (result.lodSyncCount > 0)
-                    {
-                        message += $" and synced [Constants] to {result.lodSyncCount} LOD files";
-                    }
-
-                    LogStatic(message);
-
-                    // Show completion dialog to user
-                    await ShowInfoDialog(SharedUtilities.GetTranslation(lang, "StatusKeeper_ManualSync_Complete_Title"), message);
-                }
-                catch (Exception error)
-                {
-                    LogStatic($"Sync failed: {error.Message}", "ERROR");
-                }
-                finally
-                {
-                    var lang = SharedUtilities.LoadLanguageDictionary("StatusKeeper");
-                    ManualSyncProgressBar.Visibility = Visibility.Collapsed;
-                    ManualSyncButton.IsEnabled = true;
-                    ManualSyncButtonText.Text = SharedUtilities.GetTranslation(lang, "StatusKeeper_ManualSync_Button");
-                }
+                LogStatic("Cannot sync: Backup not confirmed", "WARNING");
+                return;
             }
-            catch (System.OperationCanceledException)
+
+            var d3dxUserPath = GetD3dxUserPathStatic();
+            if (string.IsNullOrEmpty(d3dxUserPath))
             {
-                Logger.LogDebug("StatusKeeperSyncPage.ManualSyncButton_Click failed: canceled");
+                LogStatic("Cannot sync: d3dx_user.ini path not set or file not found", "ERROR");
+                var lang = SharedUtilities.LoadLanguageDictionary("StatusKeeper");
+                _ = ShowInfoDialog(SharedUtilities.GetTranslation(lang, "StatusKeeper_D3dxMissing_Title"),
+                    SharedUtilities.GetTranslation(lang, "StatusKeeper_D3dxMissing_Message"));
+                return;
             }
-            catch (System.Exception ex)
-            {
-                Logger.LogError("StatusKeeperSyncPage.ManualSyncButton_Click failed", ex);
-            }
+
+            EnqueueManualStatusKeeperSync(SharedUtilities.LoadLanguageDictionary("StatusKeeper"));
         }
-
-
-
         // Simple info dialog using SharedUtilities
         private async Task ShowInfoDialog(string title, string message)
         {

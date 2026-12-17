@@ -304,35 +304,7 @@ namespace FlairX_Mod_Manager.Pages
                                     extractDialog.XamlRoot = fe.XamlRoot;
                                 }
 
-                                // Track if mod was installed
-                                bool modWasInstalled = false;
-                                string? installedModPath = null;
-                                extractDialog.ModInstalled += (s, e) =>
-                                {
-                                    modWasInstalled = true;
-                                    installedModPath = e.ModPath;
-                                };
-
-                                var result = await extractDialog.ShowAsync();
-
-                                // Reload only the installed mod instead of rescanning the library
-                                if (modWasInstalled)
-                                {
-                                    var mainWindow = (Application.Current as App)?.MainWindow as MainWindow;
-                                    if (mainWindow != null)
-                                    {
-                                        if (!string.IsNullOrEmpty(installedModPath) &&
-                                            ModListManager.UpsertModFromFolder(installedModPath))
-                                        {
-                                            RefreshAfterModInstalled();
-                                            mainWindow.RefreshGameBananaBrowserInstallationStatus();
-                                        }
-                                        else
-                                        {
-                                            await mainWindow.ReloadModsAsync();
-                                        }
-                                    }
-                                }
+                                await extractDialog.ShowAsync();
                             }
                             catch (Exception ex)
                             {
@@ -359,138 +331,60 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private async void ContextMenu_RegenerateMinitile_Click(object sender, RoutedEventArgs e)
+        private void ContextMenu_RegenerateMinitile_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (sender is MenuFlyoutItem item && item.Tag is ModTile modTile)
+                if (sender is not MenuFlyoutItem item || item.Tag is not ModTile modTile)
+                    return;
+
+                if (string.IsNullOrEmpty(SettingsManager.CurrentSelectedGame))
                 {
-                    try
-                    {
-                        var gameTag = SettingsManager.CurrentSelectedGame;
-                        if (string.IsNullOrEmpty(gameTag))
-                        {
-                            Logger.LogWarning("No game selected");
-                            return;
-                        }
-
-                        // Get mod path using the same logic as OpenFolder
-                        var modLibraryDir = SettingsManager.GetCurrentXXMIModsDirectory();
-                        var fullModPath = FindModFolderPath(modLibraryDir, modTile.Directory);
-
-                        if (string.IsNullOrEmpty(fullModPath) || !Directory.Exists(fullModPath))
-                        {
-                            Logger.LogWarning($"Mod directory not found: {modTile.Directory}");
-                            return;
-                        }
-
-                        // Show loading info
-                        var lang = SharedUtilities.LoadLanguageDictionary();
-                        if (App.Current is App _app && _app.MainWindow is MainWindow _mw)
-                            _mw.ShowInfoBar("", SharedUtilities.GetTranslation(lang, "Loading") ?? "Loading...", Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational, 3000);
-
-                        // Delete existing minitile files to force re-cropping
-                        var ext = SettingsManager.GetImageExtension();
-                        var filesToDelete = new[]
-                        {
-                                Path.Combine(fullModPath, $"minitile{ext}"),
-                                Path.Combine(fullModPath, $"minitile.jpg"),
-                                Path.Combine(fullModPath, $"minitile.webp"),
-                                Path.Combine(fullModPath, $"minitile-wide{ext}"),
-                                Path.Combine(fullModPath, $"minitile-wide.jpg"),
-                                Path.Combine(fullModPath, $"minitile-wide.webp"),
-                            };
-                        foreach (var f in filesToDelete)
-                            if (File.Exists(f)) File.Delete(f);
-
-                        // Now regenerate - will trigger crop UI since minitiles are missing
-                        await Services.ImageOptimizationService.ProcessModPreviewImagesAsync(
-                            fullModPath,
-                            Models.OptimizationMode.Standard);
-
-                        // Refresh the tile image after regeneration
-                        await Task.Delay(300); // Small delay to ensure files are written
-                        RefreshModTileImage(fullModPath);
-
-                        Logger.LogInfo($"Regenerated minitile for mod: {modTile.Directory}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogError($"Failed to regenerate minitile", ex);
-                        await ShowErrorDialog(SharedUtilities.GetTranslation(
-                            SharedUtilities.LoadLanguageDictionary(), "Notify_RegenerateMinitileFailed"));
-                    }
+                    Logger.LogWarning("No game selected");
+                    return;
                 }
+
+                var modLibraryDir = SettingsManager.GetCurrentXXMIModsDirectory();
+                var fullModPath = FindModFolderPath(modLibraryDir, modTile.Directory);
+                if (string.IsNullOrEmpty(fullModPath) || !Directory.Exists(fullModPath))
+                {
+                    Logger.LogWarning($"Mod directory not found: {modTile.Directory}");
+                    return;
+                }
+
+                EnqueueRegenerateMinitile(modTile.Directory, fullModPath);
             }
-            catch (System.OperationCanceledException)
+            catch (Exception ex)
             {
-                Logger.LogDebug("ModGridPage.ContextMenu_RegenerateMinitile_Click failed: canceled");
-            }
-            catch (System.Exception ex)
-            {
-                Logger.LogError("ModGridPage.ContextMenu_RegenerateMinitile_Click failed", ex);
+                Logger.LogError("Failed to queue regenerate minitile", ex);
             }
         }
-        
-        private async void ContextMenu_RegenerateThumbnails_Click(object sender, RoutedEventArgs e)
+
+        private void ContextMenu_RegenerateThumbnails_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (sender is MenuFlyoutItem item && item.Tag is ModTile modTile)
+                if (sender is not MenuFlyoutItem item || item.Tag is not ModTile modTile)
+                    return;
+
+                if (string.IsNullOrEmpty(SettingsManager.CurrentSelectedGame))
                 {
-                    try
-                    {
-                        var gameTag = SettingsManager.CurrentSelectedGame;
-                        if (string.IsNullOrEmpty(gameTag))
-                        {
-                            Logger.LogWarning("No game selected");
-                            return;
-                        }
-
-                        // Get category path
-                        var modLibraryDir = SettingsManager.GetCurrentXXMIModsDirectory();
-                        var categoryPath = Path.Combine(modLibraryDir, modTile.Name);
-
-                        if (!Directory.Exists(categoryPath))
-                        {
-                            Logger.LogWarning($"Category directory not found: {categoryPath}");
-                            return;
-                        }
-
-                        // Show loading info
-                        var lang = SharedUtilities.LoadLanguageDictionary();
-                        if (App.Current is App _app && _app.MainWindow is MainWindow _mw)
-                            _mw.ShowInfoBar("", SharedUtilities.GetTranslation(lang, "Loading") ?? "Loading...", Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational, 3000);
-
-                        // Regenerate category thumbnails (all 4 formats: catprev, catprev-wide, catmini, catmini-wide)
-                        await Services.ImageOptimizationService.ProcessCategoryPreviewAsync(
-                            categoryPath,
-                            Models.OptimizationMode.CategoryFull);
-
-                        // Refresh category view
-                        await Task.Delay(500); // Small delay to ensure files are written
-                        if (CurrentViewMode == ViewMode.Categories && _currentCategory == null)
-                        {
-                            LoadCategories();
-                        }
-
-                        Logger.LogInfo($"Regenerated thumbnails for category: {modTile.Name}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogError($"Failed to regenerate category thumbnails", ex);
-                        await ShowErrorDialog(SharedUtilities.GetTranslation(
-                            SharedUtilities.LoadLanguageDictionary(), "Notify_RegenerateThumbnailsFailed"));
-                    }
+                    Logger.LogWarning("No game selected");
+                    return;
                 }
+
+                var categoryPath = Path.Combine(SettingsManager.GetCurrentXXMIModsDirectory(), modTile.Name);
+                if (!Directory.Exists(categoryPath))
+                {
+                    Logger.LogWarning($"Category directory not found: {categoryPath}");
+                    return;
+                }
+
+                EnqueueRegenerateCategoryThumbnails(modTile.Name, categoryPath);
             }
-            catch (System.OperationCanceledException)
+            catch (Exception ex)
             {
-                Logger.LogDebug("ModGridPage.ContextMenu_RegenerateThumbnails_Click failed: canceled");
-            }
-            catch (System.Exception ex)
-            {
-                Logger.LogError("ModGridPage.ContextMenu_RegenerateThumbnails_Click failed", ex);
+                Logger.LogError("Failed to queue regenerate category thumbnails", ex);
             }
         }
     }

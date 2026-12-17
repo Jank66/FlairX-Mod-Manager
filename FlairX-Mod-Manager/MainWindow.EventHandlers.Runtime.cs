@@ -265,26 +265,14 @@ namespace FlairX_Mod_Manager
 
         private async Task ShowXXMIDownloadDialogAsync(string expectedPath)
         {
-            var progressBar = new ProgressBar
-            {
-                IsIndeterminate = false,
-                Value = 0,
-                Minimum = 0,
-                Maximum = 100,
-                Width = 300,
-                Visibility = Visibility.Collapsed
-            };
-            
             var statusText = new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(_lang, "LauncherNotFoundDescription"),
-                Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             };
-            
+
             var contentPanel = new StackPanel { Spacing = 8 };
             contentPanel.Children.Add(statusText);
-            contentPanel.Children.Add(progressBar);
 
             var dialog = new ContentDialog
             {
@@ -295,79 +283,11 @@ namespace FlairX_Mod_Manager
                 XamlRoot = this.Content.XamlRoot
             };
 
-            bool isDownloading = false;
-            bool downloadSuccess = false;
-
-            dialog.CloseButtonClick += (s, e) =>
-            {
-                if (isDownloading)
-                {
-                    XXMIDownloader.CancelDownload();
-                }
-            };
-
-            dialog.PrimaryButtonClick += async (s, e) =>
-            {
-                try
-                {
-                    var deferral = e.GetDeferral();
-
-                    try
-                    {
-                        isDownloading = true;
-
-                        dialog.IsPrimaryButtonEnabled = false;
-                        progressBar.Visibility = Visibility.Visible;
-                        progressBar.IsIndeterminate = true;
-                        statusText.Text = SharedUtilities.GetTranslation(_lang, "XXMI_Download_Starting") ?? "Starting download...";
-
-                        var progress = new Progress<(int percent, string status)>(p =>
-                        {
-                            DispatcherQueue.TryEnqueue(() =>
-                            {
-                                progressBar.IsIndeterminate = false;
-                                progressBar.Value = p.percent;
-                                statusText.Text = p.status;
-                            });
-                        });
-
-                        downloadSuccess = await XXMIDownloader.DownloadAndInstallAsync(progress, _lang);
-
-                        if (downloadSuccess)
-                        {
-                            statusText.Text = SharedUtilities.GetTranslation(_lang, "XXMI_Download_Success") ?? "XXMI Launcher installed successfully!";
-                            progressBar.Value = 100;
-                        }
-                        else
-                        {
-                            statusText.Text = SharedUtilities.GetTranslation(_lang, "XXMI_Download_Failed") ?? "Failed to download XXMI Launcher";
-                            dialog.IsPrimaryButtonEnabled = true;
-                        }
-                    }
-                    finally
-                    {
-                        isDownloading = false;
-                        deferral.Complete();
-                    }
-                }
-                catch (System.OperationCanceledException)
-                {
-                    Logger.LogDebug("MainWindow.ShowXXMIDownloadDialogAsync failed: canceled");
-                }
-                catch (System.Exception ex)
-                {
-                    Logger.LogError("MainWindow.ShowXXMIDownloadDialogAsync failed", ex);
-                }
-            };
+            // The dialog only confirms the download; progress and cancellation live in the queue.
+            dialog.PrimaryButtonClick += (s, e) => EnqueueXXMIDownloadInstall();
 
             await MainWindow.ShowDialogAsync(dialog);
-            
-            if (downloadSuccess)
-            {
-                ShowSuccessInfo(SharedUtilities.GetTranslation(_lang, "XXMI_Download_Success") ?? "XXMI Launcher installed successfully!", 3000);
-            }
         }
-
         // Symlink cleanup removed - no longer needed with DISABLED_ prefix system
 
         /// <summary>
@@ -413,24 +333,6 @@ namespace FlairX_Mod_Manager
                 // Show the dialog
                 var dialog = new Dialogs.StarterPackDialog(gameTag);
                 dialog.XamlRoot = this.Content.XamlRoot;
-                
-                // Subscribe to installation complete event to reload mods
-                dialog.InstallationComplete += async (s, e) =>
-                {
-                    try
-                    {
-                        await ReloadModsAsync();
-                    }
-                    catch (System.OperationCanceledException)
-                    {
-                        Logger.LogDebug("MainWindow.ShowStarterPackDialogIfNeededAsync failed: canceled");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        Logger.LogError("MainWindow.ShowStarterPackDialogIfNeededAsync failed", ex);
-                    }
-                };
-                
                 var result = await MainWindow.ShowDialogAsync(dialog);
                 Logger.LogDebug($"Starter Pack dialog result: {result}");
                 

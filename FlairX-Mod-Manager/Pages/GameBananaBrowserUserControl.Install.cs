@@ -84,28 +84,7 @@ namespace FlairX_Mod_Manager.Pages
                     showFileSelection: true);
                 extractDialog.XamlRoot = XamlRoot;
 
-                var installationCompleted = false;
-                EventHandler<Dialogs.GameBananaFileExtractionDialog.ModInstalledEventArgs> installedHandler =
-                    (dialogSender, eventArgs) =>
-                    {
-                        installationCompleted = true;
-                        OnModInstalled(dialogSender, eventArgs);
-                    };
-
-                extractDialog.ModInstalled += installedHandler;
-                try
-                {
-                    await extractDialog.ShowAsync();
-                }
-                finally
-                {
-                    extractDialog.ModInstalled -= installedHandler;
-                }
-
-                if (installationCompleted)
-                {
-                    await NavigateBackAsync();
-                }
+                await extractDialog.ShowAsync();
             }
             catch (System.OperationCanceledException)
             {
@@ -137,93 +116,6 @@ namespace FlairX_Mod_Manager.Pages
             {
                 Logger.LogWarning($"GameBanana mod {details.Id} is no longer available");
                 mainWindow.ShowWarningInfo(SharedUtilities.GetTranslation(_lang, "ModUnavailableMessage"));
-            }
-        }
-
-        private void OnModInstalled(object? sender, Dialogs.GameBananaFileExtractionDialog.ModInstalledEventArgs e)
-        {
-            // Track that a mod was installed
-            _modWasInstalled = true;
-            
-            // Find the mod in the list and update IsInstalled
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                var mod = _mods.FirstOrDefault(m => m.ProfileUrl == e.ModProfileUrl || m.Id == e.ModId);
-                if (mod != null)
-                {
-                    mod.IsInstalled = true;
-                    Logger.LogInfo($"Updated IsInstalled for mod: {mod.Name}");
-                }
-            });
-            
-            // Update persistent mod lists based on mod.json properties
-            if (!string.IsNullOrEmpty(e.ModPath) && Directory.Exists(e.ModPath))
-            {
-                try
-                {
-                    var modJsonPath = Path.Combine(e.ModPath, "mod.json");
-                    if (File.Exists(modJsonPath))
-                    {
-                        var json = Services.FileAccessQueue.ReadAllText(modJsonPath);
-                        using var doc = System.Text.Json.JsonDocument.Parse(json);
-                        var root = doc.RootElement;
-                        
-                        var isNSFW = root.TryGetProperty("isNSFW", out var nsfwProp) && nsfwProp.ValueKind == System.Text.Json.JsonValueKind.True;
-                        var isBroken = root.TryGetProperty("modBroken", out var brokenProp) && brokenProp.ValueKind == System.Text.Json.JsonValueKind.True;
-                        
-                        // Check for updates
-                        bool hasUpdate = false;
-                        if (root.TryGetProperty("gbChangeDate", out var gbChangeProp) && gbChangeProp.ValueKind == System.Text.Json.JsonValueKind.String)
-                        {
-                            var gbChangeDateStr = gbChangeProp.GetString();
-                            if (root.TryGetProperty("dateUpdated", out var dateUpdatedProp) && dateUpdatedProp.ValueKind == System.Text.Json.JsonValueKind.String)
-                            {
-                                if (DateTime.TryParse(gbChangeDateStr, out var gbDate) && DateTime.TryParse(dateUpdatedProp.GetString(), out var lastUpdated))
-                                {
-                                    hasUpdate = gbDate > lastUpdated;
-                                }
-                            }
-                        }
-                        
-                        var modDirName = Path.GetFileName(e.ModPath);
-                        var isActive = !modDirName.StartsWith("DISABLED_", StringComparison.OrdinalIgnoreCase);
-                        var cleanName = isActive ? modDirName : modDirName.Substring(9);
-                        
-                        // Extract category from path
-                        var categoryName = "Other";
-                        try
-                        {
-                            var parent = Directory.GetParent(e.ModPath);
-                            if (parent != null) categoryName = parent.Name;
-                        }
-                        catch { }
-                        
-                        var upserted = ModListManager.UpsertModFromFolder(e.ModPath);
-
-                        // Refresh only the current view from the cached lists instead of
-                        // rebuilding and rescanning the entire mod library.
-                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                        {
-                            if (upserted)
-                            {
-                                mainWindow.CurrentModGridPage?.RefreshAfterModInstalled();
-                            }
-                            else
-                            {
-                                // Fall back to a full reload if the targeted update failed.
-                                _ = mainWindow.ReloadModsAsync();
-                            }
-
-                            mainWindow.RefreshGameBananaBrowserInstallationStatus();
-                        }
-
-                        Logger.LogInfo($"Updated persistent lists for installed mod: {cleanName} (Category: {categoryName}, Active: {isActive}, NSFW: {isNSFW}, Broken: {isBroken}, HasUpdate: {hasUpdate})");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError($"Failed to update persistent lists for installed mod: {e.ModPath}", ex);
-                }
             }
         }
 

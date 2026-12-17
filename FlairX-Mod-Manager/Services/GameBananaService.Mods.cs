@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using SixLabors.ImageSharp;
@@ -417,7 +418,7 @@ namespace FlairX_Mod_Manager.Services
         /// <summary>
         /// Download a file from GameBanana using multi-threaded downloader
         /// </summary>
-        public static async Task<bool> DownloadFileAsync(string downloadUrl, string destinationPath, IProgress<double>? progress = null)
+        public static async Task<bool> DownloadFileAsync(string downloadUrl, string destinationPath, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
         {
             // Never mutate _httpClient.DefaultRequestHeaders here. That client carries the
             // browser-like headers used to get past Cloudflare; clearing them broke every later
@@ -430,12 +431,14 @@ namespace FlairX_Mod_Manager.Services
                 if (SettingsManager.GetFastDownloadEnabled())
                 {
                     var maxConnections = SettingsManager.GetMaxDownloadConnections();
-                    return await MultiThreadDownloader.DownloadFileAsync(downloadUrl, destinationPath, progress, maxConnections);
+                    var result = await MultiThreadDownloader.DownloadFileAsync(downloadUrl, destinationPath, progress, maxConnections, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return result;
                 }
 
                 TryDeletePartFile(partPath);
 
-                using var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+                using var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
 
                 var totalBytes = response.Content.Headers.ContentLength ?? -1L;
@@ -443,16 +446,16 @@ namespace FlairX_Mod_Manager.Services
 
                 long totalRead;
 
-                using (var contentStream = await response.Content.ReadAsStreamAsync())
+                using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
                 using (var fileStream = new System.IO.FileStream(partPath, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None, 8192, true))
                 {
                     var buffer = new byte[8192];
                     totalRead = 0L;
                     int bytesRead;
 
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                    while ((bytesRead = await contentStream.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
                     {
-                        await fileStream.WriteAsync(buffer, 0, bytesRead);
+                        await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
                         totalRead += bytesRead;
 
                         if (canReportProgress)
@@ -472,6 +475,11 @@ namespace FlairX_Mod_Manager.Services
 
                 System.IO.File.Move(partPath, destinationPath, overwrite: true);
                 return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                TryDeletePartFile(partPath);
+                throw;
             }
             catch (Exception ex)
             {
@@ -563,4 +571,3 @@ namespace FlairX_Mod_Manager.Services
         }
     }
 }
-

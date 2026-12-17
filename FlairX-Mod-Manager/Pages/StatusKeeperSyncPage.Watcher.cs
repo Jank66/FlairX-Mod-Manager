@@ -69,19 +69,13 @@ namespace FlairX_Mod_Manager.Pages
                         lock (_debounceLock)
                         {
                             _debounceTimer?.Dispose();
-                            _debounceTimer = new Timer(async _ =>
+                            _debounceTimer = new Timer(_ =>
                             {
                                 LogStatic("Debounce timer fired - starting auto-sync...");
 
                                 try
                                 {
-                                    var result = await SyncPersistentVariables();
-                                    var logMessage = $"Auto-sync completed: {result.updateCount} variables in {result.fileCount} files";
-                                    if (result.lodSyncCount > 0)
-                                    {
-                                        logMessage += $", {result.lodSyncCount} LOD files synced";
-                                    }
-                                    LogStatic(logMessage);
+                                    QueueAutomaticStatusSync();
                                 }
                                 catch (Exception error)
                                 {
@@ -137,7 +131,7 @@ namespace FlairX_Mod_Manager.Pages
 
             LogStatic("Starting periodic sync timer (every 10 seconds)...");
 
-            _periodicSyncTimer = new Timer(async _ =>
+            _periodicSyncTimer = new Timer(_ =>
             {
                 try
                 {
@@ -147,17 +141,7 @@ namespace FlairX_Mod_Manager.Pages
                         return;
                     }
 
-                    var result = await SyncPersistentVariables();
-
-                    if (result.updateCount > 0 || result.lodSyncCount > 0)
-                    {
-                        var logMessage = $"Periodic sync completed: {result.updateCount} variables updated in {result.fileCount} files";
-                        if (result.lodSyncCount > 0)
-                        {
-                            logMessage += $", {result.lodSyncCount} LOD files synced";
-                        }
-                        LogStatic(logMessage);
-                    }
+                    QueueAutomaticStatusSync();
                 }
                 catch (Exception error)
                 {

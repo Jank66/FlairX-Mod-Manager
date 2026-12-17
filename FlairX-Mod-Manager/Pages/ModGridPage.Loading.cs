@@ -350,16 +350,16 @@ namespace FlairX_Mod_Manager.Pages
             if (ModsScrollViewer == null || _allModData.Count == 0) return;
             if (_lastLoadedModDataIndex >= _allModData.Count) return; // All data processed
             
-            // Category/search views already materialize their complete result list.
-            // The built-in filters (Active, Broken, Outdated, NoPreviews, Duplicates)
-            // only seed the first 30 rows and rely on incremental loading as well.
+            // Ordinary category views materialize their complete result list. Search results
+            // and the built-in filters (Active, Broken, Outdated, NoPreviews, Duplicates)
+            // seed only the first rows and load the rest as the user scrolls.
             bool isFilterView =
                 string.Equals(_currentCategory, "Active", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(_currentCategory, "Broken", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(_currentCategory, "Outdated", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(_currentCategory, "NoPreviews", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(_currentCategory, "Duplicates", StringComparison.OrdinalIgnoreCase);
-            if ((!string.IsNullOrEmpty(_currentCategory) && !isFilterView) || _isSearchActive)
+            if (!_isSearchActive && !string.IsNullOrEmpty(_currentCategory) && !isFilterView)
                 return;
             
             // Incremental loading: load when within 3 viewport heights of bottom

@@ -605,7 +605,7 @@ namespace FlairX_Mod_Manager
             Current.FastDownloadEnabled = enabled;
             Save();
         }
-        
+
         public static int GetMaxDownloadConnections()
         {
             return Math.Max(1, Math.Min(8, Current.MaxDownloadConnections)); // Clamp between 1-8

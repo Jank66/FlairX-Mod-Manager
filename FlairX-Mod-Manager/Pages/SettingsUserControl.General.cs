@@ -245,7 +245,7 @@ namespace FlairX_Mod_Manager.Pages
             SettingsManager.SetFastDownloadEnabled(FastDownloadToggle.IsOn);
             UpdateToggleLabels();
         }
-        
+
         private void MaxConnectionsNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
         {
             if (sender.Value >= 1 && sender.Value <= 8)

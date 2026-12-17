@@ -804,17 +804,18 @@ namespace FlairX_Mod_Manager
                 {
                     Logger.LogInfo("Starting GameBanana auto-update...");
                     var mw = MainWindow as MainWindow;
-                    _ = Task.Run(async () =>
+                    Services.OperationQueue.Enqueue(
+                        SharedUtilities.GetTranslation(
+                            SharedUtilities.LoadLanguageDictionary(), "Queue_GameBananaAutoUpdateTitle"),
+                        "", async context =>
                     {
-                        try
-                        {
-                            await Services.GameBananaAutoUpdateService.RunAutoUpdateAsync(mw);
-                        }
+                        try { await Services.GameBananaAutoUpdateService.RunAutoUpdateAsync(mw); }
                         catch (Exception ex)
                         {
                             Logger.LogError("GameBanana auto-update failed", ex);
+                            throw;
                         }
-                    });
+                    }, "gamebanana-auto-update");
                 }
             }
             catch (Exception ex)

@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using FlairX_Mod_Manager.Services;
 using FlairX_Mod_Manager.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -32,61 +33,18 @@ namespace FlairX_Mod_Manager.Pages
             this.Unloaded += ImageOptimizerPage_Unloaded;
         }
         
-        private void OnOptimizationProgressChanged()
-        {
-            DispatcherQueue.TryEnqueue(UpdateProgressBarUI);
-        }
-        
         private void UpdateProgressBarUI()
         {
-            var isOptimizing = Services.ImageOptimizationService.IsOptimizing;
-            var progress = Services.ImageOptimizationService.ProgressValue;
-            var currentMod = Services.ImageOptimizationService.CurrentProcessingMod;
-            
-            _isOptimizing = isOptimizing;
-            
-            if (isOptimizing)
-            {
-                OptimizeProgressBar.Visibility = Visibility.Visible;
-                OptimizeProgressBar.IsIndeterminate = false;
-                OptimizeProgressBar.Value = progress * 100;
-                
-                // Update status text
-                if (OptimizeStatusText != null)
-                {
-                    OptimizeStatusText.Visibility = Visibility.Visible;
-                    OptimizeStatusText.Text = !string.IsNullOrEmpty(currentMod) ? currentMod : "";
-                }
-                
-                var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
-                OptimizeButtonText.Text = SharedUtilities.GetTranslation(lang, "Cancel");
-            }
-            else
-            {
-                OptimizeProgressBar.Value = 0;
-                OptimizeProgressBar.IsIndeterminate = false;
-                OptimizeProgressBar.Visibility = Visibility.Collapsed;
-                
-                // Hide status text
-                if (OptimizeStatusText != null)
-                {
-                    OptimizeStatusText.Visibility = Visibility.Collapsed;
-                    OptimizeStatusText.Text = "";
-                }
-                
-                var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
-                OptimizeButtonText.Text = SharedUtilities.GetTranslation(lang, "Start");
-            }
+            OptimizeProgressBar.Visibility = Visibility.Collapsed;
+            OptimizeProgressBar.Value = 0;
+            OptimizeStatusText.Visibility = Visibility.Collapsed;
+            OptimizeStatusText.Text = "";
+            var queueLang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
+            OptimizeButtonText.Text = SharedUtilities.GetTranslation(queueLang, "Start");
+            _isOptimizing = false;
         }
-
         private void ImageOptimizerPage_Loaded(object sender, RoutedEventArgs e)
         {
-            // Re-subscribe idempotently. A new ImageOptimizerPage is created on every navigation,
-            // and because the handler was never removed, the static event kept every previous
-            // page - and its whole XAML tree - alive for the lifetime of the process.
-            Services.ImageOptimizationService.OptimizationProgressChanged -= OnOptimizationProgressChanged;
-            Services.ImageOptimizationService.OptimizationProgressChanged += OnOptimizationProgressChanged;
-
             LoadSettings();
             InitializeUI();
             UpdateAllDescriptions();
@@ -112,14 +70,10 @@ namespace FlairX_Mod_Manager.Pages
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             base.OnNavigatedFrom(e);
-            // Progress state lives in ImageOptimizationService and is restored by
-            // UpdateProgressBarUI() in OnNavigatedTo, so the subscription is released in
-            // Unloaded rather than being leaked here.
         }
 
         private void ImageOptimizerPage_Unloaded(object sender, RoutedEventArgs e)
         {
-            Services.ImageOptimizationService.OptimizationProgressChanged -= OnOptimizationProgressChanged;
         }
 
         private void LoadSettings()
@@ -383,7 +337,7 @@ namespace FlairX_Mod_Manager.Pages
                         if (convertResult == ContentDialogResult.Primary)
                         {
                             // User wants to convert - use existing optimization system but skip confirmation
-                            await StartOptimizationWithoutConfirmation();
+                            EnqueueImageOptimization(lang);
                         }
                     }
 
@@ -489,15 +443,6 @@ namespace FlairX_Mod_Manager.Pages
         {
             try
             {
-                // Check if already optimizing (from service state)
-                if (Services.ImageOptimizationService.IsOptimizing)
-                {
-                    // Request safe cancellation - will finish current tasks
-                    Services.ImageOptimizationService.RequestCancellation();
-                    return;
-                }
-
-                // Show confirmation dialog
                 var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
                 var confirmDialog = new ContentDialog
                 {
@@ -507,12 +452,9 @@ namespace FlairX_Mod_Manager.Pages
                     CloseButtonText = SharedUtilities.GetTranslation(lang, "Cancel"),
                     XamlRoot = this.XamlRoot
                 };
-
-                var result = await confirmDialog.ShowAsync();
-                if (result != ContentDialogResult.Primary)
+                if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary)
                     return;
-
-                await StartOptimizationWithoutConfirmation();
+                EnqueueImageOptimization(lang);
             }
             catch (System.OperationCanceledException)
             {
@@ -523,58 +465,49 @@ namespace FlairX_Mod_Manager.Pages
                 Logger.LogError("ImageOptimizerPage.OptimizeButton_Click failed", ex);
             }
         }
-
-        private async Task StartOptimizationWithoutConfirmation()
+        private void EnqueueImageOptimization(System.Collections.Generic.Dictionary<string, string> lang)
         {
-            var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
-            
-            // Run optimization on background thread to prevent UI freezing
-            _ = Task.Run(async () =>
+            var title = SharedUtilities.GetTranslation(lang, "SettingsPage_OptimizePreviews_Label");
+            var description = SharedUtilities.GetTranslation(lang, "SettingsPage_OptimizePreviews_Description");
+            OperationQueue.Enqueue(title, description, async context =>
             {
+                void OnProgress() =>
+                    context.Report(
+                        ImageOptimizationService.CurrentProcessingMod,
+                        ImageOptimizationService.ProgressValue * 100);
+
+                ImageOptimizationService.OptimizationProgressChanged += OnProgress;
+                using var registration = context.CancellationToken.Register(ImageOptimizationService.RequestCancellation);
                 try
                 {
-                    await Services.ImageOptimizationService.OptimizeAllPreviewsAsync();
-                    
-                    // Show success notification and reload mods
-                    DispatcherQueue.TryEnqueue(async () =>
+                    context.ThrowIfCancellationRequested();
+                    await ImageOptimizationService.OptimizeAllPreviewsAsync();
+                    context.ThrowIfCancellationRequested();
+
+                    var optimizedMods = ImageOptimizationService.LastOptimizedModPaths;
+                    if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
                     {
-                        try
+                        mainWindow.ShowSuccessInfo(SharedUtilities.GetTranslation(lang, "OptimizePreviews_Completed"), 4000);
+                        var grid = mainWindow.CurrentModGridPage;
+                        if (grid != null)
                         {
-                            if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                            {
-                                mainWindow.ShowSuccessInfo(SharedUtilities.GetTranslation(lang, "OptimizePreviews_Completed"), 4000);
-                                await mainWindow.ReloadModsAsync();
-                            }
+                            foreach (var modPath in optimizedMods)
+                                grid.RefreshModTileImage(modPath);
+                            grid.ReloadIfInCategoryView();
                         }
-                        catch (System.OperationCanceledException)
-                        {
-                            Logger.LogDebug("ImageOptimizerPage.StartOptimizationWithoutConfirmation failed: canceled");
-                        }
-                        catch (System.Exception ex)
-                        {
-                            Logger.LogError("ImageOptimizerPage.StartOptimizationWithoutConfirmation failed", ex);
-                        }
-                    });
+                    }
                 }
                 catch (OperationCanceledException)
                 {
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                            mainWindow.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "OptimizePreviews_Cancelled"));
-                    });
+                    if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
+                        mainWindow.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "OptimizePreviews_Cancelled"));
+                    throw;
                 }
-                catch (Exception ex)
+                finally
                 {
-                    Logger.LogError("Error during image optimization", ex);
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                            mainWindow.ShowErrorInfo(ex.Message);
-                    });
+                    ImageOptimizationService.OptimizationProgressChanged -= OnProgress;
                 }
-            });
-            // UI state is managed by UpdateProgressBarUI via event
+            }, dedupeKey: "image-optimizer-batch");
         }
 
         private void ImageCropTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -266,19 +266,7 @@ namespace FlairX_Mod_Manager
                         RestoreLastPosition();
 
                         // Auto-detect hotkeys for all mods in background
-                        _ = Task.Run(async () =>
-                        {
-                            try
-                            {
-                                Logger.LogInfo("Starting full hotkey detection after reload");
-                                await Pages.HotkeyFinderPage.RefreshAllModsHotkeysStaticAsync();
-                                Logger.LogInfo("Completed full hotkey detection after reload");
-                            }
-                            catch (Exception ex)
-                            {
-                                Logger.LogError("Failed to auto-detect hotkeys after reload", ex);
-                            }
-                        });
+                        StartHotkeyScan("after reload");
                     }
                     catch (Exception ex)
                     {

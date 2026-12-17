@@ -26,6 +26,7 @@ using System.Numerics;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.ApplicationModel.DataTransfer;
 using FlairX_Mod_Manager.Models;
+using FlairX_Mod_Manager.Services;
 using Windows.Graphics.Imaging;
 
 namespace FlairX_Mod_Manager.Pages
@@ -36,6 +37,27 @@ namespace FlairX_Mod_Manager.Pages
         // Drag & Drop Event Handlers
         private async Task HandleCategoryImageDrop(Button btn, ModTile tile, List<StorageFile> imageFiles)
         {
+            if (!_queuedDragDropExecution)
+            {
+                var capturedFiles = imageFiles.ToList();
+                OperationQueue.Enqueue(tile.Name, "", async context =>
+                {
+                    _queuedDragDropExecution = true;
+                    using var registration = context.CancellationToken.Register(ImageOptimizationService.RequestCancellation);
+                    try
+                    {
+                        ImageOptimizationService.ResetCancellation();
+                        await HandleCategoryImageDrop(btn, tile, capturedFiles);
+                        context.ThrowIfCancellationRequested();
+                    }
+                    finally
+                    {
+                        _queuedDragDropExecution = false;
+                    }
+                }, dedupeKey: $"dragdrop-category:{tile.Directory}");
+                return;
+            }
+
             var dropOverlay = FindVisualChild<Border>(btn, "DragDropOverlay");
             var dropIcon = dropOverlay != null ? FindVisualChild<FontIcon>(dropOverlay, "DropIcon") : null;
             var dropText = dropOverlay != null ? FindVisualChild<TextBlock>(dropOverlay, "DropText") : null;
@@ -385,8 +407,6 @@ namespace FlairX_Mod_Manager.Pages
                     return;
 
                 Border? dropOverlay = null;
-                FontIcon? dropIcon = null;
-                TextBlock? dropText = null;
 
                 try
                 {
@@ -416,6 +436,57 @@ namespace FlairX_Mod_Manager.Pages
                         return;
                     }
 
+                    if (!_queuedDragDropExecution)
+                    {
+                        var capturedFiles = imageFiles.ToList();
+                        OperationQueue.Enqueue(tile.Name, "", async context =>
+                        {
+                            _queuedDragDropExecution = true;
+                            using var registration = context.CancellationToken.Register(ImageOptimizationService.RequestCancellation);
+                            try
+                            {
+                                ImageOptimizationService.ResetCancellation();
+                                await HandleModImageDrop(btn, tile, capturedFiles);
+                                context.ThrowIfCancellationRequested();
+                            }
+                            finally
+                            {
+                                _queuedDragDropExecution = false;
+                            }
+                        }, dedupeKey: $"dragdrop-mod:{tile.Directory}");
+                        return;
+                    }
+
+                    await HandleModImageDrop(btn, tile, imageFiles);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("Error in drag & drop handler", ex);
+                    if (dropOverlay != null)
+                    {
+                        dropOverlay.Visibility = Visibility.Collapsed;
+                        dropOverlay.Opacity = 0;
+                    }
+                }
+            }
+            catch (System.OperationCanceledException)
+            {
+                Logger.LogDebug("ModGridPage.Tile_Drop failed: canceled");
+            }
+            catch (System.Exception ex)
+            {
+                Logger.LogError("ModGridPage.Tile_Drop failed", ex);
+            }
+        }
+
+        private async Task HandleModImageDrop(Button btn, ModTile tile, List<StorageFile> imageFiles)
+        {
+            Border? dropOverlay = null;
+            FontIcon? dropIcon = null;
+            TextBlock? dropText = null;
+
+            try
+            {
                     // Get UI elements
                     dropOverlay = FindVisualChild<Border>(btn, "DragDropOverlay");
                     dropIcon = dropOverlay != null ? FindVisualChild<FontIcon>(dropOverlay, "DropIcon") : null;
@@ -693,24 +764,15 @@ namespace FlairX_Mod_Manager.Pages
                     {
                         LoadVisibleImages();
                     }
-                }
-                catch (Exception ex)
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("Error in drag & drop handler", ex);
+                if (dropOverlay != null)
                 {
-                    Logger.LogError("Error in drag & drop handler", ex);
-                    if (dropOverlay != null)
-                    {
-                        dropOverlay.Visibility = Visibility.Collapsed;
-                        dropOverlay.Opacity = 0;
-                    }
+                    dropOverlay.Visibility = Visibility.Collapsed;
+                    dropOverlay.Opacity = 0;
                 }
-            }
-            catch (System.OperationCanceledException)
-            {
-                Logger.LogDebug("ModGridPage.Tile_Drop failed: canceled");
-            }
-            catch (System.Exception ex)
-            {
-                Logger.LogError("ModGridPage.Tile_Drop failed", ex);
             }
         }
     }

@@ -22,24 +22,16 @@ namespace FlairX_Mod_Manager.Dialogs
         private int _modId;
         private long _dateUpdatedTimestamp;
         private ComboBox _categoryComboBox = null!;
-        private ProgressBar _progressBar = null!;
-        private TextBlock _statusText = null!;
-        private string? _downloadedArchivePath = null;
-        private string? _currentTempDir = null; // For cleanup only
         private string? _modProfileUrl;
         private TextBox _modNameTextBox = null!;
         private ProgressBar _downloadProgressBar = null!;
         private TextBlock _downloadStatusText = null!;
-        private ProgressBar _extractProgressBar = null!;
-        private TextBlock _extractStatusText = null!;
         private bool _downloadPreviews = false;
         private bool _cleanInstall = false;
         private bool _createBackup = false;
         private bool _keepPreviews = true;
         private bool _combinePreviews = false;
         private GameBananaService.PreviewMedia? _previewMedia;
-        private string? _installedModPath = null;
-        private bool _isNewModInstall = true; // Track if this is a new installation (not an update)
         private CheckBox? _downloadPreviewsCheckBox;
         private CheckBox? _cleanInstallCheckBox;
         private CheckBox? _createBackupCheckBox;
@@ -50,23 +42,6 @@ namespace FlairX_Mod_Manager.Dialogs
         private bool _isNSFW = false;
         private string? _version;
         private string? _existingModPathForPreviewsOnly = null;
-
-        // Password panel UI (shown when encrypted archive is detected)
-        private StackPanel _passwordPanel = null!;
-        private PasswordBox _passwordBox = null!;
-        private TextBlock _passwordErrorText = null!;
-        private TaskCompletionSource<string?>? _passwordTcs;
-
-        // Event fired when mod is successfully installed
-        public event EventHandler<ModInstalledEventArgs>? ModInstalled;
-        
-        public class ModInstalledEventArgs : EventArgs
-        {
-            public string? ModProfileUrl { get; set; }
-            public int ModId { get; set; }
-            public string? ModPath { get; set; }
-            public string? Category { get; set; }
-        }
 
         public GameBananaFileExtractionDialog(
             List<Models.GameBananaFileViewModel> selectedFiles,
@@ -329,42 +304,8 @@ namespace FlairX_Mod_Manager.Dialogs
                 _combinePreviews = false;
             }
 
-            // Password panel (hidden until encrypted archive is detected)
-            _passwordBox = new PasswordBox
-            {
-                PlaceholderText = SharedUtilities.GetTranslation(_lang, "ArchivePassword_Placeholder"),
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-
-            _passwordErrorText = new TextBlock
-            {
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
-                FontSize = 12,
-                Opacity = 0
-            };
-
-            _passwordPanel = new StackPanel
-            {
-                Spacing = 4,
-                Visibility = Visibility.Collapsed
-            };
-            _passwordPanel.Children.Add(CreateSectionLabel(SharedUtilities.GetTranslation(_lang, "ArchivePassword_Label")));
-            _passwordPanel.Children.Add(new TextBlock
-            {
-                Text = SharedUtilities.GetTranslation(_lang, "ArchivePassword_Description"),
-                FontSize = 12,
-                Opacity = 0.7,
-                TextWrapping = TextWrapping.Wrap
-            });
-            _passwordPanel.Children.Add(_passwordBox);
-            _passwordPanel.Children.Add(_passwordErrorText);
-            stackPanel.Children.Add(_passwordPanel);
-
-            // Progress: download | extract in one row
-            var progressGrid = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 4, 0, 0) };
-            progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
+            // Download progress is shown while previews are being prepared before queueing.
+            // Extraction progress and archive password prompts live in the queue now.
             _downloadStatusText = new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(_lang, "Download"),
@@ -381,37 +322,7 @@ namespace FlairX_Mod_Manager.Dialogs
             var downloadColumn = new StackPanel { Spacing = 6 };
             downloadColumn.Children.Add(_downloadStatusText);
             downloadColumn.Children.Add(_downloadProgressBar);
-            if (isPreviewOnlyMode) Grid.SetColumnSpan(downloadColumn, 2);
-            progressGrid.Children.Add(downloadColumn);
-
-            _extractStatusText = new TextBlock
-            {
-                Text = SharedUtilities.GetTranslation(_lang, "Extract"),
-                FontSize = 12,
-                Opacity = 0.7,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            _extractProgressBar = new ProgressBar
-            {
-                IsIndeterminate = false,
-                Value = 0,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-            var extractColumn = new StackPanel
-            {
-                Spacing = 6,
-                Visibility = isPreviewOnlyMode ? Visibility.Collapsed : Visibility.Visible
-            };
-            extractColumn.Children.Add(_extractStatusText);
-            extractColumn.Children.Add(_extractProgressBar);
-            Grid.SetColumn(extractColumn, 1);
-            progressGrid.Children.Add(extractColumn);
-            stackPanel.Children.Add(progressGrid);
-
-            // Keep old progress for compatibility (hidden)
-            _statusText = new TextBlock { Visibility = Visibility.Collapsed };
-            _progressBar = new ProgressBar { Visibility = Visibility.Collapsed };
-
+            stackPanel.Children.Add(downloadColumn);
             Content = new ScrollViewer
             {
                 Content = stackPanel,
@@ -531,4 +442,3 @@ namespace FlairX_Mod_Manager.Dialogs
         }
     }
 }
-

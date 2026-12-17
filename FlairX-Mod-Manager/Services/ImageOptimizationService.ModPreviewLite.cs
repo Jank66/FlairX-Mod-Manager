@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -18,6 +19,36 @@ namespace FlairX_Mod_Manager.Services
 {
     public static partial class ImageOptimizationService
     {
+        private static readonly ConcurrentDictionary<string, byte> _lastOptimizedModPaths = new(StringComparer.OrdinalIgnoreCase);
+
+        public static IReadOnlyList<string> LastOptimizedModPaths => _lastOptimizedModPaths.Keys.ToList();
+
+        private static void RememberOptimizedMod(string modDir) => _lastOptimizedModPaths.TryAdd(modDir, 0);
+
+        /// <summary>
+        /// Fingerprint of the preview/minitile files in a mod folder. Used to record only mods
+        /// whose images were really modified, so the grid refresh does not touch untouched mods.
+        /// </summary>
+        private static string GetPreviewFilesFingerprint(string modDir)
+        {
+            try
+            {
+                return string.Join(";", Directory.GetFiles(modDir)
+                    .Select(f => new FileInfo(f))
+                    .Where(fi =>
+                    {
+                        var name = fi.Name.ToLowerInvariant();
+                        return name.StartsWith("preview", StringComparison.Ordinal) ||
+                               name.StartsWith("minitile", StringComparison.Ordinal);
+                    })
+                    .OrderBy(fi => fi.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(fi => $"{fi.Name}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}"));
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
 
         /// <summary>
         /// Process mod preview images with specified optimization mode (backward compatibility)
@@ -59,8 +90,16 @@ namespace FlairX_Mod_Manager.Services
                 return;
             }
 
+            var previewFingerprintBefore = GetPreviewFilesFingerprint(modDir);
+
             // Always use Standard mode - it handles InspectAndEditEnabled internally for crop inspection
             await ProcessModPreviewImagesLiteAsync(modDir, context);
+
+            // Record only mods whose preview/minitile files actually changed (or were created).
+            // A mod without previews is still visited by the optimizer but must not trigger a
+            // tile refresh or a refresh of every loaded mod on the grid.
+            if (!string.Equals(previewFingerprintBefore, GetPreviewFilesFingerprint(modDir), StringComparison.Ordinal))
+                RememberOptimizedMod(modDir);
         }
 
 
@@ -675,6 +714,7 @@ namespace FlairX_Mod_Manager.Services
                     _totalFiles = 0;
                     _processedFiles = 0;
                     _progressValue = 0;
+                    _lastOptimizedModPaths.Clear();
                 }
                 NotifyProgressChanged();
 
@@ -814,6 +854,3 @@ namespace FlairX_Mod_Manager.Services
         }
     }
 }
-
-
-

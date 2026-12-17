@@ -18,7 +18,6 @@ namespace FlairX_Mod_Manager.Pages
 
         // Create Category Folders functionality
         private static volatile bool _isCreatingCategoryFolders = false;
-        private CancellationTokenSource? _ctsCategoryFolders;
 
         private async void CreateCategoryFoldersButton_Click(object sender, RoutedEventArgs e)
         {
@@ -37,15 +36,6 @@ namespace FlairX_Mod_Manager.Pages
         {
             var lang = SharedUtilities.LoadLanguageDictionary("GBAuthorUpdate");
             var mainLang = SharedUtilities.LoadLanguageDictionary();
-
-            if (_isCreatingCategoryFolders)
-            {
-                _ctsCategoryFolders?.Cancel();
-                _isCreatingCategoryFolders = false;
-                ResetCategoryFoldersButtonToCreateState();
-                if (App.Current is App _app && _app.MainWindow is MainWindow _mw) _mw.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "CancelledContent"));
-                return;
-            }
 
             // Get current game tag
             var gameTag = SettingsManager.CurrentSelectedGame;
@@ -78,20 +68,7 @@ namespace FlairX_Mod_Manager.Pages
                 return;
             }
 
-            _ctsCategoryFolders = new CancellationTokenSource();
-            _isCreatingCategoryFolders = true;
-            lock (_lockObject)
-            {
-                _success = 0; _fail = 0; _skip = 0;
-                _skippedMods.Clear();
-                _failedMods.Clear();
-                _progressValue = 0;
-                _totalMods = 0;
-                _currentProcessingMod = "";
-            }
-            NotifyProgressChanged();
-            await CreateCategoryFoldersAsync(gameTag, _ctsCategoryFolders.Token);
-            ResetCategoryFoldersButtonToCreateState();
+            EnqueueCreateCategoryFolders(lang, gameTag);
         }
 
         private void ResetCategoryFoldersButtonToCreateState()
@@ -196,31 +173,8 @@ namespace FlairX_Mod_Manager.Pages
                     summary += "\n\n" + SharedUtilities.GetTranslation(lang, "Issues") + "\n" + string.Join("\n", allIssues);
                 }
 
-                var textBlock = new TextBlock
-                {
-                    Text = summary,
-                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true,
-                    Width = 500
-                };
-
-                var scrollViewer = new ScrollViewer
-                {
-                    Content = textBlock,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    MaxHeight = 400,
-                    Padding = new Microsoft.UI.Xaml.Thickness(10)
-                };
-
-                var dialog = new ContentDialog
-                {
-                    Title = SharedUtilities.GetTranslation(lang, "CategoryFoldersCreatedTitle"),
-                    Content = scrollViewer,
-                    CloseButtonText = "OK",
-                    XamlRoot = this.XamlRoot
-                };
-                await dialog.ShowAsync();
+                if (App.Current is App queuedApp && queuedApp.MainWindow is MainWindow queuedMw)
+                    queuedMw.ShowSuccessInfo(summary);
 
                 // Reload mods to show new folders
                 try

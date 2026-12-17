@@ -43,8 +43,6 @@ namespace FlairX_Mod_Manager.Pages
         private static string _currentProcessingMod = "";
         private static int _totalMods = 0;
         private static double _progressValue = 0;
-        private static int _processedCount = 0;
-        private static int _totalCount = 0;
         
         public static bool IsUpdatingAuthors 
         { 

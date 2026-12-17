@@ -327,27 +327,6 @@ namespace FlairX_Mod_Manager.Pages
                 // Show the Starter Pack dialog
                 var starterPackDialog = new Dialogs.StarterPackDialog(_gameTag);
                 starterPackDialog.XamlRoot = this.XamlRoot;
-                
-                // Subscribe to installation complete event to reload mods
-                starterPackDialog.InstallationComplete += async (s, args) =>
-                {
-                    try
-                    {
-                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                        {
-                            await mainWindow.ReloadModsAsync();
-                        }
-                    }
-                    catch (System.OperationCanceledException)
-                    {
-                        Logger.LogDebug("GameBananaBrowserUserControl.StarterPackButton_Click failed: canceled");
-                    }
-                    catch (System.Exception ex)
-                    {
-                        Logger.LogError("GameBananaBrowserUserControl.StarterPackButton_Click failed", ex);
-                    }
-                };
-                
                 await starterPackDialog.ShowAsync();
             }
             catch (Exception ex)

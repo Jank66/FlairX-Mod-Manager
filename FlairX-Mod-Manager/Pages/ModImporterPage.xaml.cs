@@ -277,68 +277,13 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private async void StartScanButton_Click(object sender, RoutedEventArgs e)
+        private void StartScanButton_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(_selectedSourceFolder))
-                    return;
+            if (string.IsNullOrEmpty(_selectedSourceFolder))
+                return;
 
-                // Reset previous results
-                _allMods.Clear();
-                _autoAssignedMods.Clear();
-                _conflicts.Clear();
-                ConflictsPanel.Visibility = Visibility.Collapsed;
-                ResolvePanel.Visibility = Visibility.Collapsed;
-                FoundModsCount.Text = "0";
-                AutoAssignedCount.Text = "0";
-                NeedsAttentionCount.Text = "0";
-
-                StartScanButton.IsEnabled = false;
-
-                try
-                {
-                    await ScanAndAnalyzeModsAsync();
-
-                    // Update UI
-                    FoundModsCount.Text = _allMods.Count.ToString();
-                    AutoAssignedCount.Text = _autoAssignedMods.Count.ToString();
-                    NeedsAttentionCount.Text = _conflicts.Count.ToString();
-
-                    if (_conflicts.Count > 0)
-                    {
-                        var lang = SharedUtilities.LoadLanguageDictionary();
-                        ConflictsTitle.Text = $"{SharedUtilities.GetTranslation(lang, "ModImporter_Conflicts")} ({_conflicts.Count})";
-                        ConflictsPanel.Visibility = Visibility.Visible;
-                        ResolvePanel.Visibility = Visibility.Visible;
-                    }
-                    else
-                    {
-                        // No conflicts, can import directly
-                        await ImportModsAsync();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError("Failed to scan mods", ex);
-                    if (App.Current is App app && app.MainWindow is MainWindow mw)
-                        mw.ShowErrorInfo(ex.Message);
-                }
-                finally
-                {
-                    StartScanButton.IsEnabled = true;
-                }
-            }
-            catch (System.OperationCanceledException)
-            {
-                Logger.LogDebug("ModImporterPage.StartScanButton_Click failed: canceled");
-            }
-            catch (System.Exception ex)
-            {
-                Logger.LogError("ModImporterPage.StartScanButton_Click failed", ex);
-            }
+            EnqueueQueuedImportScan();
         }
-
         private async Task ScanAndAnalyzeModsAsync()
         {
             if (string.IsNullOrEmpty(_selectedSourceFolder))
@@ -614,86 +559,13 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private async Task ImportModsAsync()
+        private Task ImportModsAsync()
         {
             var modsPath = SettingsManager.GetCurrentXXMIModsDirectory();
-            if (string.IsNullOrEmpty(modsPath))
-                return;
-
-            ProgressPanel.Visibility = Visibility.Visible;
-            ConflictsPanel.Visibility = Visibility.Collapsed;
-            StatusCard.Visibility = Visibility.Collapsed;
-
-            int total = _autoAssignedMods.Count;
-            int current = 0;
-            int success = 0;
-            int skipped = 0;
-            int failed = 0;
-
-            ImportProgressBar.Maximum = total;
-            ImportProgressBar.Value = 0;
-
-            var lang = SharedUtilities.LoadLanguageDictionary();
-            foreach (var mod in _autoAssignedMods)
-            {
-                current++;
-                ProgressStatus.Text = $"{SharedUtilities.GetTranslation(lang, "ModImporter_Copying")} {mod.ModName} ({current}/{total})";
-                ImportProgressBar.Value = current;
-
-                try
-                {
-                    var categoryDir = Path.Combine(modsPath, mod.TargetCategory);
-                    var folderName = GetSourceFolderName(mod.SourcePath);
-
-                    // Copying runs off the UI thread: mods are often hundreds of MB.
-                    var result = await Task.Run(() => ImportModFolder(mod.SourcePath, categoryDir, folderName, mod.ShouldOverwrite));
-                    if (result == ImportResult.Skipped)
-                        skipped++;
-                    else
-                        success++;
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError($"Failed to import mod: {mod.ModName}", ex);
-                    failed++;
-                }
-            }
-
-            // Show summary
-            var summaryLang = SharedUtilities.LoadLanguageDictionary();
-            var summary = $"{SharedUtilities.GetTranslation(summaryLang, "ModImporter_ImportComplete")}\n\n" +
-                         $"{SharedUtilities.GetTranslation(summaryLang, "Success")}: {success}\n" +
-                         $"{SharedUtilities.GetTranslation(summaryLang, "Skipped")}: {skipped}\n" +
-                         $"{SharedUtilities.GetTranslation(summaryLang, "Failed")}: {failed}";
-
-            var summaryDialog = new ContentDialog
-            {
-                Title = SharedUtilities.GetTranslation(summaryLang, "ModImporter_Complete"),
-                Content = summary,
-                CloseButtonText = "OK",
-                XamlRoot = this.XamlRoot
-            };
-
-            await summaryDialog.ShowAsync();
-
-            // Reset UI
-            ProgressPanel.Visibility = Visibility.Collapsed;
-            StatusCard.Visibility = Visibility.Collapsed;
-            ConflictsPanel.Visibility = Visibility.Collapsed;
-            ResolvePanel.Visibility = Visibility.Collapsed;
-            _selectedSourceFolder = null;
-            SourceFolderPath.Text = SharedUtilities.GetTranslation(summaryLang, "ModImporter_NotSelected");
-            _allMods.Clear();
-            _autoAssignedMods.Clear();
-            _conflicts.Clear();
-
-            // Reload mods in main window
-            if (App.Current is App app && app.MainWindow is MainWindow mw)
-            {
-                await mw.ReloadModsAsync();
-            }
+            if (!string.IsNullOrEmpty(modsPath))
+                EnqueueQueuedImport(modsPath);
+            return Task.CompletedTask;
         }
-
         private enum ImportResult
         {
             Imported,
@@ -756,7 +628,7 @@ namespace FlairX_Mod_Manager.Pages
             var stagingPath = Path.Combine(categoryDir, $".fxmm-import-{Guid.NewGuid():N}");
             try
             {
-                CopyDirectory(sourcePath, stagingPath);
+                FileTreeHelper.CopyDirectory(sourcePath, stagingPath);
             }
             catch
             {
@@ -806,25 +678,6 @@ namespace FlairX_Mod_Manager.Pages
             catch (Exception ex)
             {
                 Logger.LogWarning($"Could not remove temporary folder {path}: {ex.Message}");
-            }
-        }
-
-        private static void CopyDirectory(string sourceDir, string targetDir)
-        {
-            Directory.CreateDirectory(targetDir);
-
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                var fileName = Path.GetFileName(file);
-                var targetFile = Path.Combine(targetDir, fileName);
-                File.Copy(file, targetFile, true);
-            }
-
-            foreach (var subDir in Directory.GetDirectories(sourceDir))
-            {
-                var dirName = Path.GetFileName(subDir);
-                var targetSubDir = Path.Combine(targetDir, dirName);
-                CopyDirectory(subDir, targetSubDir);
             }
         }
     }

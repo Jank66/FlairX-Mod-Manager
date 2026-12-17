@@ -566,40 +566,7 @@ namespace FlairX_Mod_Manager.Pages
 
         private void RefreshDiag_Click(object sender, RoutedEventArgs e) => RefreshDiagnostics();
 
-        private void ClearGBCookies_Click(object sender, RoutedEventArgs e)
-        {
-            Services.CloudflareBypassService.ClearCookies();
-
-            // The profile cache is separate from the cookie store: without this the header
-            // widget keeps showing the previous account after the session was cleared.
-            Services.GameBananaProfileService.Invalidate();
-            SettingsManager.Current.CommentsLoginPromptDismissed = false;
-            SettingsManager.Save();
-
-            // Also clear WebView2 cache so session is fully gone
-            try
-            {
-                var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrEmpty(exePath))
-                {
-                    var cacheDir = exePath + ".WebView2";
-                    if (System.IO.Directory.Exists(cacheDir))
-                    {
-                        System.IO.Directory.Delete(cacheDir, recursive: true);
-                        Logger.LogInfo($"WebView2 cache cleared alongside GB cookies: {cacheDir}");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("Failed to clear WebView2 cache during cookie clear", ex);
-            }
-
-            RefreshDiagnostics();
-            // DevTools-only notifications are intentionally English; do not add them to Language/*.json.
-            if (App.Current is App app && app.MainWindow is MainWindow mw)
-                mw.ShowSuccessInfo("GameBanana cookies & WebView2 cache cleared");
-        }
+        private void ClearGBCookies_Click(object sender, RoutedEventArgs e) => EnqueueDevToolClearGBCookies();
 
         private void ResetGBLoginPrompt_Click(object sender, RoutedEventArgs e)
         {
@@ -610,138 +577,10 @@ namespace FlairX_Mod_Manager.Pages
                 mw.ShowSuccessInfo("Login prompt reset — will show on next comments load");
         }
 
-        private void ClearImageCache_Click(object sender, RoutedEventArgs e)
-        {
-            ImageCacheManager.ClearAllCaches();
-            RefreshDiagnostics();
-            if (App.Current is App app && app.MainWindow is MainWindow mw)
-                mw.ShowSuccessInfo("Image cache cleared");
-        }
-
-        private void ClearCategoryCache_Click(object sender, RoutedEventArgs e)
-        {
-            Services.GameBananaService.ClearCategoryTreeCache();
-            if (App.Current is App app && app.MainWindow is MainWindow mw)
-                mw.ShowSuccessInfo("Category tree cache cleared");
-        }
-
-        private void RebuildModLists_Click(object sender, RoutedEventArgs e)
-        {
-            ModListManager.RebuildAllLists();
-            RefreshDiagnostics();
-            if (App.Current is App app && app.MainWindow is MainWindow mw)
-                mw.ShowSuccessInfo("Mod lists rebuilt");
-        }
-
-        private void CleanUnusedModJsonFields_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                var modsPath = SettingsManager.GetCurrentXXMIModsDirectory();
-                if (string.IsNullOrEmpty(modsPath) || !System.IO.Directory.Exists(modsPath))
-                {
-                    if (App.Current is App app && app.MainWindow is MainWindow mw)
-                        mw.ShowErrorInfo("Mods directory not found");
-                    return;
-                }
-
-                // Known valid fields for mod.json
-                var validFields = new HashSet<string>
-                {
-                    // Basic metadata
-                    "author", "url", "version", "name", "character",
-                    // Dates
-                    "dateChecked", "dateUpdated", "gbChangeDate",
-                    // Flags
-                    "isNSFW", "modBroken", "statusKeeperSync",
-                    // Sync configuration
-                    "syncMethod", "namespaces",
-                    // Hotkeys
-                    "hotkeys", "defaultHotkeys", "favoriteHotkeys"
-                };
-
-                int cleanedCount = 0;
-                int totalFiles = 0;
-
-                // Get all mod directories from all categories
-                var modDirs = new List<string>();
-                foreach (var categoryDir in System.IO.Directory.GetDirectories(modsPath))
-                {
-                    if (System.IO.Directory.Exists(categoryDir))
-                    {
-                        modDirs.AddRange(System.IO.Directory.GetDirectories(categoryDir));
-                    }
-                }
-
-                foreach (var modDir in modDirs)
-                {
-                    var modJsonPath = System.IO.Path.Combine(modDir, "mod.json");
-                    if (!System.IO.File.Exists(modJsonPath))
-                        continue;
-
-                    totalFiles++;
-
-                    try
-                    {
-                        var jsonText = System.IO.File.ReadAllText(modJsonPath);
-                        var doc = JsonDocument.Parse(jsonText);
-                        var root = doc.RootElement;
-
-                        // Check if there are any fields to remove
-                        var fieldsToRemove = new List<string>();
-                        foreach (var prop in root.EnumerateObject())
-                        {
-                            if (!validFields.Contains(prop.Name))
-                            {
-                                fieldsToRemove.Add(prop.Name);
-                            }
-                        }
-
-                        if (fieldsToRemove.Count > 0)
-                        {
-                            // Rebuild JSON with only valid fields, preserving complex types
-                            var cleanedData = new Dictionary<string, object?>();
-                            foreach (var prop in root.EnumerateObject())
-                            {
-                                if (validFields.Contains(prop.Name))
-                                {
-                                    // Preserve the value exactly as-is using raw JSON
-                                    cleanedData[prop.Name] = JsonSerializer.Deserialize<object>(prop.Value.GetRawText());
-                                }
-                            }
-
-                            var options = new JsonSerializerOptions { WriteIndented = true };
-                            var cleanedJson = JsonSerializer.Serialize(cleanedData, options);
-                            Services.FileAccessQueue.WriteAllText(modJsonPath, cleanedJson);
-                            cleanedCount++;
-
-                            Logger.LogInfo($"Cleaned {fieldsToRemove.Count} unused fields from {System.IO.Path.GetFileName(modDir)}/mod.json: {string.Join(", ", fieldsToRemove)}");
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogError($"Error cleaning {modJsonPath}", ex);
-                    }
-                }
-
-                if (App.Current is App app2 && app2.MainWindow is MainWindow mw2)
-                {
-                    if (cleanedCount > 0)
-                        mw2.ShowSuccessInfo($"Cleaned {cleanedCount} mod.json files (scanned {totalFiles} total)");
-                    else
-                        mw2.ShowInfoBar("", $"No unused fields found in {totalFiles} mod.json files", Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational);
-                }
-
-                RefreshDiagnostics();
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("Error cleaning mod.json files", ex);
-                if (App.Current is App app && app.MainWindow is MainWindow mw)
-                    mw.ShowErrorInfo($"Error: {ex.Message}");
-            }
-        }
-
+        private void ClearImageCache_Click(object sender, RoutedEventArgs e) => EnqueueDevToolClearImageCache();
+        private void ClearCategoryCache_Click(object sender, RoutedEventArgs e) => EnqueueDevToolClearCategoryCache();
+        private void RebuildModLists_Click(object sender, RoutedEventArgs e) => EnqueueDevToolRebuildModLists();
+        private void CleanUnusedModJsonFields_Click(object sender, RoutedEventArgs e) => EnqueueDevToolCleanUnusedModJsonFields();
         private void OpenAppDir_Click(object sender, RoutedEventArgs e)
         {
             System.Diagnostics.Process.Start("explorer.exe", System.IO.Path.GetFullPath(AppContext.BaseDirectory));

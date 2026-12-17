@@ -37,12 +37,12 @@ namespace FlairX_Mod_Manager.Services
         /// <summary>
         /// Gets the download URL for portable XXMI Launcher
         /// </summary>
-        public static async Task<string?> GetPortableDownloadUrlAsync()
+        public static async Task<string?> GetPortableDownloadUrlAsync(CancellationToken cancellationToken = default)
         {
             try
             {
                 Logger.LogInfo("Fetching XXMI Launcher releases...");
-                var response = await _httpClient.GetStringAsync(GITHUB_API_URL);
+                var response = await _httpClient.GetStringAsync(GITHUB_API_URL, cancellationToken);
                 
                 using var doc = JsonDocument.Parse(response);
                 var root = doc.RootElement;
@@ -67,6 +67,10 @@ namespace FlairX_Mod_Manager.Services
                 Logger.LogWarning("No portable .zip found in XXMI releases");
                 return null;
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Logger.LogError("Failed to get XXMI download URL", ex);
@@ -85,10 +89,16 @@ namespace FlairX_Mod_Manager.Services
         /// <summary>
         /// Downloads and extracts XXMI Launcher to the XXMI directory
         /// </summary>
-        public static async Task<bool> DownloadAndInstallAsync(IProgress<(int percent, string status)>? progress = null, Dictionary<string, string>? lang = null)
+        public static async Task<bool> DownloadAndInstallAsync(
+            IProgress<(int percent, string status)>? progress = null,
+            Dictionary<string, string>? lang = null,
+            CancellationToken cancellationToken = default,
+            Action<bool>? setCancelable = null)
         {
-            _cancellationTokenSource = new CancellationTokenSource();
-            var token = _cancellationTokenSource.Token;
+            var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _cancellationTokenSource = linkedCts;
+            var token = linkedCts.Token;
+            string? tempDir = null;
             
             try
             {
@@ -97,7 +107,7 @@ namespace FlairX_Mod_Manager.Services
 
                 progress?.Report((0, GetText("XXMI_Download_GettingUrl", "Getting download URL...")));
                 
-                var downloadUrl = await GetPortableDownloadUrlAsync();
+                var downloadUrl = await GetPortableDownloadUrlAsync(token);
                 if (string.IsNullOrEmpty(downloadUrl))
                 {
                     Logger.LogError("Could not find portable XXMI download URL");
@@ -106,7 +116,7 @@ namespace FlairX_Mod_Manager.Services
 
                 token.ThrowIfCancellationRequested();
 
-                var tempDir = PathManager.GetTempDirectory("XXMI");
+                tempDir = PathManager.GetTempDirectory("XXMI");
                 var archivePath = Path.Combine(tempDir, "xxmi_portable.zip");
                 
                 // Clean temp directory
@@ -126,16 +136,16 @@ namespace FlairX_Mod_Manager.Services
                     var totalBytes = response.Content.Headers.ContentLength ?? 0;
                     var downloadedBytes = 0L;
                     
-                    using var contentStream = await response.Content.ReadAsStreamAsync();
-                    using var fileStream = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
+                    using var contentStream = await response.Content.ReadAsStreamAsync(token);
+                    using var fileStream = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
                     
-                    var buffer = new byte[8192];
+                    var buffer = new byte[81920];
                     int bytesRead;
                     
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, token)) > 0)
+                    while ((bytesRead = await contentStream.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
                     {
                         token.ThrowIfCancellationRequested();
-                        await fileStream.WriteAsync(buffer, 0, bytesRead, token);
+                        await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), token);
                         downloadedBytes += bytesRead;
                         
                         if (totalBytes > 0)
@@ -152,11 +162,12 @@ namespace FlairX_Mod_Manager.Services
                 
                 Logger.LogInfo("Download completed, extracting...");
                 progress?.Report((75, GetText("XXMI_Download_Extracting", "Extracting...")));
+                setCancelable?.Invoke(false);
 
                 // Extract to temp
                 var extractPath = Path.Combine(tempDir, "extracted");
                 Directory.CreateDirectory(extractPath);
-                ArchiveHelper.ExtractToDirectory(archivePath, extractPath);
+                await Task.Run(() => ArchiveHelper.ExtractToDirectory(archivePath, extractPath), token);
 
                 token.ThrowIfCancellationRequested();
 
@@ -176,7 +187,8 @@ namespace FlairX_Mod_Manager.Services
                 progress?.Report((85, GetText("XXMI_Download_Installing", "Installing...")));
 
                 // Copy files to XXMI directory
-                CopyDirectory(sourcePath, xxmiDir);
+                await Task.Run(() => FileTreeHelper.CopyDirectory(sourcePath, xxmiDir, token), token);
+                token.ThrowIfCancellationRequested();
 
                 // Cleanup
                 progress?.Report((95, GetText("XXMI_Download_Cleanup", "Cleaning up...")));
@@ -198,25 +210,19 @@ namespace FlairX_Mod_Manager.Services
             }
             finally
             {
-                _cancellationTokenSource?.Dispose();
-                _cancellationTokenSource = null;
-            }
-        }
-
-        private static void CopyDirectory(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                var destFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destFile, true);
-            }
-
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                var destSubDir = Path.Combine(destDir, Path.GetFileName(dir));
-                CopyDirectory(dir, destSubDir);
+                setCancelable?.Invoke(true);
+                if (ReferenceEquals(_cancellationTokenSource, linkedCts))
+                    _cancellationTokenSource = null;
+                linkedCts.Dispose();
+                try
+                {
+                    if (!string.IsNullOrEmpty(tempDir) && Directory.Exists(tempDir))
+                        Directory.Delete(tempDir, true);
+                }
+                catch (Exception cleanupEx)
+                {
+                    Logger.LogWarning($"Failed to clean XXMI temporary files: {cleanupEx.Message}");
+                }
             }
         }
     }

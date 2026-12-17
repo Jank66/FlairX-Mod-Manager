@@ -60,6 +60,9 @@ namespace FlairX_Mod_Manager
                 SaveWindowState();
                 _globalHotkeyManager?.Dispose();
 
+                // Do not leave background downloads/installs running after the window is closed.
+                Services.OperationQueue.Shutdown();
+
                 // Stop global gamepad
                 StopGlobalGamepad();
 

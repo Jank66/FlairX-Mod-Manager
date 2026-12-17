@@ -33,19 +33,7 @@ namespace FlairX_Mod_Manager
             _ = CheckRuntimeVersionsAsync();
             
             // Auto-detect hotkeys for all mods in background on startup
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    Logger.LogInfo("Starting full hotkey detection on startup");
-                    await Pages.HotkeyFinderPage.RefreshAllModsHotkeysStaticAsync();
-                    Logger.LogInfo("Completed full hotkey detection on startup");
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError("Failed to auto-detect hotkeys on startup", ex);
-                }
-            });
+            StartHotkeyScan("startup");
         }
 
         private void AllModsButton_Click(object sender, RoutedEventArgs e)

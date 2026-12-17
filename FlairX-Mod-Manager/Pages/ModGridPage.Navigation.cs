@@ -262,99 +262,71 @@ namespace FlairX_Mod_Manager.Pages
             }
             else
             {
-                // Start search - save current category if not already searching
                 if (!_isSearchActive)
                 {
                     _previousCategory = _currentCategory;
                     _isSearchActive = true;
                 }
-                
-                // Set search title
+
                 var langDict = SharedUtilities.LoadLanguageDictionary();
                 CategoryTitle.Text = SharedUtilities.GetTranslation(langDict, "Search_Results");
-                
-                // Load all mod data for searching if not already loaded
-                if (_allModData.Count == 0)
-                {
-                    LoadAllModData();
-                }
-                
-                // Search through the lightweight ModData and create ModTiles for matches
-                // GetFilteredModData() already applies broken and NSFW filters
-                var filteredData = GetFilteredModData().Where(modData => 
-                    modData.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    modData.Author.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    (!string.IsNullOrEmpty(modData.Url) && modData.Url.Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
-                
-                var filteredMods = new List<ModTile>();
-                
-                // Cache favorites list once
-                var gameTag = SettingsManager.CurrentSelectedGame ?? "";
-                var favoritesList = new HashSet<string>();
-                foreach (var mod in filteredData)
-                {
-                    if (SettingsManager.IsModFavorite(gameTag, mod.Category ?? "Other", mod.Name))
-                    {
-                        favoritesList.Add(mod.Name);
-                    }
-                }
-                
-                foreach (var modData in filteredData)
-                {
-                    var modTile = new ModTile 
-                    { 
-                        Name = modData.Name, 
-                        ImagePath = modData.ImagePath, 
-                        Directory = modData.Directory, 
-                        IsActive = modData.IsActive,
-                        Category = modData.Category,
-                        Author = modData.Author,
-                        Url = modData.Url,
-                        LastChecked = modData.LastChecked,
-                        LastUpdated = modData.LastUpdated,
-                        HasUpdate = modData.HasUpdate, // Use cached value from ModData
-                        IsVisible = true,
-                        IsBroken = modData.IsBroken,
-                        IsNSFW = modData.IsNSFW,
-                        IsFavorite = favoritesList.Contains(modData.Name), // Use cached favorites list
-                        ImageSource = null // Start with no image - lazy load when visible
-                    };
-                    filteredMods.Add(modTile);
-                }
-                
-                // Use _allMods collection for consistency
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    _allMods.Clear();
-                    foreach (var mod in filteredMods)
-                    {
-                        _allMods.Add(mod);
-                    }
-                    
-                    UpdateEmptyState();
-                });
 
-                // Load visible images after filtering
+                // Search the in-memory ModListManager cache instead of reading every mod.json.
+                // Only the first small batch becomes ModTiles; scrolling loads the rest.
+                bool hideBroken = SettingsManager.Current.HideBrokenMods;
+                bool hideNSFW = SettingsManager.Current.HideNSFWMods;
+                var queryText = query;
+                var matchingInfos = ModListManager.GetAllMods()
+                    .Where(m => !(hideBroken && m.IsBroken))
+                    .Where(m => !(hideNSFW && m.IsNSFW))
+                    .Where(m =>
+                        (!string.IsNullOrEmpty(m.Name) && m.Name.Contains(queryText, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrEmpty(m.Author) && m.Author.Contains(queryText, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrEmpty(m.Url) && m.Url.Contains(queryText, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+
+                matchingInfos = OrderByPinned(matchingInfos, m => m.IsActive, m => m.IsFavorite)
+                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var searchData = new List<ModData>(matchingInfos.Count);
+                foreach (var modInfo in matchingInfos)
+                {
+                    searchData.Add(new ModData
+                    {
+                        Name = modInfo.Name,
+                        Directory = modInfo.Directory,
+                        ImagePath = modInfo.ImagePath,
+                        IsActive = modInfo.IsActive,
+                        Category = modInfo.Category,
+                        Author = modInfo.Author,
+                        Url = modInfo.Url,
+                        LastChecked = modInfo.LastChecked,
+                        LastUpdated = modInfo.LastUpdated,
+                        HasUpdate = modInfo.HasUpdate,
+                        IsNSFW = modInfo.IsNSFW,
+                        IsBroken = modInfo.IsBroken,
+                        IsFavorite = modInfo.IsFavorite,
+                        Character = modInfo.Character
+                    });
+                }
+
+                _allModData = searchData;
+                _lastLoadedModDataIndex = 0;
+                _allMods.Clear();
+                LoadMoreModTilesIncremental();
+
+                if (ModsGrid.ItemsSource != _allMods)
+                    ModsGrid.ItemsSource = _allMods;
+
+                UpdateEmptyState();
+                ModsScrollViewer?.ChangeView(0, 0, 1, false);
+
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(100); // Small delay to let the grid update
+                    await Task.Delay(100);
                     DispatcherQueue.TryEnqueue(() => LoadVisibleImages());
                 });
-
-                // Scroll horizontally to first visible mod (with animation)
-                if (filteredMods.Count > 0 && ModsGrid.ContainerFromIndex(0) is GridViewItem firstItem)
-                {
-                    firstItem.UpdateLayout();
-                    var transform = firstItem.TransformToVisual(ModsScrollViewer);
-                    var point = transform.TransformPoint(new Windows.Foundation.Point(0, 0));
-                    // Scroll so that the first item is visible at the left
-                    ModsScrollViewer.ChangeView(point.X, 0, 1, false);
-                }
-                else
-                {
-                    // Fallback: scroll to start
-                    ModsScrollViewer?.ChangeView(0, 0, 1, false);
-                }
             }
         }
 

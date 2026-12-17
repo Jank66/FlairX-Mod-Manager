@@ -383,6 +383,9 @@ namespace FlairX_Mod_Manager
             // Custom title bar with the search box (MainWindow.TitleBar.cs)
             InitializeTitleBar();
 
+            // Global operation queue and its title-bar button (MainWindow.OperationQueue.cs)
+            InitializeOperationQueue();
+
             // Set animation based on settings
             if (OrangeAnimationProgressBar != null)
             {
@@ -404,20 +407,8 @@ namespace FlairX_Mod_Manager
                     {
                         if (args.Key == Windows.System.VirtualKey.Escape && _openPanelOverlays.Count > 0)
                         {
-                            // Check before closing - _openPanelOverlays is cleared inside CloseAllPanelsAsync
-                            var modWasInstalled = _openPanelOverlays
-                                .SelectMany(o => FindUserControlsInOverlay<Pages.GameBananaBrowserUserControl>(o))
-                                .Any(gb => gb._modWasInstalled);
-
-                            await CloseAllPanelsAsync();
                             args.Handled = true;
-                            RestoreSearchFilterIfNeeded();
-
-                            if (modWasInstalled)
-                            {
-                                RefreshGameBananaBrowserInstallationStatus();
-                                Logger.LogInfo("GameBanana install completed; used incremental grid refresh");
-                            }
+                            await HandleEscapeClosePanelsAsync();
                         }
                     }
                     catch (System.OperationCanceledException)
