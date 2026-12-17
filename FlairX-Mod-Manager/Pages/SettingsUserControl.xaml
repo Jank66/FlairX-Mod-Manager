@@ -28,6 +28,26 @@
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="MinHeight" Value="28"/>
         </Style>
+        <Style x:Key="CategoryPickerListItemStyle" TargetType="ListViewItem">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <DataTemplate x:Key="CategoryPickerItemTemplate">
+            <Grid MinHeight="40">
+                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                          Click="CategoryPickerCheckBox_Click"
+                          MinWidth="0"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Center"
+                          ToolTipService.ToolTip="{Binding Name}">
+                    <TextBlock Text="{Binding Name}"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+                </CheckBox>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid x:Name="MainGrid" Background="Transparent" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
@@ -364,20 +384,17 @@
                                                        FontWeight="SemiBold"
                                                        TextWrapping="Wrap"/>
                                             <ListView x:Name="AddPinnedCategoriesListView"
-                                                      SelectionMode="Multiple"
-                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      SelectionMode="None"
+                                                      IsItemClickEnabled="False"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                       Height="260"
-                                                      HorizontalContentAlignment="Stretch">
-                                                <ListView.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
-                                                    </DataTemplate>
-                                                </ListView.ItemTemplate>
-                                            </ListView>
+                                                      ItemTemplate="{StaticResource CategoryPickerItemTemplate}"
+                                                      ItemContainerStyle="{StaticResource CategoryPickerListItemStyle}"/>
                                             <TextBlock x:Name="AddPinnedCategoriesEmptyText"
                                                        Visibility="Collapsed"
                                                        TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                                 <Button x:Name="AddPinnedCategoriesCancelButton" Click="AddPinnedCategoriesCancel_Click">
                                                     <TextBlock x:Name="AddPinnedCategoriesCancelText" Text="Cancel"/>
@@ -435,20 +452,17 @@
                                                        FontWeight="SemiBold"
                                                        TextWrapping="Wrap"/>
                                             <ListView x:Name="AddHiddenCategoriesListView"
-                                                      SelectionMode="Multiple"
-                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      SelectionMode="None"
+                                                      IsItemClickEnabled="False"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                       Height="260"
-                                                      HorizontalContentAlignment="Stretch">
-                                                <ListView.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
-                                                    </DataTemplate>
-                                                </ListView.ItemTemplate>
-                                            </ListView>
+                                                      ItemTemplate="{StaticResource CategoryPickerItemTemplate}"
+                                                      ItemContainerStyle="{StaticResource CategoryPickerListItemStyle}"/>
                                             <TextBlock x:Name="AddHiddenCategoriesEmptyText"
                                                        Visibility="Collapsed"
                                                        TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                                 <Button x:Name="AddHiddenCategoriesCancelButton" Click="AddHiddenCategoriesCancel_Click">
                                                     <TextBlock x:Name="AddHiddenCategoriesCancelText" Text="Cancel"/>
@@ -506,20 +520,17 @@
                                                        FontWeight="SemiBold"
                                                        TextWrapping="Wrap"/>
                                             <ListView x:Name="AddShuffleExcludedCategoriesListView"
-                                                      SelectionMode="Multiple"
-                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      SelectionMode="None"
+                                                      IsItemClickEnabled="False"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                       Height="260"
-                                                      HorizontalContentAlignment="Stretch">
-                                                <ListView.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
-                                                    </DataTemplate>
-                                                </ListView.ItemTemplate>
-                                            </ListView>
+                                                      ItemTemplate="{StaticResource CategoryPickerItemTemplate}"
+                                                      ItemContainerStyle="{StaticResource CategoryPickerListItemStyle}"/>
                                             <TextBlock x:Name="AddShuffleExcludedCategoriesEmptyText"
                                                        Visibility="Collapsed"
                                                        TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                                 <Button x:Name="AddShuffleExcludedCategoriesCancelButton" Click="AddShuffleExcludedCategoriesCancel_Click">
                                                     <TextBlock x:Name="AddShuffleExcludedCategoriesCancelText" Text="Cancel"/>
@@ -577,20 +588,17 @@
                                                        FontWeight="SemiBold"
                                                        TextWrapping="Wrap"/>
                                             <ListView x:Name="AddConflictExcludedCategoriesListView"
-                                                      SelectionMode="Multiple"
-                                                      IsMultiSelectCheckBoxEnabled="True"
+                                                      SelectionMode="None"
+                                                      IsItemClickEnabled="False"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                       Height="260"
-                                                      HorizontalContentAlignment="Stretch">
-                                                <ListView.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}" TextWrapping="NoWrap"/>
-                                                    </DataTemplate>
-                                                </ListView.ItemTemplate>
-                                            </ListView>
+                                                      ItemTemplate="{StaticResource CategoryPickerItemTemplate}"
+                                                      ItemContainerStyle="{StaticResource CategoryPickerListItemStyle}"/>
                                             <TextBlock x:Name="AddConflictExcludedCategoriesEmptyText"
                                                        Visibility="Collapsed"
                                                        TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                                 <Button x:Name="AddConflictExcludedCategoriesCancelButton" Click="AddConflictExcludedCategoriesCancel_Click">
                                                     <TextBlock x:Name="AddConflictExcludedCategoriesCancelText" Text="Cancel"/>

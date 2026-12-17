@@ -10,6 +10,7 @@ Release date: 2026-12-17
 - The picker only lists categories that can still be added to that section.
 - The add button is disabled when there is nothing left to add.
 - Selections are cleared whenever the picker is reopened, and committed choices refresh the section immediately.
+- Picker rows use explicit WinUI 3 CheckBox controls with consistent 40 px rows, category tooltips and a selected-count badge on the Add button.
 
 ## Upgrade notes
 
