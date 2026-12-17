@@ -37,10 +37,7 @@ namespace FlairX_Mod_Manager.Dialogs
                 // Build API URL to get updates
                 string apiUrl = $"https://gamebanana.com/apiv11/{itemType}/{itemId}/Updates?_nPage=1&_nPerpage=1&_csvProperties=_sVersion";
 
-                using var httpClient = new System.Net.Http.HttpClient();
-                httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-
-                var response = await httpClient.GetStringAsync(apiUrl);
+                var response = await SharedHttpClient.Instance.GetStringAsync(apiUrl);
                 using var doc = System.Text.Json.JsonDocument.Parse(response);
                 var root = doc.RootElement;
 

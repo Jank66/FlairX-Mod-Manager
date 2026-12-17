@@ -362,10 +362,10 @@ namespace FlairX_Mod_Manager.Pages
                             var header = new TextBlock
                             {
                                 Text = group.Key,
-                                FontSize = 13,
+                                FontSize = 12,
                                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                                Opacity = 0.6,
-                                Margin = new Thickness(4, 8, 0, 4)
+                                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                                Margin = new Thickness(1, 12, 0, 6)
                             };
                             ModHotkeysPanel.Children.Add(header);
                         }

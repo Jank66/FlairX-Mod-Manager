@@ -331,6 +331,9 @@ namespace FlairX_Mod_Manager
                     TrySetAcrylicBackdrop(true); // Default to thin acrylic
                     break;
             }
+
+            // Sliding panels use a material that matches the window backdrop
+            UpdateSlidingPanelTheme();
         }
 
         private bool TrySetAcrylicBackdrop(bool useThinMaterial)

@@ -17,21 +17,17 @@
         <!-- Header with title -->
         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,0,0,16">
             <TextBlock x:Name="TitleText" 
-                      Text="Adjust Crop Area" 
-                      FontSize="24" 
-                      FontWeight="Bold" 
+                      Text="Adjust Crop Area" Style="{StaticResource FxTitleTextStyle}" 
                       Margin="0,0,16,0" 
                       VerticalAlignment="Center"/>
             <TextBlock x:Name="SubtitleText" 
                       Text="Drag to reposition, use handles to resize" 
-                      FontSize="14"
-                      Opacity="0.7" 
+                      FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" 
                       VerticalAlignment="Center"
                       Margin="0,2,0,0"/>
             <!-- Batch mode counter -->
             <TextBlock x:Name="BatchCounterText" 
-                      FontSize="14"
-                      Opacity="0.7" 
+                      FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" 
                       VerticalAlignment="Center"
                       Margin="16,2,0,0"
                       Visibility="Collapsed"/>
@@ -209,8 +205,7 @@
                                                            FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding StatusText}" 
-                                                           FontSize="11" 
-                                                           Opacity="0.7"
+                                                           FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                            Margin="0,2,0,0"/>
                                             </StackPanel>
                                             
@@ -243,13 +238,11 @@
                           FontWeight="Bold"
                           FontSize="16"/>
                 <TextBlock x:Name="ImageInfoText" 
-                          Text="Image: 1920 × 1080" 
-                          Opacity="0.7" 
+                          Text="Image: 1920 × 1080" Foreground="{ThemeResource TextFillColorSecondaryBrush}" 
                           FontSize="14"
                           Margin="0,4,0,0"/>
                 <TextBlock x:Name="HintText" 
-                          Text="Drag to move • Corners maintain ratio • Edges change ratio" 
-                          Opacity="0.6" 
+                          Text="Drag to move • Corners maintain ratio • Edges change ratio" Foreground="{ThemeResource TextFillColorSecondaryBrush}" 
                           FontSize="12" 
                           Margin="0,4,0,0"/>
             </StackPanel>

@@ -709,7 +709,9 @@ namespace FlairX_Mod_Manager.Pages
                     count = ModListManager.GetModsByCategory(_currentCategory).Count;
                 }
                 
-                ModCountText.Text = count > 0 ? $"- {count}" : "";
+                ModCountText.Text = count > 0 ? count.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
+                if (ModCountBadge != null)
+                    ModCountBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         

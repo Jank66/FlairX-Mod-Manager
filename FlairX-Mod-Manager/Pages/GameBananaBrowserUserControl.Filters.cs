@@ -30,49 +30,37 @@ namespace FlairX_Mod_Manager.Pages
         private GameBananaRecentSecondarySort _currentSecondarySort = GameBananaRecentSecondarySort.LatestUpdated;
         private bool _isUpdatingRecentWindowControls;
 
+        // Character Skins filters live in the second toolbar row (SkinFiltersPanel):
+        // character, sort order (XAML), time range and sort within range.
         private void CreateCharacterFilterComboBox()
         {
             CharacterFilterComboBox = new ComboBox
             {
-                MinWidth = 180,
-                MaxWidth = 260,
-                Margin = new Thickness(0, 0, 12, 0),
-                VerticalAlignment = VerticalAlignment.Bottom,
+                MinWidth = 200,
+                MaxWidth = 280,
                 Visibility = Visibility.Collapsed
             };
-            Grid.SetColumn(CharacterFilterComboBox, 1);
             CharacterFilterComboBox.SelectionChanged += CharacterFilterComboBox_SelectionChanged;
-            FiltersToolbarGrid.Children.Add(CharacterFilterComboBox);
+            SkinFiltersPanel.Children.Insert(0, CharacterFilterComboBox);
         }
 
         private void CreateRecentWindowComboBoxes()
         {
-            FiltersToolbarGrid.ColumnDefinitions.Insert(3, new ColumnDefinition { Width = GridLength.Auto });
-            FiltersToolbarGrid.ColumnDefinitions.Insert(4, new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(SearchBox, 5);
-            Grid.SetColumn(StarterPackButton, 6);
-
             TimeRangeComboBox = new ComboBox
             {
-                MinWidth = 150,
-                Margin = new Thickness(0, 0, 12, 0),
-                VerticalAlignment = VerticalAlignment.Bottom,
+                MinWidth = 170,
                 Visibility = Visibility.Collapsed
             };
-            Grid.SetColumn(TimeRangeComboBox, 3);
             TimeRangeComboBox.SelectionChanged += TimeRangeComboBox_SelectionChanged;
-            FiltersToolbarGrid.Children.Add(TimeRangeComboBox);
+            SkinFiltersPanel.Children.Add(TimeRangeComboBox);
 
             SecondarySortComboBox = new ComboBox
             {
-                MinWidth = 160,
-                Margin = new Thickness(0, 0, 12, 0),
-                VerticalAlignment = VerticalAlignment.Bottom,
+                MinWidth = 190,
                 Visibility = Visibility.Collapsed
             };
-            Grid.SetColumn(SecondarySortComboBox, 4);
             SecondarySortComboBox.SelectionChanged += SecondarySortComboBox_SelectionChanged;
-            FiltersToolbarGrid.Children.Add(SecondarySortComboBox);
+            SkinFiltersPanel.Children.Add(SecondarySortComboBox);
         }
 
         private string GetTranslationOrDefault(string key, string fallback)
@@ -181,6 +169,7 @@ namespace FlairX_Mod_Manager.Pages
                     : Visibility.Collapsed;
                 CharacterFilterComboBox.Visibility = characterFilterVisibility;
                 SortOrderComboBox.Visibility = characterFilterVisibility;
+                UpdateHeaderMode();
 
                 if (_currentCategoryFilter == CategoryFilter.CharacterSkins)
                 {
@@ -192,8 +181,18 @@ namespace FlairX_Mod_Manager.Pages
                     _selectedCharacterCategoryId = null;
                 }
 
+                // Reset the sort without firing SortOrderComboBox_SelectionChanged:
+                // that handler started its own LoadModsAsync next to the one below.
                 _currentSortOrder = GameBananaService.CategorySortOrder.LatestUpdated;
-                SortOrderComboBox.SelectedIndex = 0;
+                _suppressCategoryFilterEvents = true;
+                try
+                {
+                    SortOrderComboBox.SelectedIndex = 0;
+                }
+                finally
+                {
+                    _suppressCategoryFilterEvents = false;
+                }
 
                 _currentSearch = null;
                 SearchBox.Text = "";

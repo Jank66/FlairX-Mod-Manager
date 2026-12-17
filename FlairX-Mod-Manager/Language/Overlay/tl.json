@@ -36,8 +36,6 @@
   "Section_Preview": "Preview",
   "Section_RightStick": "Kanang Stick (Pag-scroll ng Hotkeys)",
   "SelectButton_Label": "Pumili / I-toggle ang Mod",
-  "SendF10OnOverlayClose_Description": "Awtomatikong i-reload ang mga mod kapag nagbago ang activation",
-  "SendF10OnOverlayClose_Label": "Auto-reload ng mod",
   "TestOverlay_Button": "Buksan ang Overlay",
   "TestOverlay_Description": "Buksan ang overlay window para sa preview",
   "TestOverlay_Label": "Subukan ang Overlay",

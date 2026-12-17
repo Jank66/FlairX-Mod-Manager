@@ -348,6 +348,7 @@ namespace FlairX_Mod_Manager.Pages
             if (DirectoriesHeader != null) DirectoriesHeader.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_DirectoriesHeader");
             if (BehaviorHeader != null) BehaviorHeader.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_BehaviorHeader");
             if (DownloadHeader != null) DownloadHeader.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_DownloadHeader");
+            if (LoggingHeader != null) LoggingHeader.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_LoggingHeader");
             
             if (ThemeLabel != null) ThemeLabel.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_Theme");
             if (BackdropLabel != null) BackdropLabel.Text = SharedUtilities.GetTranslation(lang, "SettingsPage_Backdrop");

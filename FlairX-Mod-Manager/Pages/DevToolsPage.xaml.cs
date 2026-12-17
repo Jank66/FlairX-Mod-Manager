@@ -97,12 +97,11 @@ namespace FlairX_Mod_Manager.Pages
                 {
                     Glyph = ok ? "\uE73E" : "\uEA39",
                     FontSize = 14,
-                    Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(
-                        ok ? Windows.UI.Color.FromArgb(255, 76, 175, 80)
-                           : Windows.UI.Color.FromArgb(255, 244, 67, 54)),
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+                        ok ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"],
                     VerticalAlignment = VerticalAlignment.Center
                 });
-                row.Children.Add(new TextBlock { Text = name, Width = 200, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = name, Width = 200, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
                 row.Children.Add(new TextBlock
                 {
                     Text = version,
@@ -298,7 +297,7 @@ namespace FlairX_Mod_Manager.Pages
                 "SharpSevenZip",
                 "SixLabors.ImageSharp",
                 "System.Drawing.Common",
-                "NLua",
+                "Microsoft.Web.WebView2",
                 "CommunityToolkit.WinUI.Media"
             };
 

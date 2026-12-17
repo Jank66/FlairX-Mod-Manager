@@ -37,11 +37,14 @@ namespace FlairX_Mod_Manager.Pages
             
             var rowBorder = new Border
             {
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
-                CornerRadius = new CornerRadius(8),
+                // Same look as settings cards; the 6px bottom margin is used by the reorder animation
+                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(16, 0, 16, 0),
                 Margin = new Thickness(0, 0, 0, 6),
-                Height = 60,
+                Height = 64,
                 Tag = new HotkeyRowData { Key = keyCombo, Description = description, OriginalIndex = originalIndex },
                 RenderTransform = new CompositeTransform()
             };
@@ -71,9 +74,8 @@ namespace FlairX_Mod_Manager.Pages
             // Buttons panel (3 buttons in same style)
             var buttonsPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             
-            var accentColor = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
-            var accentBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(accentColor.A, accentColor.R, accentColor.G, accentColor.B));
-            var defaultBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray) { Opacity = 0.6 };
+            var accentBrush = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+            var defaultBrush = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
             
             // Favorite button
             var favoriteBtn = CreateHotkeyActionButton(isFavorite ? "\uE735" : "\uE734", isFavorite ? accentBrush : defaultBrush);
@@ -139,7 +141,7 @@ namespace FlairX_Mod_Manager.Pages
             {
                 Width = 32,
                 Height = 32,
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
             };
             
@@ -185,9 +187,8 @@ namespace FlairX_Mod_Manager.Pages
 
                 if (sender is Border border && border.Tag is HotkeyButtonData data && border.Child is FontIcon icon)
                 {
-                    var accentColor = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
-                    var accentBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(accentColor.A, accentColor.R, accentColor.G, accentColor.B));
-                    var defaultBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray) { Opacity = 0.6 };
+                    var accentBrush = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+                    var defaultBrush = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
                     bool wasFavorite = _favoriteHotkeys.Contains(data.KeyCombo);
 

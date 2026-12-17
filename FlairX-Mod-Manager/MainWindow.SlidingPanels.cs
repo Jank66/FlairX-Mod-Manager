@@ -93,57 +93,19 @@ namespace FlairX_Mod_Manager
 
 
 
-        // Method to update panel background when theme changes
+        /// <summary>
+        /// Re-applies the panel material to every open sliding panel. Called after a theme or
+        /// backdrop change so the panels always match the window.
+        /// </summary>
         public void UpdateSlidingPanelTheme()
         {
             try
             {
-                Logger.LogInfo("Updating sliding panel theme");
-                
-                // Find the MainRoot grid and look for overlay
-                if (this.Content is NavigationView navView)
+                foreach (var overlay in _openPanelOverlays.ToList())
                 {
-                    Logger.LogInfo($"Found NavigationView, parent type: {navView.Parent?.GetType().Name}");
-                    
-                    if (navView.Parent is Grid mainRoot)
+                    foreach (var container in overlay.Children.OfType<Border>())
                     {
-                        Logger.LogInfo($"Found MainRoot grid with {mainRoot.Children.Count} children");
-                        SearchForPanelInGrid(mainRoot);
-                    }
-                    else
-                    {
-                        Logger.LogWarning("NavigationView parent is not Grid");
-                    }
-                }
-                else
-                {
-                    Logger.LogWarning("Content is not NavigationView");
-                    
-                    // Try alternative approach - look for NavigationView in content
-                    if (this.Content is FrameworkElement rootElement)
-                    {
-                        Logger.LogInfo($"Root element type: {rootElement.GetType().Name}");
-                        
-                        // Try to find NavigationView by name
-                        var foundNavView = rootElement.FindName("nvSample") as NavigationView;
-                        if (foundNavView != null)
-                        {
-                            Logger.LogInfo("Found NavigationView by name nvSample");
-                            
-                            if (foundNavView.Parent is Grid mainRoot)
-                            {
-                                Logger.LogInfo($"Found MainRoot grid with {mainRoot.Children.Count} children");
-                                SearchForPanelInGrid(mainRoot);
-                            }
-                            else
-                            {
-                                Logger.LogWarning($"NavigationView parent is not Grid, it's: {foundNavView.Parent?.GetType().Name}");
-                            }
-                        }
-                        else
-                        {
-                            Logger.LogWarning("Could not find NavigationView by name nvSample");
-                        }
+                        ApplyPanelChrome(container);
                     }
                 }
             }
@@ -151,87 +113,74 @@ namespace FlairX_Mod_Manager
             {
                 Logger.LogError("PANEL: Failed to update sliding panel theme", ex);
             }
-            
-            Logger.LogInfo("Sliding panel theme updated");
         }
 
-        private void SearchForPanelInGrid(Grid mainRoot)
+        /// <summary>
+        /// Panel material follows the backdrop setting:
+        /// None = solid, Mica / Mica Alt = dense frosted surface in the Mica tone,
+        /// Acrylic = standard in-app acrylic, Acrylic Thin = light, see-through acrylic.
+        /// The theme comes from the panel itself (ActualTheme), so Auto follows the system.
+        /// </summary>
+        private void ApplyPanelChrome(Border container)
         {
-            // Look for overlay grid (should be the last child with transparent background)
-            var overlays = mainRoot.Children.OfType<Grid>()
-                .Where(g => g.Background is SolidColorBrush brush && 
-                          brush.Color == Microsoft.UI.Colors.Transparent)
-                .ToList();
-            
-            var overlay = overlays.LastOrDefault();
-            if (overlay != null)
+            bool isDark = container.ActualTheme == ElementTheme.Dark;
+            if (container.ActualTheme == ElementTheme.Default && this.Content is FrameworkElement root)
             {
-                var borders = overlay.Children.OfType<Border>().ToList();
-                var dialogContainer = borders.FirstOrDefault(b => b.HorizontalAlignment == HorizontalAlignment.Right);
-                
-                if (dialogContainer != null)
-                {
-                    Logger.LogInfo("Panel found, updating background");
-                    UpdatePanelBackground(dialogContainer);
-                }
-                else
-                {
-                    // Try any border as fallback
-                    var anyBorder = borders.FirstOrDefault();
-                    if (anyBorder != null)
+                isDark = root.ActualTheme == ElementTheme.Dark;
+            }
+
+            container.Background = CreatePanelBackground(isDark);
+            container.BorderBrush = new SolidColorBrush(isDark
+                ? Microsoft.UI.ColorHelper.FromArgb(0x30, 0xFF, 0xFF, 0xFF)
+                : Microsoft.UI.ColorHelper.FromArgb(0x24, 0x00, 0x00, 0x00));
+        }
+
+        private static Brush CreatePanelBackground(bool isDark)
+        {
+            static Windows.UI.Color Rgb(byte r, byte g, byte b) => Microsoft.UI.ColorHelper.FromArgb(0xFF, r, g, b);
+
+            string backdrop = SettingsManager.Current.BackdropEffect ?? "AcrylicThin";
+            switch (backdrop)
+            {
+                case "None":
+                    return new SolidColorBrush(isDark ? Rgb(0x20, 0x20, 0x20) : Rgb(0xF3, 0xF3, 0xF3));
+
+                case "Mica":
+                    return new AcrylicBrush
                     {
-                        Logger.LogInfo("Using fallback panel");
-                        UpdatePanelBackground(anyBorder);
-                    }
-                }
+                        TintColor = isDark ? Rgb(0x20, 0x20, 0x20) : Rgb(0xF3, 0xF3, 0xF3),
+                        TintOpacity = 0.8,
+                        TintLuminosityOpacity = 1.0,
+                        FallbackColor = isDark ? Rgb(0x20, 0x20, 0x20) : Rgb(0xF3, 0xF3, 0xF3)
+                    };
+
+                case "MicaAlt":
+                    return new AcrylicBrush
+                    {
+                        TintColor = isDark ? Rgb(0x0A, 0x0A, 0x0A) : Rgb(0xDA, 0xDA, 0xDA),
+                        TintOpacity = 0.8,
+                        TintLuminosityOpacity = 1.0,
+                        FallbackColor = isDark ? Rgb(0x0A, 0x0A, 0x0A) : Rgb(0xDA, 0xDA, 0xDA)
+                    };
+
+                case "Acrylic":
+                    return new AcrylicBrush
+                    {
+                        TintColor = isDark ? Rgb(0x2C, 0x2C, 0x2C) : Rgb(0xFC, 0xFC, 0xFC),
+                        TintOpacity = isDark ? 0.15 : 0.0,
+                        TintLuminosityOpacity = isDark ? 0.96 : 0.85,
+                        FallbackColor = isDark ? Rgb(0x2C, 0x2C, 0x2C) : Rgb(0xF9, 0xF9, 0xF9)
+                    };
+
+                default: // AcrylicThin
+                    return new AcrylicBrush
+                    {
+                        TintColor = isDark ? Rgb(0x54, 0x54, 0x54) : Rgb(0xD3, 0xD3, 0xD3),
+                        TintOpacity = 0.0,
+                        TintLuminosityOpacity = isDark ? 0.64 : 0.44,
+                        FallbackColor = isDark ? Rgb(0x54, 0x54, 0x54) : Rgb(0xD3, 0xD3, 0xD3)
+                    };
             }
-        }
-
-
-
-        private void UpdatePanelBackground(Border dialogContainer)
-        {
-            // Get current app theme
-            string appTheme = FlairX_Mod_Manager.SettingsManager.Current.Theme ?? "Auto";
-            bool isDarkTheme = false;
-            
-            if (appTheme == "Dark")
-                isDarkTheme = true;
-            else if (appTheme == "Light")
-                isDarkTheme = false;
-            else if (this.Content is FrameworkElement rootElement)
-                isDarkTheme = rootElement.ActualTheme == ElementTheme.Dark;
-
-            Logger.LogInfo($"Applying {(isDarkTheme ? "dark" : "light")} theme to panel");
-
-            // Create new background and border brush
-            Microsoft.UI.Xaml.Media.AcrylicBrush dialogAcrylicBrush;
-            Brush borderBrush;
-            
-            if (isDarkTheme)
-            {
-                dialogAcrylicBrush = new Microsoft.UI.Xaml.Media.AcrylicBrush
-                {
-                    TintColor = Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32),
-                    TintOpacity = 0.85,
-                    FallbackColor = Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32)
-                };
-                borderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(80, 255, 255, 255));
-            }
-            else
-            {
-                dialogAcrylicBrush = new Microsoft.UI.Xaml.Media.AcrylicBrush
-                {
-                    TintColor = Microsoft.UI.ColorHelper.FromArgb(255, 248, 248, 248),
-                    TintOpacity = 0.85,
-                    FallbackColor = Microsoft.UI.ColorHelper.FromArgb(255, 248, 248, 248)
-                };
-                borderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(80, 0, 0, 0));
-            }
-
-            // Update background immediately (matches system theme change speed)
-            dialogContainer.Background = dialogAcrylicBrush;
-            dialogContainer.BorderBrush = borderBrush;
         }
 
 
@@ -418,64 +367,29 @@ namespace FlairX_Mod_Manager
                     staleContent.Content = null;
                 }
 
-                // Get current app theme and create appropriate background
-                string appTheme = FlairX_Mod_Manager.SettingsManager.Current.Theme ?? "Auto";
-                bool isDarkTheme = false;
-                
-                if (appTheme == "Dark")
-                    isDarkTheme = true;
-                else if (appTheme == "Light")
-                    isDarkTheme = false;
-                else if (this.Content is FrameworkElement rootElement)
-                    isDarkTheme = rootElement.ActualTheme == ElementTheme.Dark;
-
                 // Create transparent overlay - only for panel area, not covering menu
                 var overlay = new Grid
                 {
                     Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch,
-                    Margin = new Thickness(320, 0, 0, 0) // Start after menu (320px menu width)
+                    Margin = new Thickness(320, TitleBarHeight, 0, 0) // Start after the menu (320px) and below the title bar
                 };
 
                 // No size restrictions - UserControls will auto-size
                 
-                // Create dialog with acrylic background for blur effect
-                Microsoft.UI.Xaml.Media.AcrylicBrush dialogAcrylicBrush;
-                Brush borderBrush;
-                
-                if (isDarkTheme)
-                {
-                    dialogAcrylicBrush = new Microsoft.UI.Xaml.Media.AcrylicBrush
-                    {
-                        TintColor = Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32),
-                        TintOpacity = 0.85,
-                        FallbackColor = Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32)
-                    };
-                    borderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(80, 255, 255, 255));
-                }
-                else
-                {
-                    dialogAcrylicBrush = new Microsoft.UI.Xaml.Media.AcrylicBrush
-                    {
-                        TintColor = Microsoft.UI.ColorHelper.FromArgb(255, 248, 248, 248),
-                        TintOpacity = 0.85,
-                        FallbackColor = Microsoft.UI.ColorHelper.FromArgb(255, 248, 248, 248)
-                    };
-                    borderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(80, 0, 0, 0));
-                }
-
                 // Create panel sliding from right - full height, width to fill remaining space
                 var dialogContainer = new Border
                 {
-                    Background = dialogAcrylicBrush,
-                    CornerRadius = new CornerRadius(12, 0, 0, 0), // Rounded only on top-left
+                    CornerRadius = new CornerRadius(8, 0, 0, 0), // Rounded only on top-left, like the content layer
                     HorizontalAlignment = HorizontalAlignment.Stretch, // All panels stretch to full width
                     VerticalAlignment = VerticalAlignment.Stretch,
                     Margin = new Thickness(0, 0, 0, 0), // No margin needed since overlay already starts after menu
-                    BorderBrush = borderBrush,
-                    BorderThickness = new Thickness(1, 0, 0, 0) // Only left border
+                    BorderThickness = new Thickness(1, 1, 0, 0) // Left and top edge, like the content layer
                 };
+                ApplyPanelChrome(dialogContainer);
+                // Theme switches (including Auto following the system) re-tint the panel
+                dialogContainer.ActualThemeChanged += (sender, _) => ApplyPanelChrome((Border)sender);
 
                 // Create main grid for content - fill entire container
                 var mainGrid = new Grid

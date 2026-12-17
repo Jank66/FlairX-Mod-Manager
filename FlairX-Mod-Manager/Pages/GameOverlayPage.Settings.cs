@@ -119,6 +119,17 @@ namespace FlairX_Mod_Manager.Pages
             UpdateToggleSwitchLabels(lang);
         }
 
+        private static void SetToggleStateText(TextBlock? label, ToggleSwitch? toggle, string onText, string offText)
+        {
+            if (label != null && toggle != null)
+                label.Text = toggle.IsOn ? onText : offText;
+        }
+
+        private void RefreshGamepadToggleLabels()
+        {
+            UpdateToggleSwitchLabels(SharedUtilities.LoadLanguageDictionary("Overlay"));
+        }
+
         private void UpdateToggleSwitchLabels(Dictionary<string, string> lang)
         {
             var onText = SharedUtilities.GetTranslation(lang, "ToggleSwitch_On");
@@ -126,21 +137,11 @@ namespace FlairX_Mod_Manager.Pages
             
             if (OverlayHotkeysEnabledToggleLabel != null && OverlayHotkeysEnabledToggle != null)
                 OverlayHotkeysEnabledToggleLabel.Text = OverlayHotkeysEnabledToggle.IsOn ? onText : offText;
-            if (GamepadEnabledToggle != null)
-            {
-                GamepadEnabledToggle.OnContent = onText;
-                GamepadEnabledToggle.OffContent = offText;
-            }
-            if (UseLeftStickToggle != null)
-            {
-                UseLeftStickToggle.OnContent = onText;
-                UseLeftStickToggle.OffContent = offText;
-            }
-            if (VibrateOnNavToggle != null)
-            {
-                VibrateOnNavToggle.OnContent = onText;
-                VibrateOnNavToggle.OffContent = offText;
-            }
+            // Every toggle on the page uses the same "On/Off" text on the left of the switch
+            SetToggleStateText(GamepadEnabledToggleLabel, GamepadEnabledToggle, onText, offText);
+            SetToggleStateText(UseLeftStickToggleLabel, UseLeftStickToggle, onText, offText);
+            SetToggleStateText(UseRightStickForHotkeysToggleLabel, UseRightStickForHotkeysToggle, onText, offText);
+            SetToggleStateText(VibrateOnNavToggleLabel, VibrateOnNavToggle, onText, offText);
         }
 
         private void LoadSettings()
@@ -358,6 +359,7 @@ namespace FlairX_Mod_Manager.Pages
 
         private void GamepadEnabledToggle_Toggled(object sender, RoutedEventArgs e)
         {
+            RefreshGamepadToggleLabels();
             if (_isInitializing) return;
             
             SettingsManager.Current.GamepadEnabled = GamepadEnabledToggle.IsOn;
@@ -372,6 +374,7 @@ namespace FlairX_Mod_Manager.Pages
 
         private void UseLeftStickToggle_Toggled(object sender, RoutedEventArgs e)
         {
+            RefreshGamepadToggleLabels();
             if (_isInitializing) return;
             
             SettingsManager.Current.GamepadUseLeftStick = UseLeftStickToggle.IsOn;
@@ -382,6 +385,7 @@ namespace FlairX_Mod_Manager.Pages
 
         private void UseRightStickForHotkeysToggle_Toggled(object sender, RoutedEventArgs e)
         {
+            RefreshGamepadToggleLabels();
             if (_isInitializing) return;
             
             SettingsManager.Current.GamepadUseRightStickForHotkeys = UseRightStickForHotkeysToggle.IsOn;
@@ -392,6 +396,7 @@ namespace FlairX_Mod_Manager.Pages
 
         private void VibrateOnNavToggle_Toggled(object sender, RoutedEventArgs e)
         {
+            RefreshGamepadToggleLabels();
             if (_isInitializing) return;
             
             SettingsManager.Current.GamepadVibrateOnNavigation = VibrateOnNavToggle.IsOn;

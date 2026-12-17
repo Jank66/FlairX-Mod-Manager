@@ -244,7 +244,7 @@ namespace FlairX_Mod_Manager
         }
         
         /// <summary>
-        /// Validates path for security
+        /// Validates that a path stays inside the application directory.
         /// </summary>
         public static bool IsPathSafe(string path)
         {
@@ -253,18 +253,18 @@ namespace FlairX_Mod_Manager
                 
             try
             {
-                // Check for path traversal attempts
-                if (path.Contains("..") || path.Contains("~"))
-                    return false;
-                    
                 // Check for invalid characters
-                var invalidChars = Path.GetInvalidPathChars();
-                if (path.IndexOfAny(invalidChars) >= 0)
+                if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
                     return false;
-                    
-                // Ensure resolved path is within base directory
-                var fullPath = GetAbsolutePath(path);
-                return fullPath.StartsWith(_baseDirectory, StringComparison.OrdinalIgnoreCase);
+
+                // Resolve "." and ".." segments, then make sure the result is inside the base
+                // directory. Checking the resolved path (instead of rejecting any "..") keeps
+                // legitimate names like "v1..2" working while still blocking traversal.
+                var fullPath = Path.GetFullPath(GetAbsolutePath(path));
+                var root = Path.GetFullPath(_baseDirectory)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                return fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(fullPath + Path.DirectorySeparatorChar, root, StringComparison.OrdinalIgnoreCase);
             }
             catch
             {

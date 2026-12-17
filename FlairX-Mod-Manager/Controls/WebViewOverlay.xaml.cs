@@ -194,7 +194,18 @@ namespace FlairX_Mod_Manager.Controls
             if (!WebViewNavigationPolicy.IsAllowed(args.Uri))
             {
                 args.Cancel = true;
-                Logger.LogWarning($"Blocked WebView navigation outside GameBanana: {args.Uri}");
+
+                // Only GameBanana is shown inside the app. A link the user clicked goes to the
+                // system browser; redirects and scripted navigations are just blocked.
+                if (args.IsUserInitiated)
+                {
+                    Logger.LogInfo($"Opening external link in the system browser: {args.Uri}");
+                    _ = LinkLauncher.OpenExternalAsync(args.Uri);
+                }
+                else
+                {
+                    Logger.LogWarning($"Blocked WebView navigation outside GameBanana: {args.Uri}");
+                }
             }
         }
 
@@ -205,6 +216,11 @@ namespace FlairX_Mod_Manager.Controls
             if (WebViewNavigationPolicy.IsAllowed(args.Uri))
             {
                 sender.Navigate(args.Uri);
+            }
+            else if (args.IsUserInitiated)
+            {
+                Logger.LogInfo($"Opening external popup link in the system browser: {args.Uri}");
+                _ = LinkLauncher.OpenExternalAsync(args.Uri);
             }
             else
             {

@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Windows.Storage.Pickers;
+using FlairX_Mod_Manager.Services;
 
 namespace FlairX_Mod_Manager.Pages
 {
@@ -508,8 +509,9 @@ namespace FlairX_Mod_Manager.Pages
             {
                 if (!string.IsNullOrEmpty(conflict.SelectedCategory))
                 {
-                    var targetPath = Path.Combine(modsPath, conflict.SelectedCategory, conflict.ModName);
-                    if (Directory.Exists(targetPath))
+                    // ModName can be "Category/Mod" for display; the folder name is the source folder's.
+                    var categoryDir = Path.Combine(modsPath, conflict.SelectedCategory);
+                    if (FindExistingModFolder(categoryDir, GetSourceFolderName(conflict.SourcePath)) != null)
                     {
                         var lang = SharedUtilities.LoadLanguageDictionary();
                         conflict.IssueDescription += $" - {SharedUtilities.GetTranslation(lang, "ModImporter_AlreadyExists")}";
@@ -631,41 +633,30 @@ namespace FlairX_Mod_Manager.Pages
             ImportProgressBar.Maximum = total;
             ImportProgressBar.Value = 0;
 
+            var lang = SharedUtilities.LoadLanguageDictionary();
             foreach (var mod in _autoAssignedMods)
             {
                 current++;
-                var lang = SharedUtilities.LoadLanguageDictionary();
                 ProgressStatus.Text = $"{SharedUtilities.GetTranslation(lang, "ModImporter_Copying")} {mod.ModName} ({current}/{total})";
                 ImportProgressBar.Value = current;
 
                 try
                 {
-                    var targetPath = Path.Combine(modsPath, mod.TargetCategory, mod.ModName);
-                    
-                    if (Directory.Exists(targetPath))
-                    {
-                        if (mod.ShouldOverwrite)
-                        {
-                            Directory.Delete(targetPath, true);
-                        }
-                        else
-                        {
-                            skipped++;
-                            continue;
-                        }
-                    }
+                    var categoryDir = Path.Combine(modsPath, mod.TargetCategory);
+                    var folderName = GetSourceFolderName(mod.SourcePath);
 
-                    // Copy directory
-                    CopyDirectory(mod.SourcePath, targetPath);
-                    success++;
+                    // Copying runs off the UI thread: mods are often hundreds of MB.
+                    var result = await Task.Run(() => ImportModFolder(mod.SourcePath, categoryDir, folderName, mod.ShouldOverwrite));
+                    if (result == ImportResult.Skipped)
+                        skipped++;
+                    else
+                        success++;
                 }
                 catch (Exception ex)
                 {
                     Logger.LogError($"Failed to import mod: {mod.ModName}", ex);
                     failed++;
                 }
-
-                await Task.Delay(10); // Allow UI to update
             }
 
             // Show summary
@@ -703,7 +694,122 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private void CopyDirectory(string sourceDir, string targetDir)
+        private enum ImportResult
+        {
+            Imported,
+            Replaced,
+            Skipped
+        }
+
+        /// <summary>
+        /// The mod's folder name. <see cref="ModImportItem.ModName"/> may be "Category/Mod"
+        /// for display, which must not become a nested folder.
+        /// </summary>
+        private static string GetSourceFolderName(string sourcePath)
+        {
+            return Path.GetFileName(sourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+
+        /// <summary>
+        /// Returns the existing folder of this mod in the category, active or disabled.
+        /// </summary>
+        private static string? FindExistingModFolder(string categoryDir, string folderName)
+        {
+            var cleanName = ModNameHelper.GetCleanModName(folderName);
+            var activePath = Path.Combine(categoryDir, cleanName);
+            if (Directory.Exists(activePath))
+                return activePath;
+
+            var disabledPath = Path.Combine(categoryDir, "DISABLED_" + cleanName);
+            return Directory.Exists(disabledPath) ? disabledPath : null;
+        }
+
+        /// <summary>
+        /// Copies a mod into a staging folder first and swaps it in only after the copy
+        /// succeeded. An existing version is replaced only then, and goes to the Recycle Bin,
+        /// so a failed copy can no longer leave the user with neither the old nor the new mod.
+        /// </summary>
+        private static ImportResult ImportModFolder(string sourcePath, string categoryDir, string folderName, bool overwrite)
+        {
+            if (!SecurityValidator.IsValidModDirectoryName(folderName) ||
+                !SecurityValidator.IsValidModDirectoryName(Path.GetFileName(categoryDir)))
+            {
+                throw new InvalidOperationException($"Invalid mod or category folder name: {folderName}");
+            }
+
+            var existingPath = FindExistingModFolder(categoryDir, folderName);
+            if (existingPath != null && !overwrite)
+                return ImportResult.Skipped;
+
+            // An existing disabled mod stays disabled after it is replaced.
+            var targetPath = existingPath ?? Path.Combine(categoryDir, folderName);
+
+            var fullSource = Path.GetFullPath(sourcePath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var fullTarget = Path.GetFullPath(targetPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (fullTarget.StartsWith(fullSource, StringComparison.OrdinalIgnoreCase) ||
+                fullSource.StartsWith(fullTarget, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The source folder and the target folder overlap.");
+            }
+
+            Directory.CreateDirectory(categoryDir);
+            var stagingPath = Path.Combine(categoryDir, $".fxmm-import-{Guid.NewGuid():N}");
+            try
+            {
+                CopyDirectory(sourcePath, stagingPath);
+            }
+            catch
+            {
+                TryDeleteDirectory(stagingPath);
+                throw;
+            }
+
+            if (existingPath == null)
+            {
+                Directory.Move(stagingPath, targetPath);
+                return ImportResult.Imported;
+            }
+
+            var replacedPath = Path.Combine(categoryDir, $".fxmm-replaced-{Guid.NewGuid():N}");
+            Directory.Move(existingPath, replacedPath);
+            try
+            {
+                Directory.Move(stagingPath, targetPath);
+            }
+            catch
+            {
+                // Put the original back; the new copy is discarded.
+                Directory.Move(replacedPath, existingPath);
+                TryDeleteDirectory(stagingPath);
+                throw;
+            }
+
+            try
+            {
+                RecycleBinHelper.MoveToRecycleBin(replacedPath, silent: true, fallbackToDelete: true);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning($"Imported mod, but could not remove the replaced version: {ex.Message}");
+            }
+
+            return ImportResult.Replaced;
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning($"Could not remove temporary folder {path}: {ex.Message}");
+            }
+        }
+
+        private static void CopyDirectory(string sourceDir, string targetDir)
         {
             Directory.CreateDirectory(targetDir);
 

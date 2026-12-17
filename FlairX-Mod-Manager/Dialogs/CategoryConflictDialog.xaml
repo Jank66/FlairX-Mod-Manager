@@ -17,7 +17,7 @@
         <!-- Warning icon and main message -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
             <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE7BA;" 
-                      Foreground="Orange" FontSize="24" Margin="0,0,10,0" 
+                      Foreground="{ThemeResource SystemFillColorCautionBrush}" FontSize="24" Margin="0,0,10,0" 
                       VerticalAlignment="Top"/>
             <TextBlock x:Name="MainMessageText" 
                        Text="W tej kategorii jest już aktywny mod. Czy na pewno chcesz aktywować kolejny?"

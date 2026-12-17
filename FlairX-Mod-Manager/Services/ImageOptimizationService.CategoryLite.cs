@@ -386,13 +386,6 @@ namespace FlairX_Mod_Manager.Services
             }
         }
         
-        /// <summary>
-        /// Synchronous wrapper for ProcessCategoryPreviewLiteAsync
-        /// </summary>
-        private static void ProcessCategoryPreviewLite(string categoryDir, OptimizationContext context, bool showProgressDialog = true)
-        {
-            ProcessCategoryPreviewLiteAsync(categoryDir, context, showProgressDialog).GetAwaiter().GetResult();
-        }
     }
 }
 

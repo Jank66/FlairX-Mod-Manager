@@ -11,7 +11,7 @@
            HorizontalOffset="0"
            VerticalOffset="0">
         <Border x:Name="PopupBorder"
-                Background="{ThemeResource LauncherAcrylicBrush}"
+                Background="{ThemeResource NotificationBackgroundBrush}"
                 CornerRadius="10"
                 Padding="14,10"
                 MinWidth="200"

@@ -244,22 +244,10 @@ namespace FlairX_Mod_Manager.Pages
             
             Logger.LogInfo($"LoadModsByCategory: After filtering: {filteredMods.Count} mods");
             
-            // Sort: favorites first, then active first (if enabled), then alphabetically
-            if (SettingsManager.Current.ActiveModsToTopEnabled)
-            {
-                filteredMods = filteredMods
-                    .OrderByDescending(m => m.IsFavorite)
-                    .ThenByDescending(m => m.IsActive)
-                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-            else
-            {
-                filteredMods = filteredMods
-                    .OrderByDescending(m => m.IsFavorite)
-                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
+            // Sort: active first (if enabled), then favorites, then alphabetically
+            filteredMods = OrderByPinned(filteredMods, m => m.IsActive, m => m.IsFavorite)
+                .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             
             // Convert to ModTiles
             var modTiles = filteredMods.Select(modInfo => new ModTile
@@ -412,24 +400,11 @@ namespace FlairX_Mod_Manager.Pages
                 }
             }
             
-            // Sort the lightweight data: favorites first, then active first (if enabled), then alphabetically
-            if (SettingsManager.Current.ActiveModsToTopEnabled)
-            {
-                var gameTag = SettingsManager.CurrentSelectedGame ?? "";
-                _allModData = _allModData
-                    .OrderByDescending(m => SettingsManager.IsModFavorite(gameTag, m.Category ?? "Other", m.Name))
-                    .ThenByDescending(m => m.IsActive)
-                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-            else
-            {
-                var gameTag = SettingsManager.CurrentSelectedGame ?? "";
-                _allModData = _allModData
-                    .OrderByDescending(m => SettingsManager.IsModFavorite(gameTag, m.Category ?? "Other", m.Name))
-                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
+            // Sort the lightweight data: active first (if enabled), then favorites, then alphabetically
+            var sortGameTag = SettingsManager.CurrentSelectedGame ?? "";
+            _allModData = OrderByPinned(_allModData, m => m.IsActive, m => SettingsManager.IsModFavorite(sortGameTag, m.Category ?? "Other", m.Name))
+                .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             
             LogToGridLog($"Loaded {_allModData.Count} mod data entries for category: {category}");
         }

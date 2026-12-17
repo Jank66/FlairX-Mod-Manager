@@ -159,7 +159,7 @@ namespace FlairX_Mod_Manager.Pages
         
         private string GetImageOptimizerFunctionName()
         {
-            var lang = SharedUtilities.LoadLanguageDictionary();
+            var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
             return SharedUtilities.GetTranslation(lang, "ImageOptimizer_Function");
         }
 

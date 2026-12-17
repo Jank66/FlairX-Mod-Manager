@@ -141,6 +141,7 @@
                                             VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                             Content="{TemplateBinding Content}"
                                             ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            ContentTransitions="{TemplateBinding ContentTransitions}"
                                             Padding="{TemplateBinding Padding}"
                                             RenderTransformOrigin="0.5,0.5">
                                 <ContentPresenter.RenderTransform>
@@ -152,13 +153,34 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Bottom scrim so the white title is readable on any artwork -->
+        <LinearGradientBrush x:Key="TileScrimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0"/>
+            <GradientStop Color="#40000000" Offset="0.45"/>
+            <GradientStop Color="#C8000000" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- Dark glass used by secondary tile pills (Deactivate, Open folder) -->
+        <SolidColorBrush x:Key="TileGlassPillBrush" Color="#D9202020"/>
+        <SolidColorBrush x:Key="TileGlassPillStrokeBrush" Color="#33FFFFFF"/>
+
+        <!-- Small round glass badges on top of tile images -->
+        <Style x:Key="TileBadgeBorderStyle" TargetType="Border">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="{StaticResource TileGlassPillBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource TileGlassPillStrokeBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
     </Page.Resources>
-    <Grid Padding="24,24,4,24">
+    <Grid Padding="28,24,4,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <Grid Margin="0,0,0,16">
+        <Grid Margin="0,0,0,20" MinHeight="36">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -166,38 +188,52 @@
             </Grid.ColumnDefinitions>
             
             <!-- Left side: Back button, folder button, and title -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
                 <Button x:Name="CategoryBackButton" 
-                        Width="48" 
-                        Height="48" 
+                        Style="{StaticResource FxSubtleButtonStyle}"
+                        Width="40" 
+                        Height="36" 
                         Click="CategoryBackButton_Click" 
                         VerticalAlignment="Center"
-                        Visibility="Collapsed"
-                        Margin="0,0,8,0">
-                    <FontIcon Glyph="&#xE72B;" FontSize="20"/>
+                        Visibility="Collapsed">
+                    <FontIcon Glyph="&#xE72B;" FontSize="16"/>
                 </Button>
                 <Button x:Name="CategoryOpenFolderButton" 
-                        Width="48" 
-                        Height="48" 
+                        Style="{StaticResource FxSubtleButtonStyle}"
+                        Width="40" 
+                        Height="36" 
                         Click="CategoryOpenFolderButton_Click" 
                         VerticalAlignment="Center"
                         Visibility="Collapsed"
                         Margin="0,0,8,0"
                         ToolTipService.ToolTip="Open Category Folder">
-                    <FontIcon Glyph="&#xE838;" FontSize="20"/>
+                    <FontIcon Glyph="&#xE838;" FontSize="16"/>
                 </Button>
                 <TextBlock x:Name="CategoryTitle"
                            Text=""
-                           FontSize="24"
-                           FontWeight="Bold"
+                           Style="{StaticResource FxTitleTextStyle}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="640"
                            HorizontalAlignment="Left"
                            VerticalAlignment="Center"/>
-                <TextBlock x:Name="ModCountText"
-                           Text=""
-                           FontSize="20"
-                           Opacity="0.5"
-                           VerticalAlignment="Center"
-                           Margin="8,0,0,0"/>
+                <!-- Item count pill (hidden from code when there is nothing to count) -->
+                <Border x:Name="ModCountBadge"
+                        Margin="12,4,0,0"
+                        Padding="10,2,10,3"
+                        MinWidth="28"
+                        CornerRadius="11"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="ModCountText"
+                               Text=""
+                               Style="{StaticResource FxCaptionTextStyle}"
+                               FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center"/>
+                </Border>
             </StackPanel>
             
             <!-- Center: Search box (only visible when sorting/table mode is enabled) -->
@@ -321,7 +357,7 @@
             </ScrollViewer.ContextFlyout>
             
             <!-- Container for both views -->
-            <Grid>
+            <Grid Padding="0,0,0,24">
                 <!-- Grid View -->
                 <GridView x:Name="ModsGrid"
                       IsItemClickEnabled="False"
@@ -368,13 +404,17 @@
                                     <!-- Dynamic menu items will be populated in code-behind -->
                                 </MenuFlyout>
                             </Button.ContextFlyout>
+                            <!-- Mod / category card. TileClipHost gets a rounded composition clip from code
+                                 (TileClipHost_SizeChanged), so the artwork, the hover zoom and every overlay
+                                 stay inside the rounded corners. -->
                             <Border x:Name="TileBorder" 
-                                    CornerRadius="8" 
+                                    CornerRadius="{StaticResource FxCardCornerRadius}" 
                                     Height="333"
                                     Width="{Binding TileWidth}"
-                                    Padding="0">
-                            <Grid>
-                                <!-- Full Image Background -->
+                                    Padding="0"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                            <Grid x:Name="TileClipHost" SizeChanged="TileClipHost_SizeChanged">
+                                <!-- Artwork (zoomed from code on hover) -->
                                 <Image x:Name="ModImage" 
                                        Source="{Binding ImageSource}" 
                                        Stretch="UniformToFill"
@@ -387,101 +427,80 @@
                                         </interactivity:EventTriggerBehavior>
                                     </interactivity:Interaction.Behaviors>
                                 </Image>
+
+                                <!-- Readability scrim -->
+                                <Rectangle Height="150"
+                                           VerticalAlignment="Bottom"
+                                           Fill="{StaticResource TileScrimBrush}"
+                                           IsHitTestVisible="False"/>
+
+                                <!-- Status badges (top left): active, update available, broken -->
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            VerticalAlignment="Top"
+                                            HorizontalAlignment="Left"
+                                            Margin="10,10,0,0"
+                                            IsHitTestVisible="False">
+                                    <Border Width="28" Height="28" CornerRadius="14"
+                                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                            BorderBrush="{StaticResource TileGlassPillStrokeBrush}"
+                                            BorderThickness="1"
+                                            Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <FontIcon Glyph="&#xE73E;" FontSize="13" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                                    </Border>
+                                    <Border Style="{StaticResource TileBadgeBorderStyle}"
+                                            Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <FontIcon Glyph="&#xE896;" FontSize="13" Foreground="White"/>
+                                    </Border>
+                                    <Border Width="28" Height="28" CornerRadius="14"
+                                            Background="{ThemeResource SystemFillColorCriticalBrush}"
+                                            Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <FontIcon Glyph="&#xEA92;" FontSize="13" Foreground="White"/>
+                                    </Border>
+                                </StackPanel>
                                 
-                                <!-- DISABLED: NSFW Blur Overlay - mods are now hidden instead of blurred -->
-                                <!--
-                                <Border x:Name="NSFWOverlay"
-                                        CornerRadius="8"
-                                        Visibility="{Binding IsNSFW, Converter={StaticResource NSFWOverlayVisibilityConverter}}">
-                                    <Border.Background>
-                                        <AcrylicBrush TintColor="Black" 
-                                                      TintOpacity="0.8" 
-                                                      FallbackColor="Black"/>
-                                    </Border.Background>
-                                    <StackPanel HorizontalAlignment="Center" 
-                                                VerticalAlignment="Center"
-                                                Spacing="8">
-                                        <FontIcon Glyph="&#xE7BA;" 
-                                                  FontSize="32"
-                                                  Foreground="White"
-                                                  Opacity="0.9"/>
-                                        <TextBlock Text="NSFW"
-                                                   FontSize="16"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="White"
-                                                   Opacity="0.9"
-                                                   HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                -->
-                                
-                                <!-- Update Available Indicator -->
-                                <Ellipse Width="16" Height="16"
-                                         Fill="{ThemeResource SystemAccentColor}"
-                                         Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-                                         StrokeThickness="3"
-                                         VerticalAlignment="Top"
-                                         HorizontalAlignment="Left"
-                                         Margin="8,8,0,0"
-                                         Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                
-                                <!-- Broken Mod Indicator -->
-                                <Border Background="{ThemeResource LauncherAcrylicBrush}"
-                                        CornerRadius="8"
-                                        Padding="6"
-                                        VerticalAlignment="Top"
-                                        HorizontalAlignment="Right"
-                                        Margin="0,8,8,0"
-                                        Visibility="{Binding IsBroken, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <FontIcon Glyph="&#xEA92;" 
-                                              FontSize="14" 
-                                              Foreground="White"/>
-                                </Border>
-                                
-                                <!-- Action Buttons Panel -->
+                                <!-- Favourite (top right) -->
                                 <Grid VerticalAlignment="Top" 
                                       HorizontalAlignment="Right" 
-                                      Margin="8,8,8,0">
-                                    <!-- Favorite Star Button (for both categories and mods) -->
+                                      Margin="0,10,10,0">
                                     <Border x:Name="FavoriteStarBorder"
+                                            Style="{StaticResource TileBadgeBorderStyle}"
                                             Width="32"
                                             Height="32"
-                                            Background="{ThemeResource LauncherAcrylicBrush}"
-                                            CornerRadius="8">
+                                            CornerRadius="16">
                                         <Button x:Name="FavoriteStarButton"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Padding="0"
+                                                Style="{StaticResource TransparentButtonStyle}"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Stretch"
                                                 Click="FavoriteStarButton_Click"
                                                 Tag="{Binding}"
                                                 ToolTipService.ToolTip="{Binding IsFavorite, Converter={StaticResource BoolToFavoriteTooltipConverter}}">
                                             <FontIcon Glyph="{Binding IsFavorite, Converter={StaticResource BoolToStarGlyphConverter}}" 
-                                                      FontSize="16"
+                                                      FontSize="14"
                                                       Foreground="{Binding IsFavorite, Converter={StaticResource BoolToStarColorConverter}}"/>
                                         </Button>
                                     </Border>
                                 </Grid>
                                 
-                                <!-- Description Section with Acrylic Background -->
+                                <!-- Bottom: title over the scrim; the action fades in over the same footer on hover -->
                                 <Grid VerticalAlignment="Bottom" 
                                       Height="56">
-                                    <!-- Default background (acrylic) -->
-                                    <Border Background="{ThemeResource TileCaptionAcrylicBrush}" 
-                                            CornerRadius="0,0,7,7"
+                                    <!-- Stable acrylic caption bar. It is part of the fixed footer,
+                                         so showing the hover action never changes the card layout. -->
+                                    <Border Background="{ThemeResource TileCaptionAcrylicBrush}"
+                                            CornerRadius="0,0,8,8"
+                                            IsHitTestVisible="False"
                                             Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=False}"/>
-                                    <!-- Accent color background when active -->
-                                    <Border Background="{ThemeResource SystemAccentColor}" 
-                                            CornerRadius="0,0,7,7"
+                                    <Border Background="{ThemeResource SystemAccentColor}"
+                                            CornerRadius="0,0,8,8"
+                                            IsHitTestVisible="False"
                                             Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                    
-                                    <!-- Mod Name - fades out on hover (theme color when inactive) -->
+                                    <!-- Title (inactive) -->
                                     <TextBlock x:Name="ModNameText"
                                                Text="{Binding Name}" 
-                                               FontWeight="Bold" 
-                                               FontSize="16" 
-                                               Padding="8,4" 
+                                               FontWeight="Bold"
+                                               FontSize="16"
+                                               Padding="8,4"
                                                Foreground="{ThemeResource TileCaptionForeground}" 
                                                TextTrimming="CharacterEllipsis" 
                                                TextAlignment="Center" 
@@ -492,12 +511,12 @@
                                                Opacity="1"
                                                Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=False}"/>
                                     
-                                    <!-- Mod Name - white text when active (accent color background) -->
+                                    <!-- Title (active); the accent ring and the check badge mark the state -->
                                     <TextBlock x:Name="ModNameTextActive"
                                                Text="{Binding Name}" 
-                                               FontWeight="Bold" 
-                                               FontSize="16" 
-                                               Padding="8,4" 
+                                               FontWeight="Bold"
+                                               FontSize="16"
+                                               Padding="8,4"
                                                Foreground="White" 
                                                TextTrimming="CharacterEllipsis" 
                                                TextAlignment="Center" 
@@ -508,7 +527,7 @@
                                                Opacity="1"
                                                Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     
-                                    <!-- Activate/Deactivate Button - fades in on hover (only for mods, not categories) -->
+                                    <!-- Activate / Deactivate (mods only) -->
                                     <Button x:Name="ActivateButton"
                                             Click="ModActiveButton_Click"
                                             Tag="{Binding}"
@@ -538,7 +557,7 @@
                                         </Grid>
                                     </Button>
                                     
-                                    <!-- Open Directory Button - fades in on hover (only for categories) -->
+                                    <!-- Open folder (categories only) -->
                                     <Button x:Name="OpenDirectoryButton"
                                             Click="OpenModFolderButton_Click"
                                             Tag="{Binding}"
@@ -558,27 +577,31 @@
                                                    TextAlignment="Center"/>
                                     </Button>
                                 </Grid>
+
+                                <!-- Edge: hairline when inactive, accent ring when active (drawn over the artwork) -->
+                                <Border CornerRadius="{StaticResource FxCardCornerRadius}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=False}"/>
+                                <Border CornerRadius="{StaticResource FxCardCornerRadius}"
+                                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                        BorderThickness="2"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 
                                 <!-- Deletion Overlay -->
-                                <Border Grid.RowSpan="2" 
-                                        Background="#80000000" 
-                                        CornerRadius="8"
+                                <Border Background="{ThemeResource SmokeFillColorDefaultBrush}" 
                                         Visibility="{Binding IsBeingDeleted, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <Grid>
-                                        <FontIcon Glyph="&#xE74D;" 
-                                                  FontSize="48" 
-                                                  Foreground="White" 
-                                                  HorizontalAlignment="Center" 
-                                                  VerticalAlignment="Center"
-                                                  Opacity="0.8"/>
-                                    </Grid>
+                                    <ProgressRing IsActive="{Binding IsBeingDeleted}" Width="40" Height="40" Foreground="White"/>
                                 </Border>
                                 
                                 <!-- Drag & Drop Overlay -->
                                 <Border x:Name="DragDropOverlay"
-                                        Grid.RowSpan="2"
                                         Background="{ThemeResource TileCaptionAcrylicBrush}"
-                                        CornerRadius="8"
+                                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                        BorderThickness="2"
+                                        CornerRadius="{StaticResource FxCardCornerRadius}"
                                         Visibility="Collapsed"
                                         Opacity="0"
                                         IsHitTestVisible="False">
@@ -587,8 +610,8 @@
                                                 Spacing="12">
                                         <FontIcon x:Name="DropIcon"
                                                   Glyph="&#xE896;" 
-                                                  FontSize="48"
-                                                  Foreground="{ThemeResource SystemAccentColor}"/>
+                                                  FontSize="40"
+                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                         <TextBlock x:Name="DropText"
                                                    Text="Drop images here"
                                                    FontSize="14"
@@ -609,16 +632,17 @@
                         VerticalAlignment="Center"
                         Spacing="16"
                         Visibility="Collapsed">
-                <FontIcon Glyph="&#xE8B7;" FontSize="64" Opacity="0.5"/>
+                <FontIcon Glyph="&#xE8B7;" FontSize="56" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                 <TextBlock x:Name="EmptyStateText" 
                            Text="Nothing here, download some mods"
-                           FontSize="18"
-                           Opacity="0.7"
+                           Style="{StaticResource FxSubtitleTextStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            TextAlignment="Center"/>
                 <Button x:Name="EmptyStateBrowseButton"
                         Click="EmptyStateBrowseButton_Click"
+                        Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Center"
-                        Padding="24,12">
+                        Padding="20,8">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE721;" FontSize="16"/>
                         <TextBlock x:Name="EmptyStateBrowseButtonText" Text="Browse GameBanana" FontSize="14"/>

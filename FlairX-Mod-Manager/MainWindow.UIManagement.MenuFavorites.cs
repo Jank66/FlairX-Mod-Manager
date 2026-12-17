@@ -160,12 +160,11 @@ namespace FlairX_Mod_Manager
                     if (_categoryStarButtons.TryGetValue(categoryName, out var starData))
                     {
                         starData.icon.Glyph = isFavorite ? "\uE735" : "\uE734";
-                        starData.icon.Foreground = isFavorite 
-                            ? new SolidColorBrush(Microsoft.UI.Colors.Gold) 
-                            : new SolidColorBrush(Microsoft.UI.Colors.White);
+                        starData.icon.Foreground = GetMenuStarBrush(isFavorite);
                         
-                        // Re-sort menu
-                        SortMenuItemsByFavorites();
+                        // Rebuild instead of sorting raw NavigationViewItems: the menu has
+                        // Favourites / letter section headers and sorting destroys that order.
+                        _ = GenerateModCharacterMenuAsync();
                     }
                 });
             }
@@ -185,12 +184,10 @@ namespace FlairX_Mod_Manager
                     if (_categoryStarButtons.TryGetValue(categoryName, out var starData))
                     {
                         starData.icon.Glyph = isFavorite ? "\uE735" : "\uE734";
-                        starData.icon.Foreground = isFavorite 
-                            ? new SolidColorBrush(Microsoft.UI.Colors.Gold) 
-                            : new SolidColorBrush(Microsoft.UI.Colors.White);
+                        starData.icon.Foreground = GetMenuStarBrush(isFavorite);
                         
-                        // Re-sort menu with animation
-                        SortMenuItemsByFavoritesAnimated();
+                        // Rebuild to regroup Favourites / letter sections with the new icon.
+                        _ = GenerateModCharacterMenuAsync();
                     }
                 });
             }

@@ -360,22 +360,8 @@ namespace FlairX_Mod_Manager
         {
             try
             {
-                _isClosingToTray = false;
-                
-                // Remove tray icon
-                if (_trayIconCreated)
-                {
-                    Shell_NotifyIcon(NIM_DELETE, ref _notifyIconData);
-                    _trayIconCreated = false;
-                }
-                
-                // Dispose icon
-                _trayIcon?.Dispose();
-                _trayIcon = null;
-                
-                SaveWindowState();
-                _globalHotkeyManager?.Dispose();
-                Application.Current.Exit();
+                // Same path as restart: full cleanup (overlay, gamepad, hotkeys, tray icon) before exit.
+                ShutdownGracefully();
             }
             catch (Exception ex)
             {

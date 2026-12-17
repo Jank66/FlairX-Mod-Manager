@@ -36,8 +36,6 @@
   "Section_Preview": "預覽",
   "Section_RightStick": "右搖桿 (快捷鍵滾動)",
   "SelectButton_Label": "選擇 / 切換模組",
-  "SendF10OnOverlayClose_Description": "啟用狀態更改時自動重載模組（需要管理員權限 - 停用資料夾選擇和拖放）",
-  "SendF10OnOverlayClose_Label": "自動重載模組",
   "TestOverlay_Button": "開啟覆蓋層",
   "TestOverlay_Description": "開啟覆蓋層視窗預覽",
   "TestOverlay_Label": "測試覆蓋層",

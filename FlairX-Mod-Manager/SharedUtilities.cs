@@ -19,11 +19,11 @@ namespace FlairX_Mod_Manager
         // ==================== FOLDER PICKER ====================
         
         /// <summary>
-        /// Asynchronicznie otwiera dialog wyboru folderu WinUI 3
+        /// Opens the WinUI 3 folder picker asynchronously
         /// </summary>
-        /// <param name="hwnd">Handle okna nadrzędnego</param>
-        /// <param name="title">Tytuł dialogu (nieużywany w WinUI 3 FolderPicker)</param>
-        /// <returns>Ścieżka wybranego folderu lub null jeśli anulowano</returns>
+        /// <param name="hwnd">Owner window handle</param>
+        /// <param name="title">Dialog title (not used by the WinUI 3 FolderPicker)</param>
+        /// <returns>Path of the selected folder, or null if cancelled</returns>
         public static async Task<string?> PickFolderAsync(nint hwnd, string title)
         {
             try
@@ -49,10 +49,10 @@ namespace FlairX_Mod_Manager
         // ==================== FILESYSTEM UTILITIES ====================
         
         /// <summary>
-        /// Sprawdza czy �cie�ka znajduje si� na systemie plik�w NTFS
+        /// Checks whether a path is on an NTFS file system
         /// </summary>
-        /// <param name="path">�cie�ka do sprawdzenia</param>
-        /// <returns>True je�li NTFS, false w przeciwnym razie</returns>
+        /// <param name="path">Path to check</param>
+        /// <returns>True for NTFS, otherwise false</returns>
         public static bool IsNtfsFileSystem(string path)
         {
             try
@@ -71,10 +71,10 @@ namespace FlairX_Mod_Manager
         }
 
         /// <summary>
-        /// Bezpiecznie otwiera plik lub URL z domy�ln� aplikacj�
+        /// Opens a file with its default application
         /// </summary>
-        /// <param name="path">�cie�ka do pliku lub URL</param>
-        /// <returns>True je�li operacja powiod�a si�</returns>
+        /// <param name="path">File path</param>
+        /// <returns>True if the operation succeeded</returns>
         public static bool OpenWithDefaultApp(string path)
         {
             try
@@ -96,9 +96,9 @@ namespace FlairX_Mod_Manager
         }
 
         /// <summary>
-        /// Pobiera handle g��wnego okna aplikacji
+        /// Gets the handle of the main application window
         /// </summary>
-        /// <returns>Handle okna lub IntPtr.Zero w przypadku b��du</returns>
+        /// <returns>The window handle, or IntPtr.Zero on error</returns>
         public static nint GetMainWindowHandle()
         {
             try
@@ -116,17 +116,17 @@ namespace FlairX_Mod_Manager
         // ==================== UI UTILITIES ====================
         
         /// <summary>
-        /// Ustawia elementy BreadcrumbBar na podstawie �cie�ki
+        /// Fills a BreadcrumbBar from a path
         /// </summary>
-        /// <param name="bar">BreadcrumbBar do zaktualizowania</param>
-        /// <param name="path">�cie�ka do wy�wietlenia</param>
+        /// <param name="bar">BreadcrumbBar to update</param>
+        /// <param name="path">Path to display</param>
         public static void SetBreadcrumbBarPath(BreadcrumbBar bar, string path)
         {
             try
             {
                 var items = new List<object>();
                 
-                // Domy�lna �cie�ka: tylko kropka lub pusty string
+                // Default path: just a dot or an empty string
                 if (path == "." || string.IsNullOrWhiteSpace(path))
                 {
                     items.Add(new Microsoft.UI.Xaml.Controls.FontIcon { Glyph = "\uE80F" });
@@ -151,17 +151,17 @@ namespace FlairX_Mod_Manager
         }
 
         /// <summary>
-        /// Pobiera �cie�k� z BreadcrumbBar
+        /// Reads the path back from a BreadcrumbBar
         /// </summary>
-        /// <param name="bar">BreadcrumbBar do odczytania</param>
-        /// <returns>�cie�ka jako string</returns>
+        /// <param name="bar">BreadcrumbBar to read</param>
+        /// <returns>The path as a string</returns>
         public static string GetBreadcrumbBarPath(BreadcrumbBar bar)
         {
             try
             {
                 if (bar.ItemsSource is IEnumerable<object> items)
                 {
-                    var segments = items.Skip(1).OfType<string>(); // pomijamy ikon�
+                    var segments = items.Skip(1).OfType<string>(); // skip the home icon
                     return string.Join(Path.DirectorySeparatorChar.ToString(), segments);
                 }
                 return string.Empty;
@@ -269,6 +269,16 @@ namespace FlairX_Mod_Manager
             
             // Show missing key instead of throwing exception
             return $"[MISSING:{key}]";
+        }
+
+        public static bool IsRightToLeftLanguage(string? languageFile)
+        {
+            if (string.IsNullOrWhiteSpace(languageFile)) return false;
+            var file = System.IO.Path.GetFileName(languageFile);
+            return file.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ||
+                   file.StartsWith("he", StringComparison.OrdinalIgnoreCase) ||
+                   file.StartsWith("fa", StringComparison.OrdinalIgnoreCase) ||
+                   file.StartsWith("ur", StringComparison.OrdinalIgnoreCase);
         }
 
         // ==================== DIALOG UTILITIES ====================

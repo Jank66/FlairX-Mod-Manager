@@ -284,15 +284,16 @@ namespace FlairX_Mod_Manager.Pages
                 // Check if mod is NSFW and show badge + set checkbox
                 bool isNSFW = root.TryGetProperty("isNSFW", out var nsfwProp) && nsfwProp.ValueKind == JsonValueKind.True;
                 NSFWBadge.Visibility = isNSFW ? Visibility.Visible : Visibility.Collapsed;
-                ModNSFWCheckBox.IsChecked = isNSFW;
+                ModNSFWCheckBox.IsOn = isNSFW;
                 
                 // Load StatusKeeper sync setting (default true if not present)
                 bool statusKeeperSync = !root.TryGetProperty("statusKeeperSync", out var syncProp) || syncProp.ValueKind != JsonValueKind.False;
-                ModStatusKeeperSyncCheckBox.IsChecked = statusKeeperSync;
+                ModStatusKeeperSyncCheckBox.IsOn = statusKeeperSync;
                 
                 // Load modBroken setting (default false if not present)
                 bool modBroken = root.TryGetProperty("modBroken", out var brokenProp) && brokenProp.ValueKind == JsonValueKind.True;
-                ModBrokenCheckBox.IsChecked = modBroken;
+                ModBrokenCheckBox.IsOn = modBroken;
+                UpdateFlagToggleLabels();
                 
                 // Check for available updates
                 CheckForUpdates(root);

@@ -38,7 +38,7 @@
                 <Border x:Name="PrevImageButton" Width="44" Height="44" 
                         VerticalAlignment="Center" HorizontalAlignment="Left"
                         Margin="24,0,0,0" Visibility="Collapsed"
-                        CornerRadius="12"
+                        CornerRadius="22" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                         Background="{ThemeResource LauncherAcrylicBrush}"
                         PointerPressed="PrevImageButton_Click">
                     <FontIcon Glyph="&#xE76B;" FontSize="18" 
@@ -50,7 +50,7 @@
                 <Border x:Name="NextImageButton" Width="44" Height="44" 
                         VerticalAlignment="Center" HorizontalAlignment="Right"
                         Margin="0,0,24,0" Visibility="Collapsed"
-                        CornerRadius="12"
+                        CornerRadius="22" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                         Background="{ThemeResource LauncherAcrylicBrush}"
                         PointerPressed="NextImageButton_Click">
                     <FontIcon Glyph="&#xE76C;" FontSize="18" 
@@ -60,7 +60,7 @@
                 
                 <!-- Image Counter - positioned over image for acrylic effect -->
                 <Border Background="{ThemeResource LauncherAcrylicBrush}" 
-                        CornerRadius="12" Padding="12,6" 
+                        CornerRadius="16" Padding="14,6" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                         VerticalAlignment="Bottom" HorizontalAlignment="Center"
                         Margin="0,0,0,60"
                         x:Name="ImageCounterBorder" Visibility="Collapsed">
@@ -71,13 +71,13 @@
         </Grid>
         
         <!-- Close button floating in corner - on top of everything -->
-        <Button x:Name="CloseButton" Width="48" Height="48" 
+        <Button x:Name="CloseButton" Width="40" Height="40" CornerRadius="20" 
                 VerticalAlignment="Top" HorizontalAlignment="Left"
                 Margin="24,24,0,0"
                 Click="CloseButton_Click"
                 PointerEntered="CloseButton_PointerEntered" 
                 PointerExited="CloseButton_PointerExited">
-            <FontIcon x:Name="CloseIcon" Glyph="&#xE711;" FontSize="20">
+            <FontIcon x:Name="CloseIcon" Glyph="&#xE711;" FontSize="16" RenderTransformOrigin="0.5,0.5">
                 <FontIcon.RenderTransform>
                     <ScaleTransform x:Name="CloseIconScale" ScaleX="1" ScaleY="1"/>
                 </FontIcon.RenderTransform>

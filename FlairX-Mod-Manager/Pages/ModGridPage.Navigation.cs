@@ -57,7 +57,7 @@ namespace FlairX_Mod_Manager.Pages
                 
                 if (parameter == "Categories")
                 {
-                    // ZAWSZE ładuj kategorie gdy parametr to "Categories"
+                    // ALWAYS load categories when the parameter is "Categories"
                     _currentViewMode = ViewMode.Categories;
                     LoadCategories();
                     CategoryBackButton.Visibility = Visibility.Collapsed;

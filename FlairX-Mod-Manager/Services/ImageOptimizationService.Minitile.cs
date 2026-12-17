@@ -320,13 +320,6 @@ namespace FlairX_Mod_Manager.Services
             }
         }
         
-        /// <summary>
-        /// Synchronous wrapper for backward compatibility
-        /// </summary>
-        private static void GenerateMinitile(string modDir, string previewPath, OptimizationContext context)
-        {
-            GenerateMinitileAsync(modDir, previewPath, context).GetAwaiter().GetResult();
-        }
 
         /// <summary>
         /// Convert CropStrategy enum to CropType enum

@@ -8,12 +8,17 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
-            <FontFamily x:Key="AppFontFamily">ms-appx:///Assets/Fonts/NotoSans.ttf#Noto Sans</FontFamily>
+            <!-- Latin, Greek, Cyrillic and Vietnamese use the Windows 11 system font (Segoe UI Variable
+                 with automatic optical sizes, Segoe UI on Windows 10). App.OnLaunched swaps this
+                 resource for a bundled Noto font for scripts Segoe UI does not cover. -->
+            <FontFamily x:Key="AppFontFamily">XamlAutoFontFamily</FontFamily>
             <FontFamily x:Key="ChineseFont">ms-appx:///Assets/Fonts/NotoSansSC.ttf#Noto Sans SC</FontFamily>
             <FontFamily x:Key="JapaneseFont">ms-appx:///Assets/Fonts/NotoSansJP.ttf#Noto Sans JP</FontFamily>
             <FontFamily x:Key="KoreanFont">ms-appx:///Assets/Fonts/NotoSansKR.ttf#Noto Sans KR</FontFamily>
             <FontFamily x:Key="ArabicFont">ms-appx:///Assets/Fonts/NotoSansArabic.ttf#Noto Sans Arabic</FontFamily>
             <FontFamily x:Key="HebrewFont">ms-appx:///Assets/Fonts/NotoSansHebrew.ttf#Noto Sans Hebrew</FontFamily>
+            <FontFamily x:Key="BengaliFont">ms-appx:///Assets/Fonts/NotoSansBengali.ttf#Noto Sans Bengali</FontFamily>
+            <FontFamily x:Key="TamilFont">ms-appx:///Assets/Fonts/NotoSansTamil.ttf#Noto Sans Tamil</FontFamily>
             <FontFamily x:Key="HindiFont">ms-appx:///Assets/Fonts/NotoSansDevanagari.ttf#Noto Sans Devanagari</FontFamily>
             <FontFamily x:Key="ThaiFont">ms-appx:///Assets/Fonts/NotoSansThai.ttf#Noto Sans Thai</FontFamily>
             <Style TargetType="TextBlock">
@@ -33,21 +38,24 @@
             </Style>
             <Style TargetType="NavigationViewItem">
                 <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
-                <Setter Property="MinHeight" Value="48" />
-                <Setter Property="Height" Value="48" />
-                <Setter Property="Padding" Value="16,8,16,8" />
+                <Setter Property="MinHeight" Value="40" />
             </Style>
             
-            <!-- Custom style for category avatar NavigationViewItems -->
+            <!-- Category rows in the navigation pane: circular avatar, name, favourite star.
+                 Named parts used from code: IconBorder (preview on hover), StarPresenter (star button,
+                 its column is collapsed from code when stars are hidden). -->
             <Style x:Key="CategoryAvatarNavigationViewItem" TargetType="NavigationViewItem">
                 <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
-                <Setter Property="MinHeight" Value="48" />
-                <Setter Property="Height" Value="48" />
-                <Setter Property="Padding" Value="16,8,16,8" />
+                <Setter Property="MinHeight" Value="40" />
+                <Setter Property="Height" Value="44" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="NavigationViewItem">
-                            <Grid x:Name="LayoutRoot" Background="Transparent" Height="48">
+                            <Grid x:Name="LayoutRoot"
+                                  Background="Transparent"
+                                  Height="40"
+                                  Margin="4,2,4,2"
+                                  CornerRadius="{StaticResource ControlCornerRadius}">
                                 <VisualStateManager.VisualStateGroups>
                                     <VisualStateGroup x:Name="CommonStates">
                                         <VisualState x:Name="Normal"/>
@@ -67,58 +75,145 @@
                                             <VisualState.Setters>
                                                 <Setter Target="LayoutRoot.Background" Value="{ThemeResource NavigationViewItemBackgroundSelected}"/>
                                                 <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource NavigationViewItemForegroundSelected}"/>
+                                                <Setter Target="FxSelectionPill.Opacity" Value="1"/>
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="PointerOverSelected">
                                             <VisualState.Setters>
                                                 <Setter Target="LayoutRoot.Background" Value="{ThemeResource NavigationViewItemBackgroundSelectedPointerOver}"/>
                                                 <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource NavigationViewItemForegroundSelectedPointerOver}"/>
+                                                <Setter Target="FxSelectionPill.Opacity" Value="1"/>
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="PressedSelected">
                                             <VisualState.Setters>
                                                 <Setter Target="LayoutRoot.Background" Value="{ThemeResource NavigationViewItemBackgroundSelectedPressed}"/>
                                                 <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource NavigationViewItemForegroundSelectedPressed}"/>
+                                                <Setter Target="FxSelectionPill.Opacity" Value="1"/>
                                             </VisualState.Setters>
                                         </VisualState>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                
+
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="32"/>
                                     <ColumnDefinition Width="48"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                
-                                <!-- Favorite Star Button (first column) -->
-                                <ContentPresenter x:Name="StarPresenter" 
-                                                  Grid.Column="0"
+
+                                <!-- Fluent selection pill -->
+                                <Rectangle x:Name="FxSelectionPill"
+                                           Grid.Column="0"
+                                           Width="3"
+                                           Height="16"
+                                           RadiusX="1.5"
+                                           RadiusY="1.5"
+                                           HorizontalAlignment="Left"
+                                           VerticalAlignment="Center"
+                                           Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                           Opacity="0"/>
+
+                                <!-- Circular avatar -->
+                                <Border x:Name="IconBorder"
+                                        Grid.Column="0"
+                                        Width="28"
+                                        Height="28"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        CornerRadius="14"
+                                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1">
+                                    <ContentPresenter x:Name="Icon"
+                                                      Content="{TemplateBinding Icon}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"/>
+                                </Border>
+
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Grid.Column="1"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{ThemeResource NavigationViewItemForeground}"
+                                                  Margin="4,0,8,0"/>
+
+                                <!-- Favourite star (set from code) -->
+                                <ContentPresenter x:Name="StarPresenter"
+                                                  Grid.Column="2"
                                                   Content="{TemplateBinding Tag}"
+                                                  Margin="0,0,6,0"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"/>
-                                
-                                <!-- Icon container with fixed size and rounded corners -->
-                                <Border x:Name="IconBorder" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        CornerRadius="4" Background="Transparent">
-                                    <Viewbox Stretch="Uniform">
-                                        <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" />
-                                    </Viewbox>
-                                </Border>
-                                
-                                <!-- Content (text) -->
-                                <ContentPresenter Grid.Column="2" 
-                                                x:Name="ContentPresenter"
-                                                Content="{TemplateBinding Content}"
-                                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                ContentTransitions="{TemplateBinding ContentTransitions}"
-                                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                VerticalAlignment="Center"
-                                                Margin="12,0,0,0"/>
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
+
+            <!-- ==================== Fluent building blocks ==================== -->
+
+            <!-- Transparent icon button that only shows a fill on hover, like toolbar buttons in Windows 11 apps -->
+            <Style x:Key="FxSubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="36" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+
+            <!-- Fluent type ramp bound to AppFontFamily, so per-language font swaps still apply -->
+            <Style x:Key="FxTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+            </Style>
+            <Style x:Key="FxSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+            </Style>
+            <Style x:Key="FxBodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+            </Style>
+            <Style x:Key="FxCaptionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+            </Style>
+
+            <!-- Section label in panes and pages ("Favourites", "A", ...) -->
+            <Style x:Key="FxSectionHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Setter Property="CharacterSpacing" Value="40" />
+            </Style>
+
+            <!-- Section label above a group of settings cards (Windows 11 Settings style) -->
+            <Style x:Key="FxSettingsSectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+                <Setter Property="Margin" Value="1,28,0,6" />
+            </Style>
+
+            <!-- "On" / "Off" text shown next to toggle switches in settings cards -->
+            <Style x:Key="FxSettingsToggleStateTextStyle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <!-- Removable token in settings lists (categories, aliases, blacklist) -->
+            <Style x:Key="FxSettingsChipButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Padding" Value="12,4,10,5" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="MinHeight" Value="28" />
+            </Style>
+
+            <CornerRadius x:Key="FxCardCornerRadius">8</CornerRadius>
+
+            <!-- NavigationView content as a Windows 11 "layer": rounded top-left corner over the backdrop -->
+            <Thickness x:Key="NavigationViewContentGridBorderThickness">1,1,0,0</Thickness>
+            <CornerRadius x:Key="NavigationViewContentGridCornerRadius">8,0,0,0</CornerRadius>
 
             <Style TargetType="ContentDialog">
                 <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
@@ -154,17 +249,19 @@
                                   TintOpacity="0.75"
                                   FallbackColor="White"
                                   AlwaysUseFallback="False" />
+                    <SolidColorBrush x:Key="NotificationBackgroundBrush" Color="#FFF9F9F9" />
                     <AcrylicBrush x:Key="IconAcrylicBrush"
                                   TintColor="#FFFFFFFF"
                                   TintOpacity="0.00"
                                   FallbackColor="White"
                                   AlwaysUseFallback="False" />
                     <AcrylicBrush x:Key="TileCaptionAcrylicBrush"
-                                  TintColor="#FFFFFFFF"
-                                  TintOpacity="0.65"
-                                  FallbackColor="White"
+                                  TintColor="#FFFCFCFC"
+                                  TintOpacity="0.70"
+                                  TintLuminosityOpacity="0.85"
+                                  FallbackColor="#FFF9F9F9"
                                   AlwaysUseFallback="False" />
-                    <SolidColorBrush x:Key="TileCaptionForeground" Color="#2D2D2D" />
+                    <SolidColorBrush x:Key="TileCaptionForeground" Color="#FF1B1B1B" />
                     <SolidColorBrush x:Key="ActivateButtonForeground" Color="#2D2D2D" />
                     <AcrylicBrush x:Key="ModDetailNavButtonAcrylicBrush"
                                   TintColor="#FFFFFFFF"
@@ -188,19 +285,23 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <AcrylicBrush x:Key="LauncherAcrylicBrush"
-                                  TintColor="#FF222222"
-                                  TintOpacity="0.45"
-                                  FallbackColor="Black"
+                                  TintColor="#FF202020"
+                                  TintOpacity="0.50"
+                                  FallbackColor="#FF2B2B2B"
                                   AlwaysUseFallback="False" />
+                    <!-- Notification toast: flat surface (acrylic picked up the title bar and the
+                         search box underneath and showed them as a gradient) -->
+                    <SolidColorBrush x:Key="NotificationBackgroundBrush" Color="#FF2C2C2C" />
                     <AcrylicBrush x:Key="IconAcrylicBrush"
                                   TintColor="#FF222222"
                                   TintOpacity="0.45"
                                   FallbackColor="Black"
                                   AlwaysUseFallback="False" />
                     <AcrylicBrush x:Key="TileCaptionAcrylicBrush"
-                                  TintColor="#FF222222"
-                                  TintOpacity="0.50"
-                                  FallbackColor="Black"
+                                  TintColor="#FF1C1C1C"
+                                  TintOpacity="0.55"
+                                  TintLuminosityOpacity="0.80"
+                                  FallbackColor="#FF2B2B2B"
                                   AlwaysUseFallback="False" />
                     <SolidColorBrush x:Key="TileCaptionForeground" Color="White" />
                     <SolidColorBrush x:Key="ActivateButtonForeground" Color="White" />

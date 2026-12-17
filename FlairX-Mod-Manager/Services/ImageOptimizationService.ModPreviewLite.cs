@@ -63,13 +63,6 @@ namespace FlairX_Mod_Manager.Services
             await ProcessModPreviewImagesLiteAsync(modDir, context);
         }
 
-        /// <summary>
-        /// Synchronous wrapper for backward compatibility
-        /// </summary>
-        public static void ProcessModPreviewImages(string modDir, OptimizationContext context)
-        {
-            ProcessModPreviewImagesAsync(modDir, context).GetAwaiter().GetResult();
-        }
 
         /// <summary>
         /// Process mod preview images in Standard mode - handles both with and without crop inspection
@@ -757,39 +750,38 @@ namespace FlairX_Mod_Manager.Services
                 {
                     // Parallel processing without user interaction
                     Logger.LogInfo("Using parallel processing");
-                    await Task.Run(() =>
+                    var threadCount = context.ThreadCount;
+                    if (threadCount <= 0)
                     {
-                        var threadCount = context.ThreadCount;
-                        if (threadCount <= 0)
+                        threadCount = Math.Max(1, Environment.ProcessorCount - 1);
+                    }
+
+                    var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = threadCount };
+
+                    // Async all the way down: the old Parallel.ForEach blocked a pool thread per
+                    // item on .GetAwaiter().GetResult(), which starved the thread pool on large
+                    // libraries.
+                    await Task.Run(() => Parallel.ForEachAsync(categoryDirs, parallelOptions, async (categoryDir, categoryToken) =>
+                    {
+                        if (_cancellationRequested || !Directory.Exists(categoryDir)) return;
+
+                        // Process category preview - no dialog in parallel mode (background thread)
+                        await ProcessCategoryPreviewLiteAsync(categoryDir, context, showProgressDialog: false);
+                        IncrementProcessed();
+
+                        if (_cancellationRequested) return;
+
+                        // Process all mods in category
+                        var modDirs = Directory.GetDirectories(categoryDir);
+                        await Parallel.ForEachAsync(modDirs, parallelOptions, async (modDir, modToken) =>
                         {
-                            threadCount = Math.Max(1, Environment.ProcessorCount - 1);
-                        }
-                        
-                        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = threadCount };
-                        
-                        Parallel.ForEach(categoryDirs, parallelOptions, (categoryDir, loopState) =>
-                        {
-                            if (_cancellationRequested) { loopState.Break(); return; }
-                            if (!Directory.Exists(categoryDir)) return;
-                            
-                            // Process category preview - no dialog in parallel mode (background thread)
-                            ProcessCategoryPreviewLite(categoryDir, context, showProgressDialog: false);
+                            if (_cancellationRequested) return;
+                            await ProcessModPreviewImagesAsync(modDir, context);
                             IncrementProcessed();
-                            
-                            if (_cancellationRequested) { loopState.Break(); return; }
-                            
-                            // Process all mods in category
-                            var modDirs = Directory.GetDirectories(categoryDir);
-                            Parallel.ForEach(modDirs, parallelOptions, (modDir, innerLoopState) =>
-                            {
-                                if (_cancellationRequested) { innerLoopState.Break(); return; }
-                                ProcessModPreviewImages(modDir, context);
-                                IncrementProcessed();
-                            });
                         });
-                        
-                        wasCancelled = _cancellationRequested;
-                    });
+                    }));
+
+                    wasCancelled = _cancellationRequested;
                 }
                 
                 if (wasCancelled)

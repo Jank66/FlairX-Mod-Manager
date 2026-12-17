@@ -19,8 +19,13 @@ namespace FlairX_Mod_Manager.Services
         public static bool IsMinitileFile(string fileName)
         {
             var name = System.IO.Path.GetFileName(fileName).ToLowerInvariant();
-            return name == "minitile.jpg" || name == "minitile.webp";
+            // Keep the wide thumbnail in the same cleanup/preservation rules as the
+            // classic one. Missing this deleted minitile-wide during a mod update,
+            // which made optimized mods look unoptimized on the next manual run.
+            return name == "minitile.jpg" ||
+                   name == "minitile.webp" ||
+                   name == "minitile-wide.jpg" ||
+                   name == "minitile-wide.webp";
         }
     }
 }
-

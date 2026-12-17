@@ -464,6 +464,13 @@ namespace FlairX_Mod_Manager
                             modsPath = PathManager.GetModsPath();
                         }
 
+                        // An empty or malformed name would resolve to the Mods folder itself.
+                        if (!SecurityValidator.IsValidModDirectoryName(categoryName))
+                        {
+                            Logger.LogWarning($"Invalid category name rejected for deletion: {categoryName}");
+                            return;
+                        }
+
                         var categoryPath = System.IO.Path.Combine(modsPath, categoryName);
 
                         if (!Directory.Exists(categoryPath))
@@ -495,9 +502,13 @@ namespace FlairX_Mod_Manager
                             }
                         }
 
-                        // Delete the category directory
-                        Directory.Delete(categoryPath, true);
-                        Logger.LogInfo($"Deleted category: {categoryName} with {modCount} mods");
+                        // Move the category (with its mods) to the Recycle Bin, like single mods
+                        if (!Services.RecycleBinHelper.MoveToRecycleBin(categoryPath, silent: false, fallbackToDelete: false))
+                        {
+                            Logger.LogInfo($"Category deletion cancelled: {categoryName}");
+                            return;
+                        }
+                        Logger.LogInfo($"Moved category to recycle bin: {categoryName} with {modCount} mods");
 
                         // Force menu regeneration even if suppressed (e.g., when settings panel is open)
                         var wasSuppressed = _suppressMenuRegeneration;

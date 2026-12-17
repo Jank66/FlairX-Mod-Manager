@@ -68,37 +68,39 @@ namespace FlairX_Mod_Manager.Pages
                 
                 Logger.LogInfo($"User confirmed deletion of mod: {mod.Directory}");
 
+                // Validate before showing the deletion effect, so a rejected name cannot leave
+                // the tile stuck in the "being deleted" state.
+                if (!SecurityValidator.IsValidModDirectoryName(mod.Directory))
+                {
+                    Logger.LogWarning($"Invalid mod directory name rejected for deletion: {mod.Directory}");
+                    ShowModFolderNotFoundWarning();
+                    return;
+                }
+
                 // Show deletion effect immediately
                 mod.IsBeingDeleted = true;
                 await Task.Delay(500); // Show the effect for half a second
 
-                // Validate mod directory name for security
-                if (!SecurityValidator.IsValidModDirectoryName(mod.Directory))
-                    return;
-
                 // Get mod folder path using the new category-based structure
                 var modLibraryDir = FlairX_Mod_Manager.SettingsManager.GetCurrentXXMIModsDirectory();
-                
-                
                 var modFolderPath = FindModFolderPath(modLibraryDir, mod.Directory);
                 
                 if (string.IsNullOrEmpty(modFolderPath) || !Directory.Exists(modFolderPath))
                 {
                     Logger.LogError($"Could not find mod folder for deletion: {mod.Directory}");
-
-                    // Silent before: the user pressed Delete and simply nothing happened.
-                    if (App.Current is App deleteApp && deleteApp.MainWindow is MainWindow deleteWindow)
-                    {
-                        var deleteLang = SharedUtilities.LoadLanguageDictionary();
-                        deleteWindow.ShowWarningInfo(
-                            SharedUtilities.GetTranslation(deleteLang, "Notify_ModFolderNotFound"));
-                    }
-
+                    mod.IsBeingDeleted = false;
+                    ShowModFolderNotFoundWarning();
                     return; // Folder doesn't exist
                 }
 
                 // Move folder to recycle bin using Windows Shell API
-                RecycleBinHelper.MoveToRecycleBin(modFolderPath, silent: false, fallbackToDelete: false);
+                if (!RecycleBinHelper.MoveToRecycleBin(modFolderPath, silent: false, fallbackToDelete: false))
+                {
+                    // The user cancelled the shell operation.
+                    Logger.LogInfo($"Deletion of mod cancelled in the shell dialog: {mod.Directory}");
+                    mod.IsBeingDeleted = false;
+                    return;
+                }
 
                 // Remove from active mods if it was active
                 var cleanName = GetCleanModName(mod.Directory);
@@ -145,10 +147,19 @@ namespace FlairX_Mod_Manager.Pages
             catch (Exception ex)
             {
                 LogToGridLog($"DELETE ERROR: Failed to delete mod '{mod.Name}': {ex.Message}");
-                
-                // Show error dialog
-                var langDict = SharedUtilities.LoadLanguageDictionary();
-                if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowErrorInfo(ex.Message);
+                mod.IsBeingDeleted = false;
+
+                if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
+                    mainWindow.ShowErrorInfo(ex.Message);
+            }
+        }
+
+        private static void ShowModFolderNotFoundWarning()
+        {
+            if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
+            {
+                var lang = SharedUtilities.LoadLanguageDictionary();
+                mainWindow.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "Notify_ModFolderNotFound"));
             }
         }
 

@@ -40,6 +40,7 @@ namespace FlairX_Mod_Manager.Dialogs
         private GameBananaService.PreviewMedia? _previewMedia;
         private string? _installedModPath = null;
         private bool _isNewModInstall = true; // Track if this is a new installation (not an update)
+        private CheckBox? _downloadPreviewsCheckBox;
         private CheckBox? _cleanInstallCheckBox;
         private CheckBox? _createBackupCheckBox;
         private CheckBox? _keepPreviewsCheckBox;
@@ -125,180 +126,38 @@ namespace FlairX_Mod_Manager.Dialogs
                 IsSecondaryButtonEnabled = _previewMedia?.Images != null && _previewMedia.Images.Any(img => img.Type == "screenshot");
             }
 
-            // Create content
-            var stackPanel = new StackPanel 
-            { 
-                Spacing = 16,
-                Padding = new Thickness(0, 0, 8, 0) // Add right padding
+            // Wider dialog: name + category side by side, file rows on one line each,
+            // both progress bars in one row. Fits without scrolling in the usual cases.
+            Resources["ContentDialogMaxWidth"] = 760d;
+
+            // A single file needs no choice: select it up front
+            if (showFileSelection && selectedFiles.Count == 1)
+            {
+                selectedFiles[0].IsSelected = true;
+            }
+
+            var stackPanel = new StackPanel
+            {
+                Spacing = 12,
+                Padding = new Thickness(0, 0, 12, 0) // Room for the scroll bar
             };
 
             if (!isPreviewOnlyMode)
             {
-                // Mod Name (only show in normal mode)
-                var modNameLabel = new TextBlock
-                {
-                    Text = SharedUtilities.GetTranslation(_lang, "ModName"),
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Margin = new Thickness(0, 0, 0, 4)
-                };
-                stackPanel.Children.Add(modNameLabel);
+                // Mod name | Category
+                var nameCategoryGrid = new Grid { ColumnSpacing = 12 };
+                nameCategoryGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                nameCategoryGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
 
                 _modNameTextBox = new TextBox
                 {
+                    Header = SharedUtilities.GetTranslation(_lang, "ModName"),
                     Text = modName,
-                    Margin = new Thickness(0, 0, 0, 8),
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
                 _modNameTextBox.BeforeTextChanging += ModNameTextBox_BeforeTextChanging;
                 _modNameTextBox.TextChanged += (s, e) => ValidateInputs();
-                stackPanel.Children.Add(_modNameTextBox);
-
-                // File Selection (show only if showFileSelection is true and multiple files available)
-                if (showFileSelection && selectedFiles != null && selectedFiles.Count > 0)
-                {
-                    var filesLabel = new TextBlock
-                    {
-                        Text = SharedUtilities.GetTranslation(_lang, "SelectFilesToDownload") ?? "Select Files to Download",
-                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                        Margin = new Thickness(0, 0, 0, 4)
-                    };
-                    stackPanel.Children.Add(filesLabel);
-
-                    // Border wrapping file list (same as GameBanana browser)
-                    var fileBorder = new Border
-                    {
-                        Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                        BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(8),
-                        Padding = new Thickness(8),
-                        Margin = new Thickness(0, 0, 0, 8)
-                    };
-
-                    // Create ScrollViewer with StackPanel for file checkboxes
-                    var fileScrollViewer = new ScrollViewer
-                    {
-                        MaxHeight = 300,
-                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-                    };
-
-                    var fileStack = new StackPanel { Spacing = 0 };
-
-                    foreach (var file in selectedFiles)
-                    {
-                        var fileCheckBox = new CheckBox
-                        {
-                            IsChecked = file.IsSelected,
-                            Padding = new Thickness(12, 8, 12, 8),
-                            HorizontalAlignment = HorizontalAlignment.Stretch,
-                            HorizontalContentAlignment = HorizontalAlignment.Stretch
-                        };
-
-                        // Create content grid with 3 rows (like GameBanana browser)
-                        var fileGrid = new Grid();
-                        fileGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
-                        fileGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
-                        fileGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
-
-                        // Row 0: File name
-                        var fileNameText = new TextBlock
-                        {
-                            Text = file.FileName,
-                            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
-                        };
-                        Grid.SetRow(fileNameText, 0);
-                        fileGrid.Children.Add(fileNameText);
-
-                        // Row 1: Description (if exists)
-                        if (!string.IsNullOrEmpty(file.Description))
-                        {
-                            var descText = new TextBlock
-                            {
-                                Text = file.Description,
-                                TextWrapping = TextWrapping.Wrap,
-                                Opacity = 0.7,
-                                FontSize = 12,
-                                Margin = new Thickness(0, 4, 0, 0)
-                            };
-                            Grid.SetRow(descText, 1);
-                            fileGrid.Children.Add(descText);
-                        }
-
-                        // Row 2: Metadata (Size, Downloads, Date Added)
-                        var metadataStack = new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            Spacing = 16,
-                            Margin = new Thickness(0, 4, 0, 0)
-                        };
-
-                        // Size
-                        var sizeText = new TextBlock
-                        {
-                            FontSize = 12,
-                            Opacity = 0.6
-                        };
-                        sizeText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = SharedUtilities.GetTranslation(_lang, "Size") });
-                        sizeText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
-                        sizeText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = file.FileSizeFormatted });
-                        metadataStack.Children.Add(sizeText);
-
-                        // Downloads
-                        var downloadsText = new TextBlock
-                        {
-                            FontSize = 12,
-                            Opacity = 0.6
-                        };
-                        downloadsText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = SharedUtilities.GetTranslation(_lang, "Downloads") });
-                        downloadsText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
-                        downloadsText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = file.DownloadCount.ToString("N0") });
-                        metadataStack.Children.Add(downloadsText);
-
-                        // Date Added
-                        var dateText = new TextBlock
-                        {
-                            FontSize = 12,
-                            Opacity = 0.6
-                        };
-                        dateText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = SharedUtilities.GetTranslation(_lang, "Added") });
-                        dateText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
-                        var dateAdded = DateTimeOffset.FromUnixTimeSeconds(file.DateAdded).LocalDateTime;
-                        dateText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = dateAdded.ToString("d MMM yyyy") });
-                        metadataStack.Children.Add(dateText);
-
-                        Grid.SetRow(metadataStack, 2);
-                        fileGrid.Children.Add(metadataStack);
-
-                        fileCheckBox.Content = fileGrid;
-
-                        // Bind IsChecked to file.IsSelected
-                        fileCheckBox.Checked += (s, e) => 
-                        { 
-                            file.IsSelected = true;
-                            ValidateInputs(); // Revalidate when file is selected
-                        };
-                        fileCheckBox.Unchecked += (s, e) => 
-                        { 
-                            file.IsSelected = false;
-                            ValidateInputs(); // Revalidate when file is unselected
-                        };
-
-                        fileStack.Children.Add(fileCheckBox);
-                    }
-
-                    fileScrollViewer.Content = fileStack;
-                    fileBorder.Child = fileScrollViewer;
-                    stackPanel.Children.Add(fileBorder);
-                }
-
-                // Category selection (only show in normal mode)
-                var categoryLabel = new TextBlock
-                {
-                    Text = SharedUtilities.GetTranslation(_lang, "Category"),
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Margin = new Thickness(0, 0, 0, 4)
-                };
-                stackPanel.Children.Add(categoryLabel);
+                nameCategoryGrid.Children.Add(_modNameTextBox);
 
                 // Load existing categories from Mods folder
                 var existingCategories = new List<string>();
@@ -314,17 +173,17 @@ namespace FlairX_Mod_Manager.Dialogs
                 }
 
                 var initialCategory = categoryName ?? "Characters";
-                
+
                 _categoryComboBox = new ComboBox
                 {
+                    Header = SharedUtilities.GetTranslation(_lang, "Category"),
                     PlaceholderText = SharedUtilities.GetTranslation(_lang, "EnterCategoryName"),
                     IsEditable = true,
                     IsTextSearchEnabled = true,
                     ItemsSource = existingCategories,
-                    Margin = new Thickness(0, 0, 0, 8),
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
-                
+
                 // Set Text or SelectedItem after ItemsSource is set
                 if (existingCategories.Contains(initialCategory))
                 {
@@ -334,24 +193,22 @@ namespace FlairX_Mod_Manager.Dialogs
                 {
                     _categoryComboBox.Text = initialCategory;
                 }
-                
-                // Validate after setting category
+
                 _categoryComboBox.SelectionChanged += (s, e) => ValidateInputs();
-                
-                // Force visual update by triggering Loaded event
+
+                // Force visual update after the control is loaded
                 _categoryComboBox.Loaded += (s, e) =>
                 {
-                    // Ensure text is visible after control is loaded
                     if (!string.IsNullOrEmpty(_categoryComboBox.Text))
                     {
                         var text = _categoryComboBox.Text;
                         _categoryComboBox.Text = "";
                         _categoryComboBox.Text = text;
                     }
-                    ValidateInputs(); // Validate after control is loaded
+                    ValidateInputs();
                 };
-                
-                _categoryComboBox.TextSubmitted += (s, e) => 
+
+                _categoryComboBox.TextSubmitted += (s, e) =>
                 {
                     // Sanitize category name when text is submitted
                     if (!string.IsNullOrEmpty(_categoryComboBox.Text))
@@ -360,7 +217,32 @@ namespace FlairX_Mod_Manager.Dialogs
                     }
                     ValidateInputs();
                 };
-                stackPanel.Children.Add(_categoryComboBox);
+                Grid.SetColumn(_categoryComboBox, 1);
+                nameCategoryGrid.Children.Add(_categoryComboBox);
+                stackPanel.Children.Add(nameCategoryGrid);
+
+                // File selection
+                if (showFileSelection && selectedFiles.Count > 0)
+                {
+                    stackPanel.Children.Add(CreateSectionLabel(
+                        SharedUtilities.GetTranslation(_lang, "SelectFilesToDownload") ?? "Select Files to Download"));
+
+                    var fileStack = new StackPanel { Spacing = 2 };
+                    foreach (var file in selectedFiles)
+                    {
+                        fileStack.Children.Add(CreateFileRow(file));
+                    }
+
+                    var fileCard = CreateCard();
+                    fileCard.Padding = new Thickness(4);
+                    fileCard.Child = new ScrollViewer
+                    {
+                        MaxHeight = 232,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        Content = fileStack
+                    };
+                    stackPanel.Children.Add(fileCard);
+                }
             }
             else
             {
@@ -368,32 +250,75 @@ namespace FlairX_Mod_Manager.Dialogs
                 var sanitizedModName = SanitizeFileName(modName);
                 _modNameTextBox = new TextBox { Text = sanitizedModName, Visibility = Visibility.Collapsed };
                 _categoryComboBox = new ComboBox { Text = categoryName ?? "Characters", Visibility = Visibility.Collapsed };
-                
-                // Show info message for preview-only mode
-                var infoMessage = new TextBlock
+
+                stackPanel.Children.Add(new TextBlock
                 {
                     Text = SharedUtilities.GetTranslation(_lang, "PreviewOnlyMode_Info"),
-                    FontSize = 14,
-                    Margin = new Thickness(0, 0, 0, 16),
                     TextWrapping = TextWrapping.Wrap
-                };
-                stackPanel.Children.Add(infoMessage);
+                });
             }
 
-            // Download previews checkbox (only visible in normal mode, always enabled in preview-only mode)
             if (!isPreviewOnlyMode)
             {
+                // Options card: previews + (for updates) install and preview options
+                var optionsPanel = new StackPanel { Spacing = 4 };
+
+                // New install: previews on by default. An update turns this off again in
+                // CheckIfUpdateAndShowOptions, so existing previews are not replaced unasked.
                 var downloadPreviewsCheckBox = new CheckBox
                 {
                     Content = SharedUtilities.GetTranslation(_lang, "DownloadPreviews"),
-                    IsChecked = false,
-                    Margin = new Thickness(0, 0, 0, 16)
+                    IsChecked = true
                 };
-                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(downloadPreviewsCheckBox, 
+                _downloadPreviews = true;
+                _downloadPreviewsCheckBox = downloadPreviewsCheckBox;
+                ToolTipService.SetToolTip(downloadPreviewsCheckBox,
                     SharedUtilities.GetTranslation(_lang, "DownloadPreviews_Tooltip"));
                 downloadPreviewsCheckBox.Checked += (s, e) => _downloadPreviews = true;
                 downloadPreviewsCheckBox.Unchecked += (s, e) => _downloadPreviews = false;
-                stackPanel.Children.Add(downloadPreviewsCheckBox);
+                optionsPanel.Children.Add(downloadPreviewsCheckBox);
+
+                _updateOptionsGrid = new Grid
+                {
+                    ColumnSpacing = 16,
+                    RowSpacing = 0,
+                    Visibility = Visibility.Collapsed // Shown when an update is detected
+                };
+                _updateOptionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                _updateOptionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                _updateOptionsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                _updateOptionsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                _cleanInstallCheckBox = new CheckBox { Content = SharedUtilities.GetTranslation(_lang, "CleanInstall"), IsChecked = false };
+                ToolTipService.SetToolTip(_cleanInstallCheckBox, SharedUtilities.GetTranslation(_lang, "CleanInstall_Tooltip"));
+                _cleanInstallCheckBox.Checked += (s, e) => _cleanInstall = true;
+                _cleanInstallCheckBox.Unchecked += (s, e) => _cleanInstall = false;
+                AddToGrid(_updateOptionsGrid, _cleanInstallCheckBox, 0, 0);
+
+                _createBackupCheckBox = new CheckBox { Content = SharedUtilities.GetTranslation(_lang, "CreateBackup"), IsChecked = false };
+                ToolTipService.SetToolTip(_createBackupCheckBox, SharedUtilities.GetTranslation(_lang, "CreateBackup_Tooltip"));
+                _createBackupCheckBox.Checked += (s, e) => _createBackup = true;
+                _createBackupCheckBox.Unchecked += (s, e) => _createBackup = false;
+                AddToGrid(_updateOptionsGrid, _createBackupCheckBox, 1, 0);
+
+                _keepPreviewsCheckBox = new CheckBox { Content = SharedUtilities.GetTranslation(_lang, "KeepPreviews"), IsChecked = true };
+                ToolTipService.SetToolTip(_keepPreviewsCheckBox, SharedUtilities.GetTranslation(_lang, "KeepPreviews_Tooltip"));
+                _keepPreviewsCheckBox.Checked += (s, e) => _keepPreviews = true;
+                _keepPreviewsCheckBox.Unchecked += (s, e) => _keepPreviews = false;
+                AddToGrid(_updateOptionsGrid, _keepPreviewsCheckBox, 0, 1);
+
+                _combinePreviewsCheckBox = new CheckBox { Content = SharedUtilities.GetTranslation(_lang, "CombinePreviews"), IsChecked = false };
+                ToolTipService.SetToolTip(_combinePreviewsCheckBox, SharedUtilities.GetTranslation(_lang, "CombinePreviews_Tooltip"));
+                _combinePreviewsCheckBox.Checked += (s, e) => _combinePreviews = true;
+                _combinePreviewsCheckBox.Unchecked += (s, e) => _combinePreviews = false;
+                AddToGrid(_updateOptionsGrid, _combinePreviewsCheckBox, 1, 1);
+
+                optionsPanel.Children.Add(_updateOptionsGrid);
+
+                var optionsCard = CreateCard();
+                optionsCard.Padding = new Thickness(16, 8, 16, 8);
+                optionsCard.Child = optionsPanel;
+                stackPanel.Children.Add(optionsCard);
             }
             else
             {
@@ -404,162 +329,84 @@ namespace FlairX_Mod_Manager.Dialogs
                 _combinePreviews = false;
             }
 
-            // Two-column layout for update-only checkboxes (only in normal mode)
-            if (!isPreviewOnlyMode)
-            {
-                _updateOptionsGrid = new Grid
-                {
-                    ColumnSpacing = 16,
-                    Margin = new Thickness(0, 0, 0, 16),
-                    Visibility = Visibility.Collapsed // Will be shown if update is detected
-                };
-                _updateOptionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                _updateOptionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                // Left column - Installation options
-                var leftColumn = new StackPanel { Spacing = 4 };
-                
-                // Clean install checkbox
-                _cleanInstallCheckBox = new CheckBox
-                {
-                    Content = SharedUtilities.GetTranslation(_lang, "CleanInstall"),
-                    IsChecked = false
-                };
-                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(_cleanInstallCheckBox, 
-                    SharedUtilities.GetTranslation(_lang, "CleanInstall_Tooltip"));
-                _cleanInstallCheckBox.Checked += (s, e) => _cleanInstall = true;
-                _cleanInstallCheckBox.Unchecked += (s, e) => _cleanInstall = false;
-                leftColumn.Children.Add(_cleanInstallCheckBox);
-
-                // Create backup checkbox
-                _createBackupCheckBox = new CheckBox
-                {
-                    Content = SharedUtilities.GetTranslation(_lang, "CreateBackup"),
-                    IsChecked = false
-                };
-                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(_createBackupCheckBox, 
-                    SharedUtilities.GetTranslation(_lang, "CreateBackup_Tooltip"));
-                _createBackupCheckBox.Checked += (s, e) => _createBackup = true;
-                _createBackupCheckBox.Unchecked += (s, e) => _createBackup = false;
-                leftColumn.Children.Add(_createBackupCheckBox);
-
-                Grid.SetColumn(leftColumn, 0);
-                _updateOptionsGrid.Children.Add(leftColumn);
-
-                // Right column - Preview options
-                var rightColumn = new StackPanel { Spacing = 4 };
-
-                // Keep previews checkbox
-                _keepPreviewsCheckBox = new CheckBox
-                {
-                    Content = SharedUtilities.GetTranslation(_lang, "KeepPreviews"),
-                    IsChecked = true
-                };
-                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(_keepPreviewsCheckBox, 
-                    SharedUtilities.GetTranslation(_lang, "KeepPreviews_Tooltip"));
-                _keepPreviewsCheckBox.Checked += (s, e) => _keepPreviews = true;
-                _keepPreviewsCheckBox.Unchecked += (s, e) => _keepPreviews = false;
-                rightColumn.Children.Add(_keepPreviewsCheckBox);
-
-                // Combine previews checkbox
-                _combinePreviewsCheckBox = new CheckBox
-                {
-                    Content = SharedUtilities.GetTranslation(_lang, "CombinePreviews"),
-                    IsChecked = false
-                };
-                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(_combinePreviewsCheckBox, 
-                    SharedUtilities.GetTranslation(_lang, "CombinePreviews_Tooltip"));
-                _combinePreviewsCheckBox.Checked += (s, e) => _combinePreviews = true;
-                _combinePreviewsCheckBox.Unchecked += (s, e) => _combinePreviews = false;
-                rightColumn.Children.Add(_combinePreviewsCheckBox);
-
-                Grid.SetColumn(rightColumn, 1);
-                _updateOptionsGrid.Children.Add(rightColumn);
-
-                stackPanel.Children.Add(_updateOptionsGrid);
-            }
-
             // Password panel (hidden until encrypted archive is detected)
             _passwordBox = new PasswordBox
             {
                 PlaceholderText = SharedUtilities.GetTranslation(_lang, "ArchivePassword_Placeholder"),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 0, 4)
+                HorizontalAlignment = HorizontalAlignment.Stretch
             };
 
             _passwordErrorText = new TextBlock
             {
-                Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Red),
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
                 FontSize = 12,
-                Opacity = 0,
-                Margin = new Thickness(0, 0, 0, 0)
+                Opacity = 0
             };
 
             _passwordPanel = new StackPanel
             {
                 Spacing = 4,
-                Visibility = Visibility.Collapsed,
-                Margin = new Thickness(0, 0, 0, 8)
+                Visibility = Visibility.Collapsed
             };
-
-            var passwordLabel = new TextBlock
-            {
-                Text = SharedUtilities.GetTranslation(_lang, "ArchivePassword_Label"),
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 4)
-            };
-            var passwordDesc = new TextBlock
+            _passwordPanel.Children.Add(CreateSectionLabel(SharedUtilities.GetTranslation(_lang, "ArchivePassword_Label")));
+            _passwordPanel.Children.Add(new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(_lang, "ArchivePassword_Description"),
                 FontSize = 12,
                 Opacity = 0.7,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 6)
-            };
-            _passwordPanel.Children.Add(passwordLabel);
-            _passwordPanel.Children.Add(passwordDesc);
+                TextWrapping = TextWrapping.Wrap
+            });
             _passwordPanel.Children.Add(_passwordBox);
             _passwordPanel.Children.Add(_passwordErrorText);
             stackPanel.Children.Add(_passwordPanel);
 
-            // Download Progress
+            // Progress: download | extract in one row
+            var progressGrid = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 4, 0, 0) };
+            progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
             _downloadStatusText = new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(_lang, "Download"),
                 FontSize = 12,
                 Opacity = 0.7,
-                Margin = new Thickness(0, 0, 0, 4)
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
-            stackPanel.Children.Add(_downloadStatusText);
-
             _downloadProgressBar = new ProgressBar
             {
                 IsIndeterminate = false,
                 Value = 0,
-                Margin = new Thickness(0, 0, 0, 16),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
-            stackPanel.Children.Add(_downloadProgressBar);
+            var downloadColumn = new StackPanel { Spacing = 6 };
+            downloadColumn.Children.Add(_downloadStatusText);
+            downloadColumn.Children.Add(_downloadProgressBar);
+            if (isPreviewOnlyMode) Grid.SetColumnSpan(downloadColumn, 2);
+            progressGrid.Children.Add(downloadColumn);
 
-            // Extract Progress (hide in preview-only mode)
             _extractStatusText = new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(_lang, "Extract"),
                 FontSize = 12,
                 Opacity = 0.7,
-                Margin = new Thickness(0, 0, 0, 4),
-                Visibility = isPreviewOnlyMode ? Visibility.Collapsed : Visibility.Visible
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
-            stackPanel.Children.Add(_extractStatusText);
-
             _extractProgressBar = new ProgressBar
             {
                 IsIndeterminate = false,
                 Value = 0,
-                Visibility = isPreviewOnlyMode ? Visibility.Collapsed : Visibility.Visible,
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
-            stackPanel.Children.Add(_extractProgressBar);
+            var extractColumn = new StackPanel
+            {
+                Spacing = 6,
+                Visibility = isPreviewOnlyMode ? Visibility.Collapsed : Visibility.Visible
+            };
+            extractColumn.Children.Add(_extractStatusText);
+            extractColumn.Children.Add(_extractProgressBar);
+            Grid.SetColumn(extractColumn, 1);
+            progressGrid.Children.Add(extractColumn);
+            stackPanel.Children.Add(progressGrid);
 
             // Keep old progress for compatibility (hidden)
             _statusText = new TextBlock { Visibility = Visibility.Collapsed };
@@ -568,8 +415,8 @@ namespace FlairX_Mod_Manager.Dialogs
             Content = new ScrollViewer
             {
                 Content = stackPanel,
-                MaxHeight = 600,
-                Width = 500,
+                MaxHeight = 640,
+                Width = 680,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
@@ -597,6 +444,90 @@ namespace FlairX_Mod_Manager.Dialogs
             
             // Handle secondary button click (Download Previews Only)
             SecondaryButtonClick += OnSecondaryButtonClick;
+        }
+
+        private static void AddToGrid(Grid grid, FrameworkElement element, int column, int row)
+        {
+            Grid.SetColumn(element, column);
+            Grid.SetRow(element, row);
+            grid.Children.Add(element);
+        }
+
+        private static TextBlock CreateSectionLabel(string text) => new TextBlock
+        {
+            Text = text,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        };
+
+        /// <summary>Card surface with theme brushes (resolved per element theme, not app theme).</summary>
+        private static Border CreateCard()
+        {
+            return (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                "<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "Background='{ThemeResource CardBackgroundFillColorDefaultBrush}' " +
+                "BorderBrush='{ThemeResource CardStrokeColorDefaultBrush}' " +
+                "BorderThickness='1' CornerRadius='{StaticResource ControlCornerRadius}'/>");
+        }
+
+        /// <summary>
+        /// One line per file: checkbox + name, size / downloads / date on the right,
+        /// optional description (max two lines) underneath.
+        /// </summary>
+        private CheckBox CreateFileRow(Models.GameBananaFileViewModel file)
+        {
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            grid.Children.Add(new TextBlock
+            {
+                Text = file.FileName,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var dateAdded = DateTimeOffset.FromUnixTimeSeconds(file.DateAdded).LocalDateTime;
+            var meta = new TextBlock
+            {
+                Text = $"{file.FileSizeFormatted}  ·  {file.DownloadCount:N0} {SharedUtilities.GetTranslation(_lang, "Downloads").TrimEnd(':', ' ').ToLowerInvariant()}  ·  {dateAdded:d MMM yyyy}",
+                FontSize = 12,
+                Opacity = 0.6,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(meta, 1);
+            grid.Children.Add(meta);
+
+            if (!string.IsNullOrWhiteSpace(file.Description))
+            {
+                var desc = new TextBlock
+                {
+                    Text = file.Description,
+                    FontSize = 12,
+                    Opacity = 0.7,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxLines = 2,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 2, 0, 0)
+                };
+                Grid.SetRow(desc, 1);
+                Grid.SetColumnSpan(desc, 2);
+                grid.Children.Add(desc);
+            }
+
+            var checkBox = new CheckBox
+            {
+                IsChecked = file.IsSelected,
+                Content = grid,
+                Padding = new Thickness(8, 6, 8, 6),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            checkBox.Checked += (s, e) => { file.IsSelected = true; ValidateInputs(); };
+            checkBox.Unchecked += (s, e) => { file.IsSelected = false; ValidateInputs(); };
+            return checkBox;
         }
     }
 }

@@ -85,7 +85,7 @@ namespace FlairX_Mod_Manager.Services
                             Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational, autoCloseDelayMs: 0));
                 }
 
-                await FetchAllDataAsync(CancellationToken.None, silent: true, smartUpdate: false);
+                await FetchAllDataAsync(CancellationToken.None, silent: true);
                 
                 Logger.LogInfo($"GameBanana auto-update completed - Success: {_success}, Failed: {_fail}, Skipped: {_skip}");
 
@@ -136,9 +136,9 @@ namespace FlairX_Mod_Manager.Services
         /// Combined function to fetch authors, versions and dates from GameBanana API
         /// </summary>
         public static async Task<(int success, int failed, int skipped, List<string> failedMods, List<string> skippedMods)> 
-            FetchAllDataAsync(CancellationToken token, bool silent = false, bool smartUpdate = false, IProgress<(int current, int total)>? progress = null)
+            FetchAllDataAsync(CancellationToken token, bool silent = false, IProgress<(int current, int total)>? progress = null)
         {
-            return await FetchAllDataInternalAsync(token, silent, smartUpdate, progress);
+            return await FetchAllDataInternalAsync(token, silent, progress);
         }
 
         /// <summary>
@@ -147,14 +147,14 @@ namespace FlairX_Mod_Manager.Services
         public static async Task<(int success, int failed, int skipped, List<string> failedMods, List<string> skippedMods)> 
             FetchVersionsAndDatesAsync(CancellationToken token, bool silent = false, IProgress<(int current, int total)>? progress = null)
         {
-            return await FetchAllDataInternalAsync(token, silent, smartUpdate: false, progress);
+            return await FetchAllDataInternalAsync(token, silent, progress);
         }
 
         /// <summary>
         /// Internal method that does the actual work
         /// </summary>
         private static async Task<(int success, int failed, int skipped, List<string> failedMods, List<string> skippedMods)> 
-            FetchAllDataInternalAsync(CancellationToken token, bool silent = false, bool smartUpdate = false, IProgress<(int current, int total)>? progress = null)
+            FetchAllDataInternalAsync(CancellationToken token, bool silent = false, IProgress<(int current, int total)>? progress = null)
         {
             var lang = SharedUtilities.LoadLanguageDictionary("GBAuthorUpdate");
             string modLibraryPath = SharedUtilities.GetSafeXXMIModsPath();
@@ -224,19 +224,6 @@ namespace FlairX_Mod_Manager.Services
                         displayName = root.TryGetProperty("name", out var displayNameProp) && !string.IsNullOrWhiteSpace(displayNameProp.GetString()) 
                             ? displayNameProp.GetString()! 
                             : displayFolderName;
-
-                        // Get current author for smart update logic
-                        string currentAuthor = root.TryGetProperty("author", out var authorProp) ? authorProp.GetString() ?? string.Empty : string.Empty;
-                        bool shouldUpdateAuthor = string.IsNullOrWhiteSpace(currentAuthor) || currentAuthor.Equals("unknown", StringComparison.OrdinalIgnoreCase);
-
-                        // For smart update, skip mods that already have known authors
-                        if (smartUpdate && !shouldUpdateAuthor)
-                        {
-                            SafeIncrementSkip();
-                            SafeAddSkippedMod($"{displayName}: {SharedUtilities.GetTranslation(lang, "AlreadyHasAuthor")} ({currentAuthor})");
-                            Interlocked.Increment(ref processed);
-                            return;
-                        }
 
                         if (!root.TryGetProperty("url", out var urlProp) || urlProp.ValueKind != JsonValueKind.String ||
                             string.IsNullOrWhiteSpace(urlProp.GetString()) || !urlProp.GetString()!.Contains("gamebanana.com"))

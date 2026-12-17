@@ -9,13 +9,6 @@ namespace FlairX_Mod_Manager
     /// </summary>
     public static class SecurityValidator
     {
-        private static readonly string[] ReservedNames = 
-        {
-            "CON", "PRN", "AUX", "NUL", 
-            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
-        };
-        
         /// <summary>
         /// Validates that a directory name is safe for mod operations
         /// </summary>
@@ -29,8 +22,10 @@ namespace FlairX_Mod_Manager
 
             try
             {
-                // Check for path traversal attempts
-                if (directoryName.Contains("..") || directoryName.Contains("/") || directoryName.Contains("\\"))
+                // Check for path traversal attempts. Only "." and ".." themselves are special;
+                // names such as "Wait...What" or "v1..2" are ordinary folder names on Windows.
+                if (directoryName == "." || directoryName == ".." ||
+                    directoryName.Contains('/') || directoryName.Contains('\\'))
                 {
                     Logger.LogWarning($"Directory name contains path traversal: {directoryName}");
                     return false;
@@ -51,8 +46,8 @@ namespace FlairX_Mod_Manager
                     return false;
                 }
 
-                // Check for reserved names (Windows)
-                if (ReservedNames.Contains(directoryName.ToUpperInvariant()))
+                // Check for reserved names (Windows) - "CON.txt" is reserved as well
+                if (Services.FileNameHelper.IsReservedWindowsName(directoryName))
                 {
                     Logger.LogWarning($"Directory name is reserved: {directoryName}");
                     return false;
@@ -113,9 +108,12 @@ namespace FlairX_Mod_Manager
                     sanitized = sanitized.Replace(invalidChar, '_');
                 }
                 
-                // Remove path traversal attempts
-                sanitized = sanitized.Replace("..", "_");
-                sanitized = sanitized.Replace("~", "_");
+                // Separators are already replaced above, so only the bare "." / ".." names
+                // can still refer to another directory.
+                if (sanitized == "." || sanitized == "..")
+                {
+                    sanitized = "_";
+                }
                 
                 // Limit length
                 if (sanitized.Length > 255)

@@ -36,8 +36,6 @@
   "Section_Preview": "Предпросмотр",
   "Section_RightStick": "Правый стик (Прокрутка горячих клавиш)",
   "SelectButton_Label": "Выбрать / Переключить мод",
-  "SendF10OnOverlayClose_Description": "Автоматически перезагружать моды при изменении активации (требует админ - отключает выбор папки и перетаскивание)",
-  "SendF10OnOverlayClose_Label": "Авто-перезагрузка модов",
   "TestOverlay_Button": "Открыть оверлей",
   "TestOverlay_Description": "Открыть окно оверлея для предпросмотра",
   "TestOverlay_Label": "Тест оверлея",

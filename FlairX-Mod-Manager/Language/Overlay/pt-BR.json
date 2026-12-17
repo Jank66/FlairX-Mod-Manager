@@ -36,8 +36,6 @@
   "Section_Preview": "Pré-visualização",
   "Section_RightStick": "Analógico Direito (Rolagem de Atalhos)",
   "SelectButton_Label": "Selecionar / Alternar Mod",
-  "SendF10OnOverlayClose_Description": "Recarregar mods automaticamente ao alterar ativação",
-  "SendF10OnOverlayClose_Label": "Auto-recarregar mods",
   "TestOverlay_Button": "Abrir Overlay",
   "TestOverlay_Description": "Abrir janela de overlay para pré-visualização",
   "TestOverlay_Label": "Testar Overlay",

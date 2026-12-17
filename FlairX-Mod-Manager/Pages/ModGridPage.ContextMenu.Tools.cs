@@ -37,6 +37,13 @@ namespace FlairX_Mod_Manager.Pages
                             modsPath = PathManager.GetModsPath();
                         }
 
+                        // An empty or malformed name would resolve to the Mods folder itself.
+                        if (!SecurityValidator.IsValidModDirectoryName(modTile.Name))
+                        {
+                            Logger.LogWarning($"Invalid category name rejected for deletion: {modTile.Name}");
+                            return;
+                        }
+
                         var categoryPath = System.IO.Path.Combine(modsPath, modTile.Name);
 
                         if (!Directory.Exists(categoryPath))
@@ -68,9 +75,13 @@ namespace FlairX_Mod_Manager.Pages
                             }
                         }
 
-                        // Delete the category directory
-                        Directory.Delete(categoryPath, true);
-                        Logger.LogInfo($"Deleted category: {modTile.Name} with {modCount} mods");
+                        // Move the category (with its mods) to the Recycle Bin, like single mods
+                        if (!Services.RecycleBinHelper.MoveToRecycleBin(categoryPath, silent: false, fallbackToDelete: false))
+                        {
+                            Logger.LogInfo($"Category deletion cancelled: {modTile.Name}");
+                            return;
+                        }
+                        Logger.LogInfo($"Moved category to recycle bin: {modTile.Name} with {modCount} mods");
 
                         // Refresh the UI
                         var mainWindow = (Application.Current as App)?.MainWindow as MainWindow;
@@ -195,7 +206,7 @@ namespace FlairX_Mod_Manager.Pages
                     if (!string.IsNullOrEmpty(modUrl))
                     {
                         // Check if it's a GameBanana URL
-                        if (modUrl.Contains("gamebanana.com", StringComparison.OrdinalIgnoreCase))
+                        if (Services.LinkLauncher.IsGameBananaUrl(Services.LinkLauncher.NormalizeWebUrl(modUrl)?.AbsoluteUri))
                         {
                             // Extract mod ID from URL
                             var modId = FlairX_Mod_Manager.Services.GameBananaService.ExtractModIdFromUrl(modUrl);
@@ -223,11 +234,21 @@ namespace FlairX_Mod_Manager.Pages
                                 // Fetch mod details from GameBanana API
                                 var modDetails = await Services.GameBananaService.GetModDetailsAsync(modId.Value);
 
-                                if (modDetails == null || !modDetails.IsAvailable)
+                                if (modDetails == null)
                                 {
-                                    Logger.LogError("Failed to get mod details from API or mod is unavailable");
+                                    Logger.LogError("Failed to get mod details from the GameBanana API");
                                     if (App.Current is App _a && _a.MainWindow is MainWindow _mw)
                                         _mw.ShowErrorInfo(SharedUtilities.GetTranslation(lang, "ConnectionErrorMessage") ?? "Connection error");
+                                    return;
+                                }
+
+                                if (!modDetails.IsAvailable)
+                                {
+                                    // Reachable, but the mod is private, withheld or deleted on GameBanana
+                                    Logger.LogWarning($"GameBanana mod {modId.Value} is no longer available");
+                                    var gbLang = SharedUtilities.LoadLanguageDictionary("GameBananaBrowser");
+                                    if (App.Current is App _a && _a.MainWindow is MainWindow _mw)
+                                        _mw.ShowWarningInfo(SharedUtilities.GetTranslation(gbLang, "ModUnavailableMessage"));
                                     return;
                                 }
 
@@ -235,8 +256,9 @@ namespace FlairX_Mod_Manager.Pages
                                 if (modDetails.Files == null || modDetails.Files.Count == 0)
                                 {
                                     Logger.LogWarning("Mod has no files available");
+                                    var gbLang = SharedUtilities.LoadLanguageDictionary("GameBananaBrowser");
                                     if (App.Current is App _a && _a.MainWindow is MainWindow _mw)
-                                        _mw.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "NoFilesAvailable") ?? "No files available");
+                                        _mw.ShowWarningInfo(SharedUtilities.GetTranslation(gbLang, "NoFilesAvailable") ?? "No files available");
                                     return;
                                 }
 
@@ -321,22 +343,8 @@ namespace FlairX_Mod_Manager.Pages
                         }
                         else
                         {
-                            // For non-GameBanana URLs, open in external browser
-                            try
-                            {
-                                if (!modUrl.StartsWith("http://") && !modUrl.StartsWith("https://"))
-                                    modUrl = "https://" + modUrl;
-
-                                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                                {
-                                    FileName = modUrl,
-                                    UseShellExecute = true
-                                });
-                            }
-                            catch (Exception ex)
-                            {
-                                Logger.LogError("Failed to open URL", ex);
-                            }
+                            // Non-GameBanana links always open in the system browser
+                            await Services.LinkLauncher.OpenExternalAsync(modUrl);
                         }
                     }
                 }

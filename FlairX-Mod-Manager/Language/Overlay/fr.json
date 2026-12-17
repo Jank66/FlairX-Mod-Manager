@@ -39,8 +39,6 @@
   "Section_Preview": "Aperçu",
   "Section_RightStick": "Stick Droit (Défilement Raccourcis)",
   "SelectButton_Label": "Sélectionner / Basculer Mod",
-  "SendF10OnOverlayClose_Description": "Recharger automatiquement les mods lors du changement d'activation",
-  "SendF10OnOverlayClose_Label": "Rechargement auto des mods",
   "TestOverlay_Button": "Ouvrir Overlay",
   "TestOverlay_Description": "Ouvrir la fenêtre overlay pour aperçu",
   "TestOverlay_Label": "Tester l'Overlay",

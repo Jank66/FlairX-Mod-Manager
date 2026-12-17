@@ -26,11 +26,16 @@ namespace FlairX_Mod_Manager.Pages
             {
                 if (_currentModDetails == null) return;
 
-                var selectedFiles = _detailFiles.Where(f => f.IsSelected).ToList();
+                // All files go to the install dialog, which lets the user pick (same dialog as Quick Update)
+                var selectedFiles = _detailFiles.ToList();
+                foreach (var file in selectedFiles)
+                {
+                    file.IsSelected = false;
+                }
 
                 if (selectedFiles.Count == 0)
                 {
-                    if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowErrorInfo(SharedUtilities.GetTranslation(_lang, "SelectAtLeastOneFile"));
+                    if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowErrorInfo(SharedUtilities.GetTranslation(_lang, "NoFilesAvailable"));
                     return;
                 }
 
@@ -41,8 +46,7 @@ namespace FlairX_Mod_Manager.Pages
 
                 if (freshModDetails == null || !freshModDetails.IsAvailable)
                 {
-                    Logger.LogError("Failed to get fresh mod details from API or mod is unavailable");
-                    if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowErrorInfo(SharedUtilities.GetTranslation(_lang, "ConnectionErrorMessage"));
+                    ShowModDetailsFailure(freshModDetails);
                     return;
                 }
 
@@ -76,7 +80,8 @@ namespace FlairX_Mod_Manager.Pages
                     freshModDetails.PreviewMedia,
                     _currentModIsNSFW, // Use NSFW status from mod list (not available in details API)
                     freshModDetails.Version, // Pass version from API (_sVersion)
-                    existingModPath); // Pass existing mod path if installed
+                    existingModPath, // Pass existing mod path if installed
+                    showFileSelection: true);
                 extractDialog.XamlRoot = XamlRoot;
 
                 var installationCompleted = false;
@@ -112,6 +117,29 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
         
+        /// <summary>
+        /// null = GameBanana could not be reached; a response that is not available = the mod
+        /// was made private, withheld or deleted. They get different messages.
+        /// </summary>
+        private void ShowModDetailsFailure(GameBananaService.ModDetailsResponse? details)
+        {
+            if (App.Current is not App app || app.MainWindow is not MainWindow mainWindow)
+            {
+                return;
+            }
+
+            if (details == null)
+            {
+                Logger.LogError("Failed to get fresh mod details from the GameBanana API");
+                mainWindow.ShowErrorInfo(SharedUtilities.GetTranslation(_lang, "ConnectionErrorMessage"));
+            }
+            else
+            {
+                Logger.LogWarning($"GameBanana mod {details.Id} is no longer available");
+                mainWindow.ShowWarningInfo(SharedUtilities.GetTranslation(_lang, "ModUnavailableMessage"));
+            }
+        }
+
         private void OnModInstalled(object? sender, Dialogs.GameBananaFileExtractionDialog.ModInstalledEventArgs e)
         {
             // Track that a mod was installed
@@ -228,8 +256,7 @@ namespace FlairX_Mod_Manager.Pages
 
                     if (freshModDetails == null || !freshModDetails.IsAvailable)
                     {
-                        Logger.LogError("Failed to get fresh mod details from API or mod is unavailable");
-                        if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowErrorInfo(SharedUtilities.GetTranslation(_lang, "ConnectionErrorMessage"));
+                        ShowModDetailsFailure(freshModDetails);
                         return;
                     }
 

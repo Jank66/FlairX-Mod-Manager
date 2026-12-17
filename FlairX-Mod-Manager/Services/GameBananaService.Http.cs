@@ -90,14 +90,16 @@ namespace FlairX_Mod_Manager.Services
             {
                 Logger.LogInfo($"Making API call to: {url}");
                 
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 
-                if (!string.IsNullOrEmpty(cookies))
+                // The GameBanana session is only ever sent to GameBanana hosts.
+                if (!string.IsNullOrEmpty(cookies) && request.RequestUri != null &&
+                    LinkLauncher.IsGameBananaUri(request.RequestUri))
                 {
                     request.Headers.Add("Cookie", cookies);
                 }
 
-                var response = await _httpClient.SendAsync(request);
+                using var response = await _httpClient.SendAsync(request);
                 
                 // If we get 403/503, return default to trigger dialog in UI layer
                 if (response.StatusCode == System.Net.HttpStatusCode.Forbidden || 

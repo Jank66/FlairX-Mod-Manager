@@ -103,10 +103,12 @@ namespace FlairX_Mod_Manager.Pages
                         _isInstalled = value;
                         OnPropertyChanged(nameof(IsInstalled));
                         OnPropertyChanged(nameof(IsInstalledVisibility));
+                        OnPropertyChanged(nameof(NotInstalledVisibility));
                     }
                 }
             }
             public Visibility IsInstalledVisibility => IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+            public Visibility NotInstalledVisibility => IsInstalled ? Visibility.Collapsed : Visibility.Visible;
             public string InstalledText { get; set; } = "Installed";
             
             public string DownloadCountFormatted => FormatCount(DownloadCount);
@@ -115,6 +117,8 @@ namespace FlairX_Mod_Manager.Pages
             public string DateAddedFormatted => FormatDate(DateAdded);
             public string DateModifiedFormatted => FormatDate(DateModified);
             public string DateUpdatedFormatted => FormatDate(DateUpdated);
+            /// <summary>Last update date, or the upload date for mods that were never updated.</summary>
+            public string LatestDateFormatted => DateUpdated > 0 ? FormatDate(DateUpdated) : FormatDate(DateAdded);
             public Visibility HasUpdate => (DateUpdated > 0 && DateUpdated != DateAdded) ? Visibility.Visible : Visibility.Collapsed;
 
             private BitmapImage? _imageSource;
@@ -202,7 +206,6 @@ namespace FlairX_Mod_Manager.Pages
             DetailCategoryViewText.Text = SharedUtilities.GetTranslation(_lang, "ViewCategory");
             DetailPreviewHeader.Text = SharedUtilities.GetTranslation(_lang, "Preview");
             DetailDescriptionTitle.Text = SharedUtilities.GetTranslation(_lang, "Description");
-            DetailFilesTitle.Text = SharedUtilities.GetTranslation(_lang, "Files");
             DetailOpenBrowserButtonText.Text = SharedUtilities.GetTranslation(_lang, "OpenInBrowser");
             DetailDownloadPreviewsButtonText.Text = SharedUtilities.GetTranslation(_lang, "DownloadPreviews");
             RetryButton.Content = SharedUtilities.GetTranslation(_lang, "Retry");
@@ -240,14 +243,17 @@ namespace FlairX_Mod_Manager.Pages
             _isUpdatingRecentWindowControls = true;
             try
             {
-                TimeRangeComboBox.Header = GetTranslationOrDefault("TimeRange_Header", "Time Range");
+                // No headers above the filters (they only cost a line); the label is the tooltip
+                ToolTipService.SetToolTip(CharacterFilterComboBox, GetTranslationOrDefault("Filter_Character_Header", "Character"));
+                ToolTipService.SetToolTip(SortOrderComboBox, GetTranslationOrDefault("Sort_Header", "Sort by"));
+                ToolTipService.SetToolTip(TimeRangeComboBox, GetTranslationOrDefault("TimeRange_Header", "Time Range"));
                 TimeRangeComboBox.Items.Add(GetTranslationOrDefault("TimeRange_Last30Days", "Last 30 Days"));
                 TimeRangeComboBox.Items.Add(GetTranslationOrDefault("TimeRange_Last90Days", "Last 90 Days"));
                 TimeRangeComboBox.Items.Add(GetTranslationOrDefault("TimeRange_Last180Days", "Last 180 Days"));
                 TimeRangeComboBox.Items.Add(GetTranslationOrDefault("TimeRange_Unlimited", "Unlimited (up to 500)"));
                 TimeRangeComboBox.SelectedIndex = 1;
 
-                SecondarySortComboBox.Header = GetTranslationOrDefault("WindowSort_Header", "Sort Within Range");
+                ToolTipService.SetToolTip(SecondarySortComboBox, GetTranslationOrDefault("WindowSort_Header", "Sort Within Range"));
                 SecondarySortComboBox.Items.Add(GetTranslationOrDefault("WindowSort_LatestUpdated", "Latest Updated"));
                 SecondarySortComboBox.Items.Add(GetTranslationOrDefault("WindowSort_MostLiked", "Most Liked"));
                 SecondarySortComboBox.Items.Add(GetTranslationOrDefault("WindowSort_MostDownloaded", "Most Downloaded"));
@@ -271,12 +277,12 @@ namespace FlairX_Mod_Manager.Pages
                 : Visibility.Collapsed;
             
             ModsGridView.ItemsSource = _mods;
+            UpdateHeaderMode();
             CommentsList.ItemsSource = _comments;
             
-            // Attach to the named ScrollViewer directly
+            // Scrolling, incremental tiles and visible-only thumbnails, as on the main grid
             ModsScrollViewer.ViewChanged += ModsScrollViewer_ViewChanged;
             _modsScrollViewer = ModsScrollViewer;
-            Logger.LogInfo("ScrollViewer attached directly from XAML");
             
             // If modUrl is provided, load mod details after control is loaded into visual tree
             if (!string.IsNullOrEmpty(modUrl))
@@ -313,7 +319,7 @@ namespace FlairX_Mod_Manager.Pages
                 // Check if Starter Pack is available for this game
                 if (!Dialogs.StarterPackDialog.IsStarterPackAvailable(_gameTag))
                 {
-                    var lang = SharedUtilities.LoadLanguageDictionary();
+                    var lang = SharedUtilities.LoadLanguageDictionary("GameBananaBrowser");
                     if (App.Current is App _a && _a.MainWindow is MainWindow _mw) _mw.ShowWarningInfo(SharedUtilities.GetTranslation(lang, "StarterPack_NotAvailable") ?? "Starter Pack is not available for this game yet.");
                     return;
                 }
@@ -622,12 +628,12 @@ namespace FlairX_Mod_Manager.Pages
                     
                     var scaleTransform = (ScaleTransform)image.RenderTransform;
                     
-                    // Animate scale to 1.10 (10% larger)
+                    // Animate scale to 1.06 (subtle zoom, clipped to the rounded card)
                     var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
                     
                     var scaleXAnim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
                     {
-                        To = 1.10,
+                        To = 1.06,
                         Duration = TimeSpan.FromMilliseconds(200),
                         EasingFunction = new Microsoft.UI.Xaml.Media.Animation.QuadraticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut }
                     };
@@ -637,7 +643,7 @@ namespace FlairX_Mod_Manager.Pages
                     
                     var scaleYAnim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
                     {
-                        To = 1.10,
+                        To = 1.06,
                         Duration = TimeSpan.FromMilliseconds(200),
                         EasingFunction = new Microsoft.UI.Xaml.Media.Animation.QuadraticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut }
                     };
@@ -723,4 +729,3 @@ namespace FlairX_Mod_Manager.Pages
         }
     }
 }
-

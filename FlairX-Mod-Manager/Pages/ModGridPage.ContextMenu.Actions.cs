@@ -285,35 +285,22 @@ namespace FlairX_Mod_Manager.Pages
 
         private async void ContextMenu_OpenUrl_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuFlyoutItem item && item.Tag is ModTile modTile)
+            try
             {
-                var url = GetModUrl(modTile);
-                if (!string.IsNullOrEmpty(url))
+                if (sender is MenuFlyoutItem item && item.Tag is ModTile modTile)
                 {
-                    try
+                    var url = GetModUrl(modTile);
+                    if (!string.IsNullOrEmpty(url))
                     {
-                        if (!url.StartsWith("http://") && !url.StartsWith("https://"))
-                            url = "https://" + url;
-
-                        // Prefer the built-in mini-browser; it shares the GameBanana session
-                        // and avoids the broken external-browser handoff.
-                        if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-                        {
-                            await mainWindow.ShowBrowserPanelAsync(url, modTile.Name);
-                            return;
-                        }
-
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = url,
-                            UseShellExecute = true
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogError($"Error opening URL: {ex.Message}");
+                        // GameBanana opens in the in-app browser (it shares the GameBanana
+                        // session); every other link opens in the system browser.
+                        await Services.LinkLauncher.OpenAsync(url, modTile.Name);
                     }
                 }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Error opening URL: {ex.Message}", ex);
             }
         }
 

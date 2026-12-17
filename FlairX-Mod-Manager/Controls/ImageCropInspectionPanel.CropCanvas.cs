@@ -33,6 +33,7 @@ namespace FlairX_Mod_Manager.Controls
         private SixLabors.ImageSharp.Rectangle _dragStartRect;
         private bool _isDragging;
         private TaskCompletionSource<CropResult>? _completionSource;
+        private const int MinCropSize = 50;
 
         private bool _choosingDifferentFile = false;
 
@@ -80,7 +81,9 @@ namespace FlairX_Mod_Manager.Controls
             SkipButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Skip") ?? "Skip";
             ConfirmButton.Content = SharedUtilities.GetTranslation(lang, "Confirm") ?? "Confirm";
             ChooseDifferentFileButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_ChooseDifferentFile") ?? "Choose different file";
-            HintText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Hint") ?? "Drag to move • Corners maintain ratio • Edges change ratio";
+            HintText.Text = _maintainAspectRatio
+                ? SharedUtilities.GetTranslation(lang, "CropPanel_HintLocked") ?? "Drag to move • All handles keep the locked aspect ratio"
+                : SharedUtilities.GetTranslation(lang, "CropPanel_Hint") ?? "Drag to move • Handles resize the crop area";
             
             // For category images (catprev, catmini), hide Skip and Delete buttons
             // Crop is required for categories, and Delete = Stop (cleanup happens anyway)
@@ -143,7 +146,30 @@ namespace FlairX_Mod_Manager.Controls
                     var png = await System.Threading.Tasks.Task.Run(() =>
                     {
                         using var buffer = new System.IO.MemoryStream();
-                        source.SaveAsPng(buffer);
+                        // The crop panel never displays more than a few hundred pixels.
+                        // Encoding a full 4K image as PNG here froze the panel and wasted
+                        // hundreds of MB; use a downscaled preview, while keeping the
+                        // crop rectangle in original image coordinates.
+                        const int maxPreviewDimension = 1600;
+                        double displayScale = Math.Min(
+                            1.0,
+                            maxPreviewDimension / (double)Math.Max(source.Width, source.Height));
+                        if (displayScale < 1.0)
+                        {
+                            using var preview = source.Clone(ctx => ctx.Resize(new ResizeOptions
+                            {
+                                Size = new SixLabors.ImageSharp.Size(
+                                    Math.Max(1, (int)Math.Round(source.Width * displayScale)),
+                                    Math.Max(1, (int)Math.Round(source.Height * displayScale))),
+                                Mode = ResizeMode.Stretch,
+                                Sampler = KnownResamplers.Bicubic
+                            }));
+                            preview.SaveAsPng(buffer);
+                        }
+                        else
+                        {
+                            source.SaveAsPng(buffer);
+                        }
                         return buffer.ToArray();
                     });
 
@@ -157,6 +183,9 @@ namespace FlairX_Mod_Manager.Controls
                     var bitmapImage = new BitmapImage();
                     bitmapImage.SetSource(ms.AsRandomAccessStream());
                     SourceImage.Source = bitmapImage;
+                    SourceImage.Stretch = Stretch.Fill;
+                    SourceImage.Width = expectedWidth;
+                    SourceImage.Height = expectedHeight;
 
                     // Set canvas size to image size
                     ImageCanvas.Width = expectedWidth;
@@ -313,82 +342,22 @@ namespace FlairX_Mod_Manager.Controls
                 // Get pointer position in image space
                 var currentPoint = e.GetCurrentPoint(ImageContainer).Position;
                 var imagePoint = ImageContainer.TransformToVisual(ImageCanvas).TransformPoint(currentPoint);
-                var deltaX = (int)(imagePoint.X - _dragStartPoint.X);
-                var deltaY = (int)(imagePoint.Y - _dragStartPoint.Y);
+                var deltaX = imagePoint.X - _dragStartPoint.X;
+                var deltaY = imagePoint.Y - _dragStartPoint.Y;
 
-                var newRect = _dragStartRect;
-
-            switch (_dragHandle)
-            {
-                case "Body":
-                    // Move entire crop area
-                    newRect.X = _dragStartRect.X + deltaX;
-                    newRect.Y = _dragStartRect.Y + deltaY;
-                    break;
-
-                case "TopLeft":
-                    // Corner handles ALWAYS maintain aspect ratio
-                    newRect.X = _dragStartRect.X + deltaX;
-                    newRect.Y = _dragStartRect.Y + deltaY;
-                    newRect.Width = _dragStartRect.Width - deltaX;
-                    newRect.Height = _dragStartRect.Height - deltaY;
-                    AdjustForAspectRatio(ref newRect, "TopLeft");
-                    break;
-
-                case "TopRight":
-                    // Corner handles ALWAYS maintain aspect ratio
-                    newRect.Y = _dragStartRect.Y + deltaY;
-                    newRect.Width = _dragStartRect.Width + deltaX;
-                    newRect.Height = _dragStartRect.Height - deltaY;
-                    AdjustForAspectRatio(ref newRect, "TopRight");
-                    break;
-
-                case "BottomLeft":
-                    // Corner handles ALWAYS maintain aspect ratio
-                    newRect.X = _dragStartRect.X + deltaX;
-                    newRect.Width = _dragStartRect.Width - deltaX;
-                    newRect.Height = _dragStartRect.Height + deltaY;
-                    AdjustForAspectRatio(ref newRect, "BottomLeft");
-                    break;
-
-                case "BottomRight":
-                    // Corner handles ALWAYS maintain aspect ratio
-                    newRect.Width = _dragStartRect.Width + deltaX;
-                    newRect.Height = _dragStartRect.Height + deltaY;
-                    AdjustForAspectRatio(ref newRect, "BottomRight");
-                    break;
-
-                case "Top":
-                    // Edge handles allow free aspect ratio change
-                    newRect.Y = _dragStartRect.Y + deltaY;
-                    newRect.Height = _dragStartRect.Height - deltaY;
-                    break;
-
-                case "Bottom":
-                    // Edge handles allow free aspect ratio change
-                    newRect.Height = _dragStartRect.Height + deltaY;
-                    break;
-
-                case "Left":
-                    // Edge handles allow free aspect ratio change
-                    newRect.X = _dragStartRect.X + deltaX;
-                    newRect.Width = _dragStartRect.Width - deltaX;
-                    break;
-
-                case "Right":
-                    // Edge handles allow free aspect ratio change
-                    newRect.Width = _dragStartRect.Width + deltaX;
-                    break;
-            }
-
-                // Minimum size check before constraining
-                if (newRect.Width < 50)
-                    newRect.Width = 50;
-                if (newRect.Height < 50)
-                    newRect.Height = 50;
-
-                // Constrain to image bounds (only affects position, not size)
-                newRect = ConstrainToImageBounds(newRect);
+                var newRect = _dragHandle switch
+                {
+                    "Body" => MoveCrop(_dragStartRect, deltaX, deltaY),
+                    "TopLeft" => ResizeCorner(_dragStartRect, deltaX, deltaY, left: true, top: true),
+                    "TopRight" => ResizeCorner(_dragStartRect, deltaX, deltaY, left: false, top: true),
+                    "BottomLeft" => ResizeCorner(_dragStartRect, deltaX, deltaY, left: true, top: false),
+                    "BottomRight" => ResizeCorner(_dragStartRect, deltaX, deltaY, left: false, top: false),
+                    "Top" => ResizeTopBottom(_dragStartRect, deltaY, top: true),
+                    "Bottom" => ResizeTopBottom(_dragStartRect, deltaY, top: false),
+                    "Left" => ResizeLeftRight(_dragStartRect, deltaX, left: true),
+                    "Right" => ResizeLeftRight(_dragStartRect, deltaX, left: false),
+                    _ => _dragStartRect
+                };
 
                 _cropRect = newRect;
                 UpdateCropOverlay();
@@ -398,6 +367,185 @@ namespace FlairX_Mod_Manager.Controls
             {
                 Logger.LogError("Error during crop adjustment", ex);
             }
+        }
+
+        private SixLabors.ImageSharp.Rectangle MoveCrop(
+            SixLabors.ImageSharp.Rectangle start,
+            double deltaX,
+            double deltaY)
+        {
+            if (_sourceImage == null) return start;
+
+            int x = (int)Math.Round(start.X + deltaX);
+            int y = (int)Math.Round(start.Y + deltaY);
+            x = Math.Clamp(x, 0, Math.Max(0, _sourceImage.Width - start.Width));
+            y = Math.Clamp(y, 0, Math.Max(0, _sourceImage.Height - start.Height));
+            return new SixLabors.ImageSharp.Rectangle(x, y, start.Width, start.Height);
+        }
+
+        private SixLabors.ImageSharp.Rectangle ResizeCorner(
+            SixLabors.ImageSharp.Rectangle start,
+            double deltaX,
+            double deltaY,
+            bool left,
+            bool top)
+        {
+            if (_sourceImage == null) return start;
+
+            // Opposite corner stays fixed. That makes resizing predictable even when
+            // the pointer leaves the image or crosses the opposite edge.
+            double anchorX = left ? start.X + start.Width : start.X;
+            double anchorY = top ? start.Y + start.Height : start.Y;
+            double maxWidth = left ? anchorX : _sourceImage.Width - anchorX;
+            double maxHeight = top ? anchorY : _sourceImage.Height - anchorY;
+            double rawWidth = start.Width + (left ? -deltaX : deltaX);
+            double rawHeight = start.Height + (top ? -deltaY : deltaY);
+            int minWidth = Math.Min(MinCropSize, _sourceImage.Width);
+            int minHeight = Math.Min(MinCropSize, _sourceImage.Height);
+
+            if (_maintainAspectRatio)
+            {
+                double ratio = _aspectRatio > 0 ? _aspectRatio : 1;
+                double baseWidth = Math.Max(1, start.Width);
+                double baseHeight = baseWidth / ratio;
+                double desiredScale =
+                    Math.Abs(rawWidth / baseWidth - 1) >= Math.Abs(rawHeight / baseHeight - 1)
+                        ? rawWidth / baseWidth
+                        : rawHeight / baseHeight;
+
+                double maxScale = Math.Min(maxWidth / baseWidth, maxHeight / baseHeight);
+                double minScale = Math.Max(minWidth / baseWidth, minHeight / baseHeight);
+                if (maxScale < minScale) maxScale = minScale;
+                double scale = Math.Clamp(desiredScale, minScale, maxScale);
+
+                int width = Math.Max(1, (int)Math.Round(baseWidth * scale));
+                int height = Math.Max(1, (int)Math.Round(width / ratio));
+                ClampAspectSize(ref width, ref height, maxWidth, maxHeight, ratio);
+
+                int x = left ? (int)Math.Round(anchorX - width) : (int)Math.Round(anchorX);
+                int y = top ? (int)Math.Round(anchorY - height) : (int)Math.Round(anchorY);
+                return ClampRect(new SixLabors.ImageSharp.Rectangle(x, y, width, height));
+            }
+
+            int freeWidth = (int)Math.Round(Math.Clamp(rawWidth, minWidth, Math.Max(minWidth, maxWidth)));
+            int freeHeight = (int)Math.Round(Math.Clamp(rawHeight, minHeight, Math.Max(minHeight, maxHeight)));
+            int freeX = left ? (int)Math.Round(anchorX - freeWidth) : (int)Math.Round(anchorX);
+            int freeY = top ? (int)Math.Round(anchorY - freeHeight) : (int)Math.Round(anchorY);
+            return ClampRect(new SixLabors.ImageSharp.Rectangle(freeX, freeY, freeWidth, freeHeight));
+        }
+
+        private SixLabors.ImageSharp.Rectangle ResizeTopBottom(
+            SixLabors.ImageSharp.Rectangle start,
+            double deltaY,
+            bool top)
+        {
+            if (_sourceImage == null) return start;
+
+            double anchorY = top ? start.Y + start.Height : start.Y;
+            double maxHeight = top ? anchorY : _sourceImage.Height - anchorY;
+            double rawHeight = start.Height + (top ? -deltaY : deltaY);
+            double centerX = start.X + start.Width / 2.0;
+            int minWidth = Math.Min(MinCropSize, _sourceImage.Width);
+            int minHeight = Math.Min(MinCropSize, _sourceImage.Height);
+
+            if (_maintainAspectRatio)
+            {
+                double ratio = _aspectRatio > 0 ? _aspectRatio : 1;
+                double baseWidth = Math.Max(1, start.Width);
+                double baseHeight = baseWidth / ratio;
+                double maxWidth = 2 * Math.Min(centerX, _sourceImage.Width - centerX);
+                double desiredScale = rawHeight / baseHeight;
+                double maxScale = Math.Min(maxWidth / baseWidth, maxHeight / baseHeight);
+                double minScale = Math.Max(minWidth / baseWidth, minHeight / baseHeight);
+                if (maxScale < minScale) maxScale = minScale;
+                double scale = Math.Clamp(desiredScale, minScale, maxScale);
+
+                int width = Math.Max(1, (int)Math.Round(baseWidth * scale));
+                int height = Math.Max(1, (int)Math.Round(width / ratio));
+                ClampAspectSize(ref width, ref height, maxWidth, maxHeight, ratio);
+
+                int x = (int)Math.Round(centerX - width / 2.0);
+                int y = top ? (int)Math.Round(anchorY - height) : (int)Math.Round(anchorY);
+                return ClampRect(new SixLabors.ImageSharp.Rectangle(x, y, width, height));
+            }
+
+            int freeHeight = (int)Math.Round(Math.Clamp(rawHeight, minHeight, Math.Max(minHeight, maxHeight)));
+            int freeY = top ? (int)Math.Round(anchorY - freeHeight) : (int)Math.Round(anchorY);
+            return ClampRect(new SixLabors.ImageSharp.Rectangle(start.X, freeY, start.Width, freeHeight));
+        }
+
+        private SixLabors.ImageSharp.Rectangle ResizeLeftRight(
+            SixLabors.ImageSharp.Rectangle start,
+            double deltaX,
+            bool left)
+        {
+            if (_sourceImage == null) return start;
+
+            double anchorX = left ? start.X + start.Width : start.X;
+            double maxWidth = left ? anchorX : _sourceImage.Width - anchorX;
+            double rawWidth = start.Width + (left ? -deltaX : deltaX);
+            double centerY = start.Y + start.Height / 2.0;
+            int minWidth = Math.Min(MinCropSize, _sourceImage.Width);
+            int minHeight = Math.Min(MinCropSize, _sourceImage.Height);
+
+            if (_maintainAspectRatio)
+            {
+                double ratio = _aspectRatio > 0 ? _aspectRatio : 1;
+                double baseWidth = Math.Max(1, start.Width);
+                double baseHeight = baseWidth / ratio;
+                double maxHeight = 2 * Math.Min(centerY, _sourceImage.Height - centerY);
+                double desiredScale = rawWidth / baseWidth;
+                double maxScale = Math.Min(maxWidth / baseWidth, maxHeight / baseHeight);
+                double minScale = Math.Max(minWidth / baseWidth, minHeight / baseHeight);
+                if (maxScale < minScale) maxScale = minScale;
+                double scale = Math.Clamp(desiredScale, minScale, maxScale);
+
+                int width = Math.Max(1, (int)Math.Round(baseWidth * scale));
+                int height = Math.Max(1, (int)Math.Round(width / ratio));
+                ClampAspectSize(ref width, ref height, maxWidth, maxHeight, ratio);
+
+                int x = left ? (int)Math.Round(anchorX - width) : (int)Math.Round(anchorX);
+                int y = (int)Math.Round(centerY - height / 2.0);
+                return ClampRect(new SixLabors.ImageSharp.Rectangle(x, y, width, height));
+            }
+
+            int freeWidth = (int)Math.Round(Math.Clamp(rawWidth, minWidth, Math.Max(minWidth, maxWidth)));
+            int freeX = left ? (int)Math.Round(anchorX - freeWidth) : (int)Math.Round(anchorX);
+            return ClampRect(new SixLabors.ImageSharp.Rectangle(freeX, start.Y, freeWidth, start.Height));
+        }
+
+        private static void ClampAspectSize(
+            ref int width,
+            ref int height,
+            double maxWidth,
+            double maxHeight,
+            double ratio)
+        {
+            int maxW = Math.Max(1, (int)Math.Floor(maxWidth));
+            int maxH = Math.Max(1, (int)Math.Floor(maxHeight));
+            if (width > maxW)
+            {
+                width = maxW;
+                height = Math.Max(1, (int)Math.Round(width / ratio));
+            }
+            if (height > maxH)
+            {
+                height = maxH;
+                width = Math.Max(1, (int)Math.Round(height * ratio));
+            }
+            if (width > maxW) width = maxW;
+            if (height > maxH) height = maxH;
+        }
+
+        private SixLabors.ImageSharp.Rectangle ClampRect(SixLabors.ImageSharp.Rectangle rect)
+        {
+            if (_sourceImage == null) return rect;
+
+            rect.Width = Math.Clamp(rect.Width, 1, _sourceImage.Width);
+            rect.Height = Math.Clamp(rect.Height, 1, _sourceImage.Height);
+            rect.X = Math.Clamp(rect.X, 0, Math.Max(0, _sourceImage.Width - rect.Width));
+            rect.Y = Math.Clamp(rect.Y, 0, Math.Max(0, _sourceImage.Height - rect.Height));
+            return rect;
         }
 
         private void Canvas_PointerReleased(object sender, PointerRoutedEventArgs e)

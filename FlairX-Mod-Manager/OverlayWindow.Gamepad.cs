@@ -302,7 +302,7 @@ namespace FlairX_Mod_Manager
             // Only handle non-right-stick movements here if needed for other functionality
         }
 
-        private void OnGamepadRawAxisMoved(object? sender, SDL3RawAxisEventArgs e)
+        private void OnGamepadRawAxisMoved(object? sender, GamepadRawAxisEventArgs e)
         {
             // The gamepad poll loop raises this ~62 times per second for the entire lifetime of
             // the process. It used to marshal every single one to the UI thread and then return

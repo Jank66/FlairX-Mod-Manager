@@ -350,6 +350,15 @@ namespace FlairX_Mod_Manager
             return false;
         }
 
+        public void ApplyLanguageDirection()
+        {
+            if (MainRoot == null) return;
+            MainRoot.FlowDirection = SharedUtilities.IsRightToLeftLanguage(
+                SettingsManager.Current?.LanguageFile)
+                ? FlowDirection.RightToLeft
+                : FlowDirection.LeftToRight;
+        }
+
         private void InitializeViewModeFromSettings()
         {
             // Initialize view mode button from settings
@@ -383,13 +392,17 @@ namespace FlairX_Mod_Manager
 
         private void UpdateMenuItemsEnabledState(bool isCategoriesView)
         {
-            // Hide/show scrollable menu entries based on view mode
+            // In categories view the grid already shows every category, so the whole
+            // category menu (including section headers) is hidden. Pinned categories
+            // live in the footer, so hide those too while leaving Presets/Settings.
             foreach (var item in nvSample.MenuItems.OfType<NavigationViewItem>())
             {
-                if (item.Tag is string tag && tag.StartsWith("Category_"))
-                {
+                item.Visibility = isCategoriesView ? Visibility.Collapsed : Visibility.Visible;
+            }
+            foreach (var item in nvSample.FooterMenuItems.OfType<NavigationViewItem>())
+            {
+                if (item.Tag is string tag && tag.StartsWith("Category:", StringComparison.Ordinal))
                     item.Visibility = isCategoriesView ? Visibility.Collapsed : Visibility.Visible;
-                }
             }
         }
 

@@ -3,8 +3,8 @@ namespace FlairX_Mod_Manager
     public static class AppConstants
     {
         // Application Version
-        public const string APP_VERSION = "4.2.2";
-        public const string APP_VERSION_DISPLAY = "4.2.2";
+        public const string APP_VERSION = "4.2.3";
+        public const string APP_VERSION_DISPLAY = "4.2.3";
         
         // File Extensions
         public const string MOD_JSON_FILENAME = "mod.json";

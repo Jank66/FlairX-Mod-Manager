@@ -16,47 +16,6 @@ namespace FlairX_Mod_Manager.Pages
     public sealed partial class GBAuthorUpdatePage
     {
 
-        private static UpdateMode _updateMode = UpdateMode.Full;
-        private enum UpdateMode { Full, Smart }
-        private static UpdateMode CurrentUpdateMode
-        {
-            get => _updateMode;
-            set => _updateMode = value;
-        }
-
-        private void UpdateAuthorsSwitch_Toggled(object sender, RoutedEventArgs e)
-        {
-            if (UpdateAuthorsSwitch.IsOn)
-            {
-                SmartUpdateSwitch.IsOn = false;
-                CurrentUpdateMode = UpdateMode.Full;
-            }
-            else if (!SmartUpdateSwitch.IsOn)
-            {
-                SmartUpdateSwitch.IsOn = true;
-                CurrentUpdateMode = UpdateMode.Smart;
-            }
-            UpdateToggleLabels();
-        }
-
-        private void SmartUpdateSwitch_Toggled(object sender, RoutedEventArgs e)
-        {
-            if (SmartUpdateSwitch.IsOn)
-            {
-                UpdateAuthorsSwitch.IsOn = false;
-                CurrentUpdateMode = UpdateMode.Smart;
-            }
-            else if (!UpdateAuthorsSwitch.IsOn)
-            {
-                UpdateAuthorsSwitch.IsOn = true;
-                CurrentUpdateMode = UpdateMode.Full;
-            }
-            UpdateToggleLabels();
-        }
-
-        public bool IsSmartUpdate => CurrentUpdateMode == UpdateMode.Smart;
-        public bool IsFullUpdate => CurrentUpdateMode == UpdateMode.Full;
-
         // Update All Data functionality (Authors + Versions + Dates)
         private CancellationTokenSource? _ctsUpdate;
 
@@ -152,7 +111,7 @@ namespace FlairX_Mod_Manager.Pages
                 });
                 
                 var (success, failed, skipped, failedMods, skippedMods) = 
-                    await Services.GameBananaAutoUpdateService.FetchAllDataAsync(token, silent: false, smartUpdate: IsSmartUpdate, progress: progress);
+                    await Services.GameBananaAutoUpdateService.FetchAllDataAsync(token, silent: false, progress: progress);
 
                 lock (_lockObject)
                 {
@@ -182,26 +141,8 @@ namespace FlairX_Mod_Manager.Pages
                                 string.Format(SharedUtilities.GetTranslation(lang, "SuccessCount"), _success) + "\n" +
                                 string.Format(SharedUtilities.GetTranslation(lang, "SkippedCount"), _skip);
 
-                // For smart update, only show skipped items with errors/issues (not "already has author")
-                // For full update, show all skipped items
-                List<string> skippedToShow = new List<string>();
-                if (IsSmartUpdate)
-                {
-                    // Smart update: only show skipped items that are NOT "already has author"
-                    string alreadyHasAuthorText = SharedUtilities.GetTranslation(lang, "AlreadyHasAuthor");
-                    foreach (var skippedMod in _skippedMods)
-                    {
-                        if (!skippedMod.Contains(alreadyHasAuthorText))
-                        {
-                            skippedToShow.Add(skippedMod);
-                        }
-                    }
-                }
-                else
-                {
-                    // Full update: show all skipped items
-                    skippedToShow = _skippedMods;
-                }
+                // Show everything that was skipped, followed by failures
+                List<string> skippedToShow = new List<string>(_skippedMods);
 
                 // Add failed mods to skipped list for display
                 skippedToShow.AddRange(_failedMods);
@@ -209,9 +150,7 @@ namespace FlairX_Mod_Manager.Pages
                 // Show skipped items if there are any to show
                 if (skippedToShow.Count > 0)
                 {
-                    string skippedHeader = IsSmartUpdate ? 
-                        SharedUtilities.GetTranslation(lang, "SkippedModsWithIssues") : 
-                        SharedUtilities.GetTranslation(lang, "SkippedMods");
+                    string skippedHeader = SharedUtilities.GetTranslation(lang, "SkippedMods");
                     summary += "\n\n" + skippedHeader + "\n" + string.Join("\n", skippedToShow);
                 }
 

@@ -21,16 +21,10 @@ namespace FlairX_Mod_Manager.Pages
             var lang = SharedUtilities.LoadLanguageDictionary("GBAuthorUpdate");
             var mainLang = SharedUtilities.LoadLanguageDictionary();
             
-            // Update mode cards
-            UpdateAuthorsLabel.Text = SharedUtilities.GetTranslation(lang, "UpdateAuthorsLabel");
-            UpdateAuthorsDescription.Text = SharedUtilities.GetTranslation(lang, "UpdateAuthorsDescription");
-            SmartUpdateLabel.Text = SharedUtilities.GetTranslation(lang, "SmartUpdateLabel");
-            SmartUpdateDescription.Text = SharedUtilities.GetTranslation(lang, "SmartUpdateDescription");
-            
             // Actions header
             ActionsHeader.Text = SharedUtilities.GetTranslation(lang, "ActionsHeader");
             
-            // Fetch all data card (formerly authors)
+            // "Run now" for the same fetch the automatic update performs
             FetchAuthorsTitle.Text = SharedUtilities.GetTranslation(lang, "FetchAuthorsButton");
             FetchAuthorsDescription.Text = SharedUtilities.GetTranslation(lang, "FetchAuthorsDescription");
             // Button text is now handled by UpdateButtonStates()
@@ -66,10 +60,8 @@ namespace FlairX_Mod_Manager.Pages
             var onText = SharedUtilities.GetTranslation(lang, "ToggleSwitch_On");
             var offText = SharedUtilities.GetTranslation(lang, "ToggleSwitch_Off");
             
-            if (UpdateAuthorsToggleLabel != null && UpdateAuthorsSwitch != null)
-                UpdateAuthorsToggleLabel.Text = UpdateAuthorsSwitch.IsOn ? onText : offText;
-            if (SmartUpdateToggleLabel != null && SmartUpdateSwitch != null)
-                SmartUpdateToggleLabel.Text = SmartUpdateSwitch.IsOn ? onText : offText;
+            if (AutoUpdateEnabledToggleLabel != null && AutoUpdateEnabledSwitch != null)
+                AutoUpdateEnabledToggleLabel.Text = AutoUpdateEnabledSwitch.IsOn ? onText : offText;
         }
 
         private void LoadSettings()
@@ -96,6 +88,7 @@ namespace FlairX_Mod_Manager.Pages
         {
             SettingsManager.Current.GameBananaAutoUpdateEnabled = AutoUpdateEnabledSwitch.IsOn;
             SettingsManager.Save();
+            UpdateToggleLabels();
         }
 
         private void AutoUpdateIntervalTextBox_TextChanged(object sender, TextChangedEventArgs e)

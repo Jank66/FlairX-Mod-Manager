@@ -132,14 +132,16 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
         
-        private void ReportIssueButton_Click(object sender, RoutedEventArgs e)
+        private async void ReportIssueButton_Click(object sender, RoutedEventArgs e)
         {
-            var startInfo = new System.Diagnostics.ProcessStartInfo
+            try
             {
-                FileName = "https://gitlab.com/Jank8/flairx-mod-manager/-/issues/new",
-                UseShellExecute = true
-            };
-            System.Diagnostics.Process.Start(startInfo);
+                await Services.LinkLauncher.OpenExternalAsync("https://gitlab.com/Jank8/flairx-mod-manager/-/issues/new");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("SettingsUserControl.ReportIssueButton_Click failed", ex);
+            }
         }
 
         private async void AboutButton_Click(object sender, RoutedEventArgs e)

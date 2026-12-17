@@ -36,8 +36,6 @@
   "Section_Preview": "पूर्वावलोकन",
   "Section_RightStick": "दाएं स्टिक (हॉटकीज़ स्क्रॉलिंग)",
   "SelectButton_Label": "चुनें / मॉड टॉगल करें",
-  "SendF10OnOverlayClose_Description": "सक्रियण बदलने पर मॉड स्वचालित रूप से रीलोड करें (एडमिन आवश्यक - फ़ोल्डर चयन और ड्रैग अक्षम)",
-  "SendF10OnOverlayClose_Label": "मॉड ऑटो-रीलोड",
   "TestOverlay_Button": "ओवरले खोलें",
   "TestOverlay_Description": "पूर्वावलोकन के लिए ओवरले विंडो खोलें",
   "TestOverlay_Label": "ओवरले परीक्षण",

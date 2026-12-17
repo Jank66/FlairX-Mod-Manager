@@ -89,8 +89,10 @@ namespace FlairX_Mod_Manager.Pages
                                 ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
                                 : cachedUserAgent);
 
+                        // The GameBanana session is only ever sent to GameBanana hosts.
                         var cachedCookies = CloudflareBypassService.GetCachedCookies();
-                        if (!string.IsNullOrEmpty(cachedCookies))
+                        if (!string.IsNullOrEmpty(cachedCookies) && request.RequestUri != null &&
+                            LinkLauncher.IsGameBananaUri(request.RequestUri))
                             request.Headers.TryAddWithoutValidation("Cookie", cachedCookies);
 
                         using var response = await _imageHttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);

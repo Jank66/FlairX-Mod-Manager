@@ -29,6 +29,10 @@ namespace FlairX_Mod_Manager.Dialogs
                     // Show update-specific options grid only in normal mode
                     if (!isPreviewOnlyMode && _updateOptionsGrid != null)
                         _updateOptionsGrid.Visibility = Visibility.Visible;
+
+                    // Update: previews are off by default (the mod already has its own)
+                    if (!isPreviewOnlyMode && _downloadPreviewsCheckBox != null)
+                        _downloadPreviewsCheckBox.IsChecked = false;
                     
                     Title = isPreviewOnlyMode ? 
                         SharedUtilities.GetTranslation(_lang, "DownloadPreviewsOnly") :
@@ -91,6 +95,10 @@ namespace FlairX_Mod_Manager.Dialogs
                     // Show update-specific options grid only in normal mode
                     if (!isPreviewOnlyMode && _updateOptionsGrid != null)
                         _updateOptionsGrid.Visibility = Visibility.Visible;
+
+                    // Update: previews are off by default (the mod already has its own)
+                    if (!isPreviewOnlyMode && _downloadPreviewsCheckBox != null)
+                        _downloadPreviewsCheckBox.IsChecked = false;
                     
                     Title = isPreviewOnlyMode ? 
                         SharedUtilities.GetTranslation(_lang, "DownloadPreviewsOnly") :
@@ -212,7 +220,7 @@ namespace FlairX_Mod_Manager.Dialogs
                 _downloadProgressBar.IsIndeterminate = false;
                 _downloadProgressBar.Value = 0;
 
-                using var httpClient = new System.Net.Http.HttpClient();
+                var httpClient = SharedHttpClient.Instance;
                 
                 const int maxConcurrent = 4;
                 using var semaphore = new System.Threading.SemaphoreSlim(maxConcurrent, maxConcurrent);

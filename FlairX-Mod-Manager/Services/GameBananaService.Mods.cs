@@ -276,7 +276,8 @@ namespace FlairX_Mod_Manager.Services
                 var cookies = CloudflareBypassService.GetCachedCookies();
                 var userAgent = CloudflareBypassService.GetCachedUserAgent();
 
-                Logger.LogInfo($"Using cookies: {(string.IsNullOrEmpty(cookies) ? "NONE" : cookies.Substring(0, Math.Min(50, cookies.Length)) + "...")}");
+                // Never log cookie values - logs get attached to bug reports.
+                Logger.LogInfo($"Using session cookies: {(string.IsNullOrEmpty(cookies) ? "NONE" : $"yes ({cookies.Length} chars)")}");
                 Logger.LogInfo($"Using User-Agent: {userAgent ?? "DEFAULT"}");
 
                 var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -352,6 +353,21 @@ namespace FlairX_Mod_Manager.Services
                 }
 
                 var response = await _httpClient.SendAsync(request);
+
+                // A removed, withheld or private mod is not a connection problem. GameBanana
+                // answers those with 404/410, or with a JSON error body (403 included), while a
+                // Cloudflare block is a 403 HTML page. Return an "unavailable" result
+                // (IsAvailable == false) for the first case and keep null for real failures.
+                if (!response.IsSuccessStatusCode)
+                {
+                    var status = (int)response.StatusCode;
+                    var isJson = response.Content.Headers.ContentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true;
+                    if (status == 404 || status == 410 || (status == 403 && isJson))
+                    {
+                        Logger.LogInfo($"GameBanana mod {modId} is not available (HTTP {status})");
+                        return new ModDetailsResponse { Id = modId };
+                    }
+                }
                 response.EnsureSuccessStatusCode();
 
                 var content = await response.Content.ReadAsStringAsync();

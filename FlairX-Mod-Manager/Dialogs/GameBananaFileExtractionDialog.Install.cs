@@ -85,6 +85,7 @@ namespace FlairX_Mod_Manager.Dialogs
                     _currentTempDir = tempDir; // Store for cleanup
 
                     var downloadedFiles = new List<(string filePath, string fileName)>();
+                    var usedFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                     // Filter to only selected files
                     var filesToDownload = _selectedFiles.Where(f => f.IsSelected).ToList();
@@ -95,7 +96,16 @@ namespace FlairX_Mod_Manager.Dialogs
                         _downloadStatusText.Text = string.Format(SharedUtilities.GetTranslation(_lang, "DownloadingFile"),
                             file.FileName, i + 1, filesToDownload.Count);
 
-                        var tempFilePath = Path.Combine(tempDir, file.FileName);
+                        // File names come from the GameBanana API: strip any directory part and
+                        // invalid characters, and keep two files with the same name apart.
+                        var safeFileName = Services.FileNameHelper.SanitizeDownloadFileName(file.FileName, $"download_{i + 1}");
+                        if (!usedFileNames.Add(safeFileName))
+                        {
+                            safeFileName = $"{Path.GetFileNameWithoutExtension(safeFileName)}_{i + 1}{Path.GetExtension(safeFileName)}";
+                            usedFileNames.Add(safeFileName);
+                        }
+
+                        var tempFilePath = Path.Combine(tempDir, safeFileName);
                         var progress = new Progress<double>(value =>
                         {
                             DispatcherQueue.TryEnqueue(() =>
@@ -125,7 +135,7 @@ namespace FlairX_Mod_Manager.Dialogs
                         }
 
                         _downloadProgressBar.Value = 100;
-                        downloadedFiles.Add((tempFilePath, file.FileName));
+                        downloadedFiles.Add((tempFilePath, safeFileName));
                     }
 
                     // Extract archives based on count

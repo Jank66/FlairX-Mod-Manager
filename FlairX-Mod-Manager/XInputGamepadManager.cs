@@ -21,18 +21,18 @@ namespace FlairX_Mod_Manager
     // Event Args (backward compat)
     // ============================================================
 
-    public class SDL3ButtonEventArgs : EventArgs
+    public class GamepadInputEventArgs : EventArgs
     {
         public string DisplayName { get; }
-        public SDL3ButtonEventArgs(string displayName) { DisplayName = displayName; }
+        public GamepadInputEventArgs(string displayName) { DisplayName = displayName; }
     }
 
-    public class SDL3AxisEventArgs : EventArgs
+    public class GamepadAxisEventArgs : EventArgs
     {
         public int Direction { get; }
         public string DisplayName { get; }
         public bool IsLeftStick { get; }
-        public SDL3AxisEventArgs(int direction, string displayName, bool isLeftStick)
+        public GamepadAxisEventArgs(int direction, string displayName, bool isLeftStick)
         { Direction = direction; DisplayName = displayName; IsLeftStick = isLeftStick; }
         public bool IsUp    => Direction == 1;
         public bool IsDown  => Direction == 2;
@@ -40,11 +40,11 @@ namespace FlairX_Mod_Manager
         public bool IsRight => Direction == 4;
     }
 
-    public class SDL3ControllerEventArgs : EventArgs
+    public class GamepadControllerEventArgs : EventArgs
     {
         public string ControllerName { get; }
         public ControllerType ControllerType { get; }
-        public SDL3ControllerEventArgs(string name, ControllerType type)
+        public GamepadControllerEventArgs(string name, ControllerType type)
         { ControllerName = name; ControllerType = type; }
     }
 
@@ -65,7 +65,7 @@ namespace FlairX_Mod_Manager
         public string GetButtonDisplayName() => DisplayName;
     }
 
-    public class SDL3RawAxisEventArgs : EventArgs
+    public class GamepadRawAxisEventArgs : EventArgs
     {
         public short LeftX  { get; }
         public short LeftY  { get; }
@@ -73,7 +73,7 @@ namespace FlairX_Mod_Manager
         public short RightY { get; }
         public short LeftTrigger  { get; }
         public short RightTrigger { get; }
-        public SDL3RawAxisEventArgs(short lx, short ly, short rx, short ry, short lt, short rt)
+        public GamepadRawAxisEventArgs(short lx, short ly, short rx, short ry, short lt, short rt)
         { LeftX = lx; LeftY = ly; RightX = rx; RightY = ry; LeftTrigger = lt; RightTrigger = rt; }
         public float GetNormalizedRightY() => RightY / 32767.0f;
         public float GetNormalizedRightX() => RightX / 32767.0f;
@@ -157,16 +157,16 @@ namespace FlairX_Mod_Manager
     // OverlayWindow sets IsOverlayActive = true when shown, false when hidden.
     // ============================================================
 
-    public class SDL3GamepadManager : IDisposable
+    public class XInputGamepadManager : IDisposable
     {
         #region Events
 
-        public event EventHandler<SDL3ButtonEventArgs>?     ButtonPressed;
-        public event EventHandler<SDL3ButtonEventArgs>?     ButtonReleased;
-        public event EventHandler<SDL3AxisEventArgs>?       AxisMoved;
-        public event EventHandler<SDL3ControllerEventArgs>? ControllerConnected;
-        public event EventHandler<SDL3ControllerEventArgs>? ControllerDisconnected;
-        public event EventHandler<SDL3RawAxisEventArgs>?    RawAxisMoved;
+        public event EventHandler<GamepadInputEventArgs>?     ButtonPressed;
+        public event EventHandler<GamepadInputEventArgs>?     ButtonReleased;
+        public event EventHandler<GamepadAxisEventArgs>?       AxisMoved;
+        public event EventHandler<GamepadControllerEventArgs>? ControllerConnected;
+        public event EventHandler<GamepadControllerEventArgs>? ControllerDisconnected;
+        public event EventHandler<GamepadRawAxisEventArgs>?    RawAxisMoved;
         public event EventHandler<ThumbstickEventArgs>?     LeftThumbstickMoved;
 
         #endregion
@@ -254,7 +254,7 @@ namespace FlairX_Mod_Manager
 
         #endregion
 
-        public SDL3GamepadManager()
+        public XInputGamepadManager()
         {
             // XInput: scan for controller
             ScanXInput();
@@ -270,7 +270,7 @@ namespace FlairX_Mod_Manager
             }
 
             if (_xInputIndex >= 0 || _winrtGamepad != null)
-                ControllerConnected?.Invoke(this, new SDL3ControllerEventArgs(ControllerName, ControllerType.Xbox360));
+                ControllerConnected?.Invoke(this, new GamepadControllerEventArgs(ControllerName, ControllerType.Xbox360));
             else
                 Logger.LogInfo("No gamepad found on startup");
         }
@@ -301,7 +301,7 @@ namespace FlairX_Mod_Manager
                 _winrtGamepad = e;
                 Logger.LogInfo("WinRT Gamepad connected");
                 if (_xInputIndex < 0)
-                    ControllerConnected?.Invoke(this, new SDL3ControllerEventArgs(ControllerName, ControllerType.Xbox360));
+                    ControllerConnected?.Invoke(this, new GamepadControllerEventArgs(ControllerName, ControllerType.Xbox360));
             }
         }
 
@@ -432,7 +432,7 @@ namespace FlairX_Mod_Manager
                 _xInputIndex = -1;
                 _xPrevButtons = 0; _xPrevLT = false; _xPrevRT = false;
                 _xPrevLeftDir = 0; _xPrevRightDir = 0;
-                ControllerDisconnected?.Invoke(this, new SDL3ControllerEventArgs("Xbox Controller", ControllerType.Xbox360));
+                ControllerDisconnected?.Invoke(this, new GamepadControllerEventArgs("Xbox Controller", ControllerType.Xbox360));
                 return;
             }
 
@@ -445,36 +445,36 @@ namespace FlairX_Mod_Manager
             {
                 bool isNow   = (curr & mask) != 0;
                 bool wasPrev = (_xPrevButtons & mask) != 0;
-                if (isNow  && !wasPrev) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs(name));
-                else if (!isNow && wasPrev) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs(name));
+                if (isNow  && !wasPrev) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs(name));
+                else if (!isNow && wasPrev) ButtonReleased?.Invoke(this, new GamepadInputEventArgs(name));
             }
             _xPrevButtons = curr;
 
             bool ltNow = gp.bLeftTrigger  > XInput.TRIGGER_THRESHOLD;
             bool rtNow = gp.bRightTrigger > XInput.TRIGGER_THRESHOLD;
-            if (ltNow  && !_xPrevLT) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs("XB LT"));
-            else if (!ltNow && _xPrevLT) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs("XB LT"));
-            if (rtNow  && !_xPrevRT) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs("XB RT"));
-            else if (!rtNow && _xPrevRT) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs("XB RT"));
+            if (ltNow  && !_xPrevLT) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs("XB LT"));
+            else if (!ltNow && _xPrevLT) ButtonReleased?.Invoke(this, new GamepadInputEventArgs("XB LT"));
+            if (rtNow  && !_xPrevRT) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs("XB RT"));
+            else if (!rtNow && _xPrevRT) ButtonReleased?.Invoke(this, new GamepadInputEventArgs("XB RT"));
             _xPrevLT = ltNow; _xPrevRT = rtNow;
 
             int leftDir = GetStickDirectionShort(gp.sThumbLX, gp.sThumbLY);
             if (leftDir != _xPrevLeftDir)
             {
-                if (leftDir != 0) { var n = GetStickName("L", leftDir); AxisMoved?.Invoke(this, new SDL3AxisEventArgs(leftDir, n, true)); LeftThumbstickMoved?.Invoke(this, new ThumbstickEventArgs(leftDir)); }
+                if (leftDir != 0) { var n = GetStickName("L", leftDir); AxisMoved?.Invoke(this, new GamepadAxisEventArgs(leftDir, n, true)); LeftThumbstickMoved?.Invoke(this, new ThumbstickEventArgs(leftDir)); }
                 _xPrevLeftDir = leftDir;
             }
 
             int rightDir = GetStickDirectionShort(gp.sThumbRX, gp.sThumbRY);
             if (rightDir != _xPrevRightDir)
             {
-                if (rightDir != 0) { var n = GetStickName("R", rightDir); AxisMoved?.Invoke(this, new SDL3AxisEventArgs(rightDir, n, false)); }
+                if (rightDir != 0) { var n = GetStickName("R", rightDir); AxisMoved?.Invoke(this, new GamepadAxisEventArgs(rightDir, n, false)); }
                 _xPrevRightDir = rightDir;
             }
 
             short lx = gp.sThumbLX, ly = gp.sThumbLY, rx = gp.sThumbRX, ry = gp.sThumbRY;
             short lt = (short)(gp.bLeftTrigger * 128), rt = (short)(gp.bRightTrigger * 128);
-            RawAxisMoved?.Invoke(this, new SDL3RawAxisEventArgs(lx, ly, rx, ry, lt, rt));
+            RawAxisMoved?.Invoke(this, new GamepadRawAxisEventArgs(lx, ly, rx, ry, lt, rt));
         }
 
         // ---- WinRT polling (overlay visible, overlay has focus) ----
@@ -492,30 +492,30 @@ namespace FlairX_Mod_Manager
             {
                 bool isNow   = (curr & mask) != 0;
                 bool wasPrev = (_wPrevButtons & mask) != 0;
-                if (isNow  && !wasPrev) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs(name));
-                else if (!isNow && wasPrev) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs(name));
+                if (isNow  && !wasPrev) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs(name));
+                else if (!isNow && wasPrev) ButtonReleased?.Invoke(this, new GamepadInputEventArgs(name));
             }
             _wPrevButtons = curr;
 
             bool ltNow = r.LeftTrigger  > WINRT_TRIGGER_THRESHOLD;
             bool rtNow = r.RightTrigger > WINRT_TRIGGER_THRESHOLD;
-            if (ltNow  && !_wPrevLT) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs("XB LT"));
-            else if (!ltNow && _wPrevLT) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs("XB LT"));
-            if (rtNow  && !_wPrevRT) ButtonPressed?.Invoke(this,  new SDL3ButtonEventArgs("XB RT"));
-            else if (!rtNow && _wPrevRT) ButtonReleased?.Invoke(this, new SDL3ButtonEventArgs("XB RT"));
+            if (ltNow  && !_wPrevLT) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs("XB LT"));
+            else if (!ltNow && _wPrevLT) ButtonReleased?.Invoke(this, new GamepadInputEventArgs("XB LT"));
+            if (rtNow  && !_wPrevRT) ButtonPressed?.Invoke(this,  new GamepadInputEventArgs("XB RT"));
+            else if (!rtNow && _wPrevRT) ButtonReleased?.Invoke(this, new GamepadInputEventArgs("XB RT"));
             _wPrevLT = ltNow; _wPrevRT = rtNow;
 
             int leftDir = GetStickDirectionDouble(r.LeftThumbstickX, r.LeftThumbstickY);
             if (leftDir != _wPrevLeftDir)
             {
-                if (leftDir != 0) { var n = GetStickName("L", leftDir); AxisMoved?.Invoke(this, new SDL3AxisEventArgs(leftDir, n, true)); LeftThumbstickMoved?.Invoke(this, new ThumbstickEventArgs(leftDir)); }
+                if (leftDir != 0) { var n = GetStickName("L", leftDir); AxisMoved?.Invoke(this, new GamepadAxisEventArgs(leftDir, n, true)); LeftThumbstickMoved?.Invoke(this, new ThumbstickEventArgs(leftDir)); }
                 _wPrevLeftDir = leftDir;
             }
 
             int rightDir = GetStickDirectionDouble(r.RightThumbstickX, r.RightThumbstickY);
             if (rightDir != _wPrevRightDir)
             {
-                if (rightDir != 0) { var n = GetStickName("R", rightDir); AxisMoved?.Invoke(this, new SDL3AxisEventArgs(rightDir, n, false)); }
+                if (rightDir != 0) { var n = GetStickName("R", rightDir); AxisMoved?.Invoke(this, new GamepadAxisEventArgs(rightDir, n, false)); }
                 _wPrevRightDir = rightDir;
             }
 
@@ -525,7 +525,7 @@ namespace FlairX_Mod_Manager
             short ry = (short)(r.RightThumbstickY * 32767);
             short lt = (short)(r.LeftTrigger  * 32767);
             short rt = (short)(r.RightTrigger * 32767);
-            RawAxisMoved?.Invoke(this, new SDL3RawAxisEventArgs(lx, ly, rx, ry, lt, rt));
+            RawAxisMoved?.Invoke(this, new GamepadRawAxisEventArgs(lx, ly, rx, ry, lt, rt));
         }
 
         #endregion
@@ -581,7 +581,7 @@ namespace FlairX_Mod_Manager
     // GamepadManager — alias for backward compatibility
     // ============================================================
 
-    public class GamepadManager : SDL3GamepadManager
+    public class GamepadManager : XInputGamepadManager
     {
         public new event EventHandler<GamepadButtonEventArgs>? ButtonPressed;
         public new event EventHandler<GamepadButtonEventArgs>? ButtonReleased;

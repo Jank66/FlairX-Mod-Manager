@@ -214,7 +214,7 @@ namespace FlairX_Mod_Manager.Pages
             ThreadCountValue.Text = _threadCount.ToString();
             
             // Update thread description with CPU info
-            var lang = SharedUtilities.LoadLanguageDictionary();
+            var lang = SharedUtilities.LoadLanguageDictionary("ImageOptimizer");
             ThreadCountDescription.Text = string.Format(
                 SharedUtilities.GetTranslation(lang, "ImageOptimizer_ThreadCount_Description") ?? "More threads = faster processing ({0} logical cores detected)",
                 logicalCores

@@ -44,6 +44,12 @@ namespace FlairX_Mod_Manager.Pages
                     {
                         _modOperationSemaphore.Release();
                     }
+
+                    // Move newly activated mods to the top (and deactivated ones back) right away
+                    if (SettingsManager.Current.ActiveModsToTopEnabled && CurrentViewMode == ViewMode.Mods)
+                    {
+                        SortModsByFavoritesAnimated();
+                    }
                 }
             }
             catch (System.OperationCanceledException)
@@ -335,12 +341,12 @@ namespace FlairX_Mod_Manager.Pages
                     
                     var scaleTransform = (ScaleTransform)modImage.RenderTransform;
                     
-                    // Animate scale to 1.10 (10% larger)
+                    // Animate scale to 1.06 (subtle zoom, clipped to the rounded card)
                     var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
                     
                     var scaleXAnim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
                     {
-                        To = 1.10,
+                        To = 1.06,
                         Duration = TimeSpan.FromMilliseconds(200),
                         EasingFunction = new Microsoft.UI.Xaml.Media.Animation.QuadraticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut }
                     };
@@ -350,7 +356,7 @@ namespace FlairX_Mod_Manager.Pages
                     
                     var scaleYAnim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
                     {
-                        To = 1.10,
+                        To = 1.06,
                         Duration = TimeSpan.FromMilliseconds(200),
                         EasingFunction = new Microsoft.UI.Xaml.Media.Animation.QuadraticEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut }
                     };

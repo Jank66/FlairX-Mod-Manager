@@ -230,6 +230,13 @@ namespace FlairX_Mod_Manager
             {
                 Logger.LogInfo("OverlayWindow: Starting constructor");
                 InitializeComponent();
+                if (MainRoot != null)
+                {
+                    MainRoot.FlowDirection = SharedUtilities.IsRightToLeftLanguage(
+                        SettingsManager.Current?.LanguageFile)
+                        ? FlowDirection.RightToLeft
+                        : FlowDirection.LeftToRight;
+                }
                 Logger.LogInfo("OverlayWindow: InitializeComponent done");
                 _mainWindow = mainWindow;
                 

@@ -12,8 +12,69 @@
 
 
 
+    <!-- MainRoot stays a single-cell Grid: sliding panels and overlays are added to it at runtime
+         and must cover the whole window. The shell itself lives in ShellGrid. -->
     <Grid x:Name="MainRoot" Loaded="MainRoot_Loaded">
+        <Grid x:Name="ShellGrid">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="48"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Custom title bar (drag region set in MainWindow.TitleBar.cs, search box is a passthrough region) -->
+            <Grid x:Name="AppTitleBar" Grid.Row="0" Height="48" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="TitleBarRightInset" Width="138"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="16,0,0,0"
+                            Spacing="12">
+                    <Image Source="ms-appx:///Assets/app.ico"
+                           Width="16"
+                           Height="16"
+                           VerticalAlignment="Center"/>
+                    <TextBlock x:Name="AppTitleBarText"
+                               Text="FlairX Mod Manager"
+                               Style="{StaticResource FxCaptionTextStyle}"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid x:Name="TitleBarSearchHost"
+                  Grid.Row="0"
+                  Width="440"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+                <AutoSuggestBox x:Name="SearchBox"
+                                AutomationProperties.Name="Search"
+                                TextChanged="SearchBox_TextChanged"
+                                QuerySubmitted="SearchBox_QuerySubmitted"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                PlaceholderText=""
+                                PointerEntered="SearchBox_PointerEntered"
+                                PointerExited="SearchBox_PointerExited">
+                    <AutoSuggestBox.QueryIcon>
+                        <AnimatedIcon x:Name="SearchAnimatedIcon">
+                            <AnimatedIcon.Source>
+                                <animatedvisuals:AnimatedFindVisualSource/>
+                            </AnimatedIcon.Source>
+                            <AnimatedIcon.FallbackIconSource>
+                                <SymbolIconSource Symbol="Find"/>
+                            </AnimatedIcon.FallbackIconSource>
+                        </AnimatedIcon>
+                    </AutoSuggestBox.QueryIcon>
+                </AutoSuggestBox>
+            </Grid>
+
         <NavigationView x:Name="nvSample"
+            Grid.Row="1"
+            IsTitleBarAutoPaddingEnabled="False"
             IsSettingsVisible="False"
             IsBackButtonVisible="Collapsed"
             IsBackEnabled="False"
@@ -33,50 +94,49 @@
             <NavigationView.PaneHeader>
                 <ComboBox x:Name="GameSelectionComboBox" 
                           HorizontalAlignment="Stretch"
-                          Height="36"
-                          Margin="16,2,16,0"
-                          HorizontalContentAlignment="Center"
+                          Margin="4,4,12,0"
+                          HorizontalContentAlignment="Left"
                           VerticalAlignment="Top"
                           SelectionChanged="GameSelectionComboBox_SelectionChanged">
-                    <ComboBoxItem Tag="" IsSelected="True" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <ComboBoxItem Tag="" IsSelected="True">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
                             <FontIcon Glyph="&#xE8B0;" FontSize="16"/>
                             <TextBlock x:Name="SelectGameText" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="EFMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="EFMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Arknights: Endfield" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="GIMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="GIMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Genshin Impact" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="HIMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="HIMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Honkai Impact 3rd" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="SRMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="SRMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Honkai Star Rail" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="WWMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="WWMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Wuthering Waves" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
-                    <ComboBoxItem Tag="ZZMI" HorizontalContentAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE7FC;" FontSize="16"/>
+                    <ComboBoxItem Tag="ZZMI">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                             <TextBlock Text="Zenless Zone Zero" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
@@ -103,114 +163,85 @@
             </NavigationView.FooterMenuItems>
 
             <NavigationView.PaneCustomContent>
-                <StackPanel x:Name="PaneStackPanel" HorizontalAlignment="Stretch" Padding="16,20,16,0">
-                    <TextBlock x:Name="PaneTitleText" Text="FlairX Mod Manager" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="25" Margin="0,0,0,8"/>
+                <StackPanel x:Name="PaneStackPanel" HorizontalAlignment="Stretch" Padding="12,12,12,0" Spacing="8">
+                    <!-- Decorative activity line (can be turned off in settings) -->
                     <ProgressBar x:Name="OrangeAnimationProgressBar" 
-                                 Width="200" 
+                                 HorizontalAlignment="Stretch"
                                  IsIndeterminate="True" 
-                                 Margin="0,0,0,16" 
+                                 Margin="4,0,4,4" 
                                  Visibility="Visible" 
                                  Opacity="1"
                                  ShowPaused="False"
                                  ShowError="False" />
-                    <Grid x:Name="PaneContentGrid" Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <AutoSuggestBox x:Name="SearchBox" AutomationProperties.Name="Search" Grid.Column="0" TextChanged="SearchBox_TextChanged" QuerySubmitted="SearchBox_QuerySubmitted" HorizontalAlignment="Stretch" PlaceholderText="" PointerEntered="SearchBox_PointerEntered" PointerExited="SearchBox_PointerExited">
-                            <AutoSuggestBox.QueryIcon>
-                                <AnimatedIcon x:Name="SearchAnimatedIcon">
-                                    <AnimatedIcon.Source>
-                                        <animatedvisuals:AnimatedFindVisualSource/>
-                                    </AnimatedIcon.Source>
-                                    <AnimatedIcon.FallbackIconSource>
-                                        <SymbolIconSource Symbol="Find"/>
-                                    </AnimatedIcon.FallbackIconSource>
-                                </AnimatedIcon>
-                            </AutoSuggestBox.QueryIcon>
-                        </AutoSuggestBox>
-                        <Button x:Name="ReloadModsButton"
-                                Grid.Column="1"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                ToolTipService.ToolTip=""
-                                Click="ReloadModsButton_Click">
-                            <FontIcon Glyph="&#xE72C;" FontSize="14"/>
-                        </Button>
-                        <Button x:Name="RestartAppButton"
-                                Grid.Column="2"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
-                                ToolTipService.ToolTip="Restart app"
-                                Click="RestartAppButton_Click">
-                            <FontIcon Glyph="&#xE895;" FontSize="14"/>
-                        </Button>
-                    </Grid>
-                    <Grid x:Name="PaneButtonsGrid" Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+
+                    <!-- Primary action -->
+                    <Grid x:Name="PaneButtonsGrid">
                         <Button x:Name="AllModsButton"
                                 Content="All mods"
-                                Height="32"
+                                Height="36"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Center"
-                                Click="AllModsButton_Click"
-                                Grid.Column="0"/>
+                                Click="AllModsButton_Click"/>
+                    </Grid>
+
+                    <!-- Tool strip -->
+                    <Grid x:Name="PaneContentGrid"
+                          Padding="2"
+                          Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{StaticResource ControlCornerRadius}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <Button x:Name="BrowseGameBananaButton"
-                                Grid.Column="1"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
+                                Grid.Column="0"
+                                Style="{StaticResource FxSubtleButtonStyle}"
+                                HorizontalAlignment="Stretch"
                                 ToolTipService.ToolTip="Browse GameBanana"
                                 Click="OpenGameBananaBrowser_Click">
                             <FontIcon Glyph="&#xE774;" FontSize="16"/>
                         </Button>
                         <Button x:Name="ViewModeToggleButton"
-                                Grid.Column="2"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalContentAlignment="Center"
-                                VerticalContentAlignment="Center"
+                                Grid.Column="1"
+                                Style="{StaticResource FxSubtleButtonStyle}"
+                                HorizontalAlignment="Stretch"
                                 ToolTipService.ToolTip="Toggle view mode"
                                 Click="ViewModeToggleButton_Click">
                             <FontIcon Glyph="&#xE8A9;" FontSize="16"/>
                         </Button>
-
+                        <Button x:Name="ReloadModsButton"
+                                Grid.Column="2"
+                                Style="{StaticResource FxSubtleButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                ToolTipService.ToolTip=""
+                                Click="ReloadModsButton_Click">
+                            <FontIcon Glyph="&#xE72C;" FontSize="16"/>
+                        </Button>
+                        <Button x:Name="RestartAppButton"
+                                Grid.Column="3"
+                                Style="{StaticResource FxSubtleButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                ToolTipService.ToolTip="Restart app"
+                                Click="RestartAppButton_Click">
+                            <FontIcon Glyph="&#xE895;" FontSize="16"/>
+                        </Button>
                     </Grid>
                 </StackPanel>
             </NavigationView.PaneCustomContent>
 
             <Frame x:Name="contentFrame" />
         </NavigationView>
+        </Grid>
 
         <!-- InfoBar for user notifications -->
         <InfoBar x:Name="MainInfoBar"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Top"
-                 Margin="0,10,0,0"
+                 Margin="0,56,0,0"
                  IsOpen="False"
                  Severity="Informational"
                  Title=""
@@ -221,32 +252,33 @@
         <!-- Custom notification popup - always on top -->
         <controls:NotificationPopup x:Name="MainNotificationPopup"/>
 
-        <!-- Tile Format Toggle in top right corner -->
+        <!-- Tile format: segmented control aligned with the page header -->
         <Border x:Name="TileFormatToggleBorder"
                 Height="32"
+                Padding="2"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
-                Margin="112,40,40,0"
-                CornerRadius="16"
-                Background="{ThemeResource LauncherAcrylicBrush}">
-            <StackPanel Orientation="Horizontal" Spacing="0">
+                Margin="0,74,36,0"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1">
+            <StackPanel Orientation="Horizontal" Spacing="2">
                 <Button x:Name="ClassicFormatButton"
-                        Height="28"
-                        Margin="2,0,0,0"
-                        Padding="12,4"
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        CornerRadius="14,0,0,14"
+                        Height="26"
+                        MinWidth="72"
+                        Padding="12,0"
+                        FontSize="12"
+                        CornerRadius="3"
                         Click="ClassicFormatButton_Click"
                         Background="{ThemeResource AccentFillColorDefaultBrush}"
                         BorderThickness="0"/>
                 <Button x:Name="WideFormatButton"
-                        Height="28"
-                        Margin="0,0,2,0"
-                        Padding="12,4"
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        CornerRadius="0,14,14,0"
+                        Height="26"
+                        MinWidth="72"
+                        Padding="12,0"
+                        FontSize="12"
+                        CornerRadius="3"
                         Click="WideFormatButton_Click"
                         Background="Transparent"
                         BorderThickness="0"/>
@@ -276,22 +308,26 @@
             </Border>
         </Popup>
 
-        <!-- Floating Action Button in bottom right corner -->
+        <!-- Launcher button (bottom right): accent tile with elevation -->
         <Border x:Name="LauncherFabBorder"
-                Width="64" Height="64"
+                Width="56" Height="56"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
-                Margin="27"
-                CornerRadius="16"
+                Margin="0,0,32,28"
+                CornerRadius="12"
+                Translation="0,0,24"
+                BorderBrush="{ThemeResource AccentControlElevationBorderBrush}"
+                BorderThickness="1"
                 PointerPressed="LauncherFabBorder_PointerPressed"
                 PointerEntered="LauncherFabBorder_PointerEntered"
                 PointerExited="LauncherFabBorder_PointerExited"
                 PointerWheelChanged="LauncherFabBorder_PointerWheelChanged"
-                Background="{ThemeResource LauncherAcrylicBrush}">
-            <FontIcon x:Name="LauncherFabIcon" Glyph="&#xE768;" FontSize="28" Foreground="{ThemeResource ButtonForeground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                Background="{ThemeResource AccentFillColorDefaultBrush}">
+            <Border.Shadow>
+                <ThemeShadow/>
+            </Border.Shadow>
+            <FontIcon x:Name="LauncherFabIcon" Glyph="&#xE768;" FontSize="22" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
-
-
 
         <!-- Hidden container for off-screen WebView2 rendering (comments scraping) -->
         <Grid x:Name="HiddenWebViewContainer"

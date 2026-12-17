@@ -273,6 +273,9 @@ namespace FlairX_Mod_Manager.Pages
             // Show/hide image counter
             ImageCounterBorder.Visibility = hasMultipleImages ? Visibility.Visible : Visibility.Collapsed;
             
+            // Empty stage shows a placeholder icon instead of a blank card
+            PreviewPlaceholderIcon.Visibility = hasAnyImages ? Visibility.Collapsed : Visibility.Visible;
+
             // Show/hide delete preview button (only when there's at least one image)
             DeletePreviewButton.Visibility = hasAnyImages ? Visibility.Visible : Visibility.Collapsed;
             

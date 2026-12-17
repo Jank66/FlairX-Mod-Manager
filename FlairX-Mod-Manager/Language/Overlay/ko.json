@@ -36,8 +36,6 @@
   "Section_Preview": "미리보기",
   "Section_RightStick": "오른쪽 스틱 (단축키 스크롤)",
   "SelectButton_Label": "선택 / 모드 전환",
-  "SendF10OnOverlayClose_Description": "활성화 변경 시 모드 자동 다시 로드 (관리자 필요 - 폴더 선택 및 드래그 앤 드롭 비활성화)",
-  "SendF10OnOverlayClose_Label": "모드 자동 다시 로드",
   "TestOverlay_Button": "오버레이 열기",
   "TestOverlay_Description": "미리보기용 오버레이 창 열기",
   "TestOverlay_Label": "오버레이 테스트",

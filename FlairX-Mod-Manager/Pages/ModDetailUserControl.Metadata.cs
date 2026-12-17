@@ -224,41 +224,35 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
 
-        private void OpenUrlButton_Click(object sender, RoutedEventArgs e)
+        private async void OpenUrlButton_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                var url = ModUrlTextBox.Text;
-                if (!string.IsNullOrEmpty(url))
+                var uri = Services.LinkLauncher.NormalizeWebUrl(ModUrlTextBox.Text);
+                if (uri == null)
                 {
-                    // Check if it's a GameBanana URL
-                    if (url.Contains("gamebanana.com", StringComparison.OrdinalIgnoreCase))
+                    return;
+                }
+
+                if (Services.LinkLauncher.IsGameBananaUri(uri))
+                {
+                    // Get game tag from current game
+                    var gameTag = SettingsManager.CurrentSelectedGame;
+                    if (!string.IsNullOrEmpty(gameTag))
                     {
-                        // Get game tag from current game
-                        var gameTag = SettingsManager.CurrentSelectedGame;
-                        if (!string.IsNullOrEmpty(gameTag))
-                        {
-                            // Open GameBanana browser with mod URL and current mod path
-                            var mainWindow = (App.Current as App)?.MainWindow as MainWindow;
-                            mainWindow?.ShowGameBananaBrowserPanel(gameTag, url, _currentModDirectory);
-                        }
-                        else
-                        {
-                            Logger.LogWarning("No game tag found, cannot open GameBanana browser");
-                        }
+                        // Open GameBanana browser with mod URL and current mod path
+                        var mainWindow = (App.Current as App)?.MainWindow as MainWindow;
+                        mainWindow?.ShowGameBananaBrowserPanel(gameTag, uri.AbsoluteUri, _currentModDirectory);
                     }
                     else
                     {
-                        // Open in external browser for non-GameBanana URLs
-                        if (!url.StartsWith("http://") && !url.StartsWith("https://"))
-                            url = "https://" + url;
-                        
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = url,
-                            UseShellExecute = true
-                        });
+                        Logger.LogWarning("No game tag found, cannot open GameBanana browser");
                     }
+                }
+                else
+                {
+                    // Non-GameBanana links always open in the system browser
+                    await Services.LinkLauncher.OpenExternalAsync(uri.AbsoluteUri);
                 }
             }
             catch (Exception ex)

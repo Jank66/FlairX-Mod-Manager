@@ -276,6 +276,8 @@ namespace FlairX_Mod_Manager.Pages
         // Throttling for scroll events - prevent too many calls
         private DateTime _lastLoadCheck = DateTime.MinValue;
         private const int LOAD_THROTTLE_MS = 200; // Check every 200ms max
+        private bool _scrollWorkQueued;
+        private bool _scrollWorkNeedsDisposal;
         
         // Limit concurrent image loads to prevent overwhelming the system
         private readonly SemaphoreSlim _imageLoadSemaphore = new SemaphoreSlim(5, 5); // Max 5 concurrent
@@ -284,27 +286,62 @@ namespace FlairX_Mod_Manager.Pages
         
         private void ModsScrollViewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
         {
-            // Only load when scroll has stopped (debouncing)
-            if (!e.IsIntermediate)
+            // Load visible thumbnails and the next tile batch while the user is still
+            // scrolling. Waiting for IsIntermediate == false made the grid feel static
+            // until the scroll animation had completely finished.
+            if (e.IsIntermediate)
             {
-                _ = Task.Run(async () =>
+                if ((DateTime.UtcNow - _lastLoadCheck).TotalMilliseconds < LOAD_THROTTLE_MS)
                 {
-                    await Task.Delay(50); // Small delay for stability
-                    
-                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    return;
+                }
+                _lastLoadCheck = DateTime.UtcNow;
+            }
+            else
+            {
+                _lastLoadCheck = DateTime.UtcNow;
+                _scrollWorkNeedsDisposal = true;
+            }
+
+            // Coalesce bursty scroll events into one low-priority UI work item.
+            if (_scrollWorkQueued)
+            {
+                return;
+            }
+            _scrollWorkQueued = true;
+
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                _scrollWorkQueued = false;
+                try
+                {
+                    LoadVisibleImages();
+                    LoadMoreModTilesIfNeeded();
+                }
+                finally
+                {
+                    if (_scrollWorkNeedsDisposal)
                     {
-                        // Load images and check if need more tiles
-                        LoadVisibleImages();
-                        LoadMoreModTilesIfNeeded();
-                    });
-                    
-                    // Aggressive disposal after loading
-                    await Task.Delay(300);
-                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => 
-                    {
-                        PerformAggressiveDisposal();
-                    });
+                        _scrollWorkNeedsDisposal = false;
+                        _ = DisposeDistantTilesAfterScrollAsync();
+                    }
+                }
+            });
+        }
+
+        private async Task DisposeDistantTilesAfterScrollAsync()
+        {
+            try
+            {
+                await Task.Delay(300);
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    PerformAggressiveDisposal();
                 });
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("Error disposing distant tiles after scroll", ex);
             }
         }
 
@@ -313,9 +350,16 @@ namespace FlairX_Mod_Manager.Pages
             if (ModsScrollViewer == null || _allModData.Count == 0) return;
             if (_lastLoadedModDataIndex >= _allModData.Count) return; // All data processed
             
-            // Don't use incremental loading if we have active filter/search/category
-            // In those cases, all filtered mods are already loaded
-            if (!string.IsNullOrEmpty(_currentCategory) || _isSearchActive)
+            // Category/search views already materialize their complete result list.
+            // The built-in filters (Active, Broken, Outdated, NoPreviews, Duplicates)
+            // only seed the first 30 rows and rely on incremental loading as well.
+            bool isFilterView =
+                string.Equals(_currentCategory, "Active", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_currentCategory, "Broken", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_currentCategory, "Outdated", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_currentCategory, "NoPreviews", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_currentCategory, "Duplicates", StringComparison.OrdinalIgnoreCase);
+            if ((!string.IsNullOrEmpty(_currentCategory) && !isFilterView) || _isSearchActive)
                 return;
             
             // Incremental loading: load when within 3 viewport heights of bottom

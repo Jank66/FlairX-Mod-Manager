@@ -88,6 +88,7 @@ namespace FlairX_Mod_Manager
 
 
         private bool _isInitializationComplete = false;
+        private bool _viewModeTransitionInProgress = false;
         
         // Category preview popup timer
         private DispatcherTimer? _categoryPreviewCloseTimer;
@@ -129,6 +130,7 @@ namespace FlairX_Mod_Manager
             {
                 Logger.LogInfo("Starting InitializeComponent");
                 InitializeComponent();
+                ApplyLanguageDirection();
                 Logger.LogInfo("InitializeComponent completed successfully");
                 
                 Logger.LogInfo("Loading language dictionary");
@@ -287,69 +289,18 @@ namespace FlairX_Mod_Manager
                 Logger.LogInfo("MainWindow.Closed: begin");
                 if (!_isClosingToTray)
                 {
-                    SaveWindowState();
-                    _globalHotkeyManager?.Dispose();
-                    
-                    // Stop global gamepad
-                    StopGlobalGamepad();
-                    
-                    // Close overlay window
-                    CloseOverlayWindow();
-                    
-                    // Clean up tray icon
-                    if (_trayIconCreated)
-                    {
-                        Shell_NotifyIcon(NIM_DELETE, ref _notifyIconData);
-                        _trayIconCreated = false;
-                    }
-                    
-                    // Dispose icon
-                    _trayIcon?.Dispose();
-                    _trayIcon = null;
-                    
-                    Logger.LogInfo("MainWindow.Closed: synchronous cleanup done, scheduling exit");
-                    Logger.Flush();
-                    
-                    // Force kill process after cleanup to ensure no lingering windows.
-                    // Give the log writer and hotkey unregister enough time to finish;
-                    // 500 ms was often not enough and looked like a crash in the log.
-                    Task.Run(async () =>
-                    {
-                        await Task.Delay(2000);
-                        try
-                        {
-                            Logger.LogInfo("MainWindow.Closed: force-killing process");
-                            Logger.Flush();
-                            var currentProcess = System.Diagnostics.Process.GetCurrentProcess();
-                            currentProcess.Kill();
-                        }
-                        catch
-                        {
-                            // Process already exited
-                        }
-                    });
+                    PerformShutdownCleanup();
+                    ScheduleForcedProcessExit();
                 }
             };
 
             nvSample.Loaded += NvSample_Loaded;
             
-            // Handle pane open/close to show/hide star buttons
-            nvSample.PaneClosing += (s, args) =>
-            {
-                Logger.LogInfo("Pane closing - hiding stars");
-                UpdateStarButtonsVisibility();
-            };
-            
-            nvSample.PaneOpening += (s, args) =>
-            {
-                Logger.LogInfo("Pane opening - showing stars");
-                UpdateStarButtonsVisibility();
-            };
-            
             nvSample.DisplayModeChanged += (s, args) =>
             {
                 Logger.LogInfo($"DisplayModeChanged fired - new mode: {nvSample.DisplayMode}");
-                UpdateStarButtonsVisibility();
+                if (!_viewModeTransitionInProgress && _menuGenerationLock.CurrentCount > 0)
+                    UpdateStarButtonsVisibility();
             };
             
             nvSample.Loaded += (s, e) =>
@@ -428,6 +379,9 @@ namespace FlairX_Mod_Manager
                 presenter.PreferredMaximumHeight = MAX_HEIGHT;
                 appWindow.SetPresenter(presenter);
             }
+
+            // Custom title bar with the search box (MainWindow.TitleBar.cs)
+            InitializeTitleBar();
 
             // Set animation based on settings
             if (OrangeAnimationProgressBar != null)
@@ -580,4 +534,3 @@ namespace FlairX_Mod_Manager
         }
     }
 }
-

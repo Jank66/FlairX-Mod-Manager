@@ -289,29 +289,6 @@ namespace FlairX_Mod_Manager.Services
         #endregion
 
         /// <summary>
-        /// Clean up unused locks (call periodically if needed).
-        /// </summary>
-        public static void Cleanup()
-        {
-            var removed = 0;
-            foreach (var kvp in _fileLocks)
-            {
-                if (kvp.Value.CurrentCount == 1) // Not in use
-                {
-                    if (_fileLocks.TryRemove(kvp.Key, out _))
-                    {
-                        removed++;
-                    }
-                }
-            }
-
-            if (removed > 0)
-            {
-                Logger.LogInfo($"[FileQueue] Cleanup: removed {removed} unused locks");
-            }
-        }
-
-        /// <summary>
         /// Move directory with queued access (for both source and destination).
         /// </summary>
         public static void MoveDirectory(string sourcePath, string destPath)

@@ -273,7 +273,9 @@ namespace FlairX_Mod_Manager.Dialogs
                             SharedUtilities.GetTranslation(_lang, "StarterPack_DownloadingFile") ?? "Downloading file {0}/{1}: {2}",
                             i + 1, _downloadFiles.Count, filename);
 
-                        var tempPath = Path.Combine(PathManager.GetTempDirectory("StarterPack"), $"starterpack_{_gameTag}_{i}_{Guid.NewGuid()}_{filename}");
+                        // The file name comes from the GameBanana API; keep only a safe name part.
+                        var safeFileName = FlairX_Mod_Manager.Services.FileNameHelper.SanitizeDownloadFileName(filename, $"starterpack_{i}.zip");
+                        var tempPath = Path.Combine(PathManager.GetTempDirectory("StarterPack"), $"starterpack_{_gameTag}_{i}_{Guid.NewGuid():N}_{safeFileName}");
                         tempFiles.Add(tempPath);
 
                         var success = await DownloadFileAsync(url, tempPath, size, totalDownloaded, cancellationToken);
@@ -424,11 +426,8 @@ namespace FlairX_Mod_Manager.Dialogs
                 if (!StarterPackToolIds.TryGetValue(_gameTag, out int toolId))
                     return false;
 
-                using var httpClient = new HttpClient();
-                httpClient.DefaultRequestHeaders.Add("User-Agent", "FlairX-Mod-Manager");
-
                 var apiUrl = $"https://gamebanana.com/apiv11/Tool/{toolId}?_csvProperties=_aFiles";
-                var response = await httpClient.GetStringAsync(apiUrl, cancellationToken);
+                var response = await FlairX_Mod_Manager.Services.SharedHttpClient.Instance.GetStringAsync(apiUrl, cancellationToken);
 
                 using var doc = JsonDocument.Parse(response);
                 var root = doc.RootElement;
@@ -471,10 +470,7 @@ namespace FlairX_Mod_Manager.Dialogs
         {
             try
             {
-                using var httpClient = new HttpClient();
-                httpClient.DefaultRequestHeaders.Add("User-Agent", "FlairX-Mod-Manager");
-
-                using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using var response = await FlairX_Mod_Manager.Services.SharedHttpClient.Instance.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
 
                 var totalBytes = response.Content.Headers.ContentLength ?? fileSize;

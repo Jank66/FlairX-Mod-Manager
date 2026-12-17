@@ -98,8 +98,6 @@ namespace FlairX_Mod_Manager.Pages
 
                 _lastScrollTime = now;
 
-                Logger.LogInfo($"Scroll detected - Offset: {_modsScrollViewer?.VerticalOffset}, Scrollable: {_modsScrollViewer?.ScrollableHeight}");
-
                 // Load more mods if user is scrolling near the end
                 await LoadMoreModsIfNeeded();
             }
@@ -144,7 +142,6 @@ namespace FlairX_Mod_Manager.Pages
                 // Load more when we're within 2 viewport heights of the bottom
                 var authorLoadMoreThreshold = authorScrollableHeight - (authorViewportHeight * 2);
                 
-                Logger.LogInfo($"Checking author load threshold: {authorCurrentVerticalOffset} >= {authorLoadMoreThreshold} (scrollable: {authorScrollableHeight}, viewport: {authorViewportHeight})");
                 
                 if (authorCurrentVerticalOffset >= authorLoadMoreThreshold)
                 {
@@ -184,7 +181,6 @@ namespace FlairX_Mod_Manager.Pages
             // Load more when we're within 2 viewport heights of the bottom
             var loadMoreThreshold = scrollableHeight - (viewportHeight * 2);
             
-            Logger.LogInfo($"Checking load threshold: {currentVerticalOffset} >= {loadMoreThreshold} (scrollable: {scrollableHeight}, viewport: {viewportHeight})");
             
             if (currentVerticalOffset >= loadMoreThreshold)
             {
@@ -229,6 +225,41 @@ namespace FlairX_Mod_Manager.Pages
                 _currentSortOrder,
                 _currentSearch);
 
+        /// <summary>
+        /// The multi-page window collector is only needed to re-sort a time range (most liked,
+        /// downloaded, commented). "Latest updated" already comes in that order from GameBanana,
+        /// so Character Skins then page and scroll exactly like "All Mods", with the time range
+        /// applied as a cutoff.
+        /// </summary>
+        private bool UseCollectorWindow() =>
+            IsRecentWindowEligible() &&
+            _currentSecondarySort != GameBananaRecentSecondarySort.LatestUpdated;
+
+        /// <summary>
+        /// Drops records older than the selected time range (paged Character Skins view).
+        /// Once a page reaches the cutoff there is nothing newer further on, so paging stops.
+        /// </summary>
+        private IReadOnlyList<GameBananaService.ModRecord> ApplyTimeRangeCutoff(IReadOnlyList<GameBananaService.ModRecord> records)
+        {
+            if (!IsRecentWindowEligible())
+            {
+                return records;
+            }
+
+            var cutoff = GameBananaRecentSecondarySorter.GetCutoffUnixSeconds(_currentTimeRange, DateTimeOffset.UtcNow);
+            if (!cutoff.HasValue)
+            {
+                return records;
+            }
+
+            var inRange = records.Where(r => r.DateUpdated >= cutoff.Value).ToList();
+            if (inRange.Count < records.Count)
+            {
+                _hasMorePages = false;
+            }
+            return inRange;
+        }
+
         private async Task LoadModsAsync()
         {
             var loadGeneration = Interlocked.Increment(ref _loadGeneration);
@@ -249,7 +280,7 @@ namespace FlairX_Mod_Manager.Pages
                 _mods.Clear();
                 _loadedModIds.Clear();
 
-                var windowEligible = IsRecentWindowEligible();
+                var windowEligible = UseCollectorWindow();
                 var selection = GameBananaRecentSecondarySorter.Normalize(
                     _currentCategoryFilter == CategoryFilter.CharacterSkins,
                     _currentSortOrder,
@@ -344,10 +375,10 @@ namespace FlairX_Mod_Manager.Pages
                 }
                 else
                 {
-                    records = firstPageRecords;
                     _hasMorePages = response.Metadata != null
                         ? !response.Metadata.IsComplete
                         : firstPageRecords.Count >= 50;
+                    records = ApplyTimeRangeCutoff(firstPageRecords);
                 }
 
                 if (partialWindow)
@@ -479,7 +510,7 @@ namespace FlairX_Mod_Manager.Pages
 
             if (generation != _loadGeneration ||
                 _isLoadingMore ||
-                IsRecentWindowEligible() ||
+                UseCollectorWindow() ||
                 !_hasMorePages)
             {
                 return;
@@ -513,7 +544,7 @@ namespace FlairX_Mod_Manager.Pages
                 var installedText = SharedUtilities.GetTranslation(_lang, "Installed");
                 var newViewModels = new List<ModViewModel>();
 
-                foreach (var record in response.Records)
+                foreach (var record in ApplyTimeRangeCutoff(response.Records))
                 {
                     // Skip duplicates (important for infinite scroll and auto-load)
                     if (_loadedModIds.Contains(record.Id))
@@ -596,7 +627,9 @@ namespace FlairX_Mod_Manager.Pages
         {
             // Snapshot first: a new page can append to _mods while this loop is running,
             // which threw "Collection was modified" and aborted the whole image pass.
-            var mods = _mods.Where(m => !string.IsNullOrEmpty(m.ImageUrl)).ToList();
+            // Only tiles without a thumbnail: re-creating every bitmap on each new page made
+            // scrolling heavier the further the list grew.
+            var mods = _mods.Where(m => m.ImageSource == null && !string.IsNullOrEmpty(m.ImageUrl)).ToList();
             foreach (var mod in mods)
             {
                 try

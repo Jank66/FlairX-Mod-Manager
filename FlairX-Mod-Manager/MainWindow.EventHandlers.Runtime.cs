@@ -261,31 +261,7 @@ namespace FlairX_Mod_Manager
             }
         }
 
-        private static async Task OpenDownloadPageAsync(string url)
-        {
-            try
-            {
-                if (await Windows.System.Launcher.LaunchUriAsync(new Uri(url)))
-                {
-                    Logger.LogInfo("Opened download page: " + url);
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning("Launcher failed for " + url + ": " + ex.Message);
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-                Logger.LogInfo("Opened download page via shell: " + url);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("Failed to open download page: " + url, ex);
-            }
-        }
+        private static Task OpenDownloadPageAsync(string url) => LinkLauncher.OpenExternalAsync(url);
 
         private async Task ShowXXMIDownloadDialogAsync(string expectedPath)
         {

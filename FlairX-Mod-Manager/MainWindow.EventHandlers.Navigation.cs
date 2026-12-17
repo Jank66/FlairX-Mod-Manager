@@ -79,94 +79,88 @@ namespace FlairX_Mod_Manager
             // Update context menu after navigation (will be handled by contentFrame.Navigated event)
         }
 
-        private void ViewModeToggleButton_Click(object sender, RoutedEventArgs e)
+        private void SetViewModeSwitchControlsLocked(bool locked)
         {
-            // Toggle view mode and update icon
-            if (ViewModeToggleButton?.Content is FontIcon icon)
+            _viewModeTransitionInProgress = locked;
+
+            if (ViewModeToggleButton != null)
             {
-                bool isCurrentlyCategories = icon.Glyph == "\uE8B3";
-                
-                if (isCurrentlyCategories)
+                ViewModeToggleButton.IsEnabled =
+                    !locked && SettingsManager.Current?.SelectedGameIndex > 0;
+            }
+
+            // While the category list is being rebuilt, collapsing the pane races
+            // NavigationView's layout pass (E_FAIL). Disable its hamburger button too.
+            var paneToggle = Services.VisualTreeSearch.FindChildByName<Button>(nvSample, "TogglePaneButton");
+            if (paneToggle != null)
+                paneToggle.IsEnabled = !locked;
+
+            if (!locked)
+                UpdateStarButtonsVisibility();
+        }
+
+        private async void ViewModeToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModeTransitionInProgress)
+                return;
+
+            if (ViewModeToggleButton?.Content is not FontIcon icon)
+                return;
+
+            _viewModeTransitionInProgress = true;
+            SetViewModeSwitchControlsLocked(true);
+
+            try
+            {
+                bool switchToMods = icon.Glyph == "\uE8B3";
+                icon.Glyph = switchToMods ? "\uE8A9" : "\uE8B3";
+
+                // Save view mode to settings
+                SettingsManager.Current.ViewMode = switchToMods ? "Mods" : "Categories";
+                SettingsManager.Save();
+                SettingsManager.Load(); // Force reload
+
+                bool isCategoriesView = SettingsManager.Current.ViewMode == "Categories";
+                UpdateAllModsButtonText(isCategoriesView);
+                UpdateViewModeTooltip(isCategoriesView);
+                UpdateMenuItemsEnabledState(isCategoriesView);
+
+                // Switch the visible page immediately; rebuilding the menu can take a
+                // moment for large libraries, and the pane toggle stays locked until it ends.
+                if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
                 {
-                    // Switch to mods view
-                    icon.Glyph = "\uE8A9";
-                    
-                    // Save view mode to settings
-                    SettingsManager.Current.ViewMode = "Mods";
-                    SettingsManager.Save();
-                    SettingsManager.Load(); // Force reload
-                    
-                    // Update UI based on settings
-                    bool isCategoriesView = SettingsManager.Current.ViewMode == "Categories";
-                    UpdateAllModsButtonText(isCategoriesView);
-                    UpdateViewModeTooltip(isCategoriesView);
-                    
-                    // Refresh navigation menu to reload category icons and hover previews
-                    _ = GenerateModCharacterMenuAsync();
-                    
-                    // Update menu items enabled state with a small delay to ensure menu is fully loaded
-                    DispatcherQueue.TryEnqueue(async () =>
-                    {
-                        try
-                        {
-                            await Task.Delay(100); // Small delay to ensure menu items are loaded
-                            UpdateMenuItemsEnabledState(isCategoriesView);
-                        }
-                        catch (System.OperationCanceledException)
-                        {
-                            Logger.LogDebug("MainWindow.ViewModeToggleButton_Click failed: canceled");
-                        }
-                        catch (System.Exception ex)
-                        {
-                            Logger.LogError("MainWindow.ViewModeToggleButton_Click failed", ex);
-                        }
-                    });
-                    
-                    // Navigate to ModGridPage if not already there, or change mode if already there
-                    if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
-                    {
-                        modGridPage.CurrentViewMode = FlairX_Mod_Manager.Pages.ModGridPage.ViewMode.Mods;
-                    }
-                    else
-                    {
-                        // Navigate to ModGridPage with all mods
-                        contentFrame.Navigate(typeof(FlairX_Mod_Manager.Pages.ModGridPage), null, new DrillInNavigationTransitionInfo());
-                    }
+                    modGridPage.CurrentViewMode = switchToMods
+                        ? FlairX_Mod_Manager.Pages.ModGridPage.ViewMode.Mods
+                        : FlairX_Mod_Manager.Pages.ModGridPage.ViewMode.Categories;
+                }
+                else if (switchToMods)
+                {
+                    contentFrame.Navigate(typeof(FlairX_Mod_Manager.Pages.ModGridPage), null, new DrillInNavigationTransitionInfo());
                 }
                 else
                 {
-                    // Switch to categories view
-                    icon.Glyph = "\uE8B3";
-                    
-                    // Save view mode to settings
-                    SettingsManager.Current.ViewMode = "Categories";
-                    SettingsManager.Save();
-                    SettingsManager.Load(); // Force reload
-                    
-                    // Update UI based on settings
-                    bool isCategoriesView = SettingsManager.Current.ViewMode == "Categories";
-                    UpdateAllModsButtonText(isCategoriesView);
-                    UpdateViewModeTooltip(isCategoriesView);
-                    
-                    // Refresh navigation menu to reload category icons and hover previews
-                    _ = GenerateModCharacterMenuAsync();
-                    
-                    UpdateMenuItemsEnabledState(isCategoriesView);
-                    
-                    // Navigate to ModGridPage if not already there, or change mode if already there
-                    if (contentFrame.Content is FlairX_Mod_Manager.Pages.ModGridPage modGridPage)
-                    {
-                        modGridPage.CurrentViewMode = FlairX_Mod_Manager.Pages.ModGridPage.ViewMode.Categories;
-                    }
-                    else
-                    {
-                        // Navigate to ModGridPage with categories
-                        contentFrame.Navigate(typeof(FlairX_Mod_Manager.Pages.ModGridPage), "Categories", new DrillInNavigationTransitionInfo());
-                    }
+                    contentFrame.Navigate(typeof(FlairX_Mod_Manager.Pages.ModGridPage), "Categories", new DrillInNavigationTransitionInfo());
                 }
-                
+
+                // Await the full rebuild: the previous fire-and-forget call left the
+                // pane toggle usable while NavigationView was still mutating its items.
+                await GenerateModCharacterMenuAsync();
+                UpdateMenuItemsEnabledState(SettingsManager.Current.ViewMode == "Categories");
+
                 // Unselect menu item since we're going to all mods/categories
                 nvSample.SelectedItem = null;
+            }
+            catch (System.OperationCanceledException)
+            {
+                Logger.LogDebug("MainWindow.ViewModeToggleButton_Click failed: canceled");
+            }
+            catch (System.Exception ex)
+            {
+                Logger.LogError("MainWindow.ViewModeToggleButton_Click failed", ex);
+            }
+            finally
+            {
+                SetViewModeSwitchControlsLocked(false);
             }
         }
 
@@ -202,18 +196,16 @@ namespace FlairX_Mod_Manager
             
             if (ClassicFormatButton != null && WideFormatButton != null)
             {
-                if (isWideFormat)
-                {
-                    // Wide format active
-                    ClassicFormatButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                    WideFormatButton.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-                }
-                else
-                {
-                    // Classic format active
-                    ClassicFormatButton.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-                    WideFormatButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-                }
+                // Segmented control: the selected segment is an accent pill, the other one is plain text
+                var selectedBackground = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                var selectedForeground = (Brush)Application.Current.Resources["TextOnAccentFillColorPrimaryBrush"];
+                var idleBackground = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                var idleForeground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+                ClassicFormatButton.Background = isWideFormat ? idleBackground : selectedBackground;
+                ClassicFormatButton.Foreground = isWideFormat ? idleForeground : selectedForeground;
+                WideFormatButton.Background = isWideFormat ? selectedBackground : idleBackground;
+                WideFormatButton.Foreground = isWideFormat ? selectedForeground : idleForeground;
             }
         }
 
@@ -393,102 +385,6 @@ namespace FlairX_Mod_Manager
             }
         }
 
-        private void RestartApplication()
-        {
-            try
-            {
-                // Try multiple methods to get the executable path
-                string? exePath = null;
-                
-                // Method 1: Get from current process
-                try
-                {
-                    exePath = Process.GetCurrentProcess().MainModule?.FileName;
-                }
-                catch { }
-                
-                // Method 2: Get from Environment
-                if (string.IsNullOrEmpty(exePath))
-                {
-                    exePath = Environment.ProcessPath;
-                }
-                
-                // Method 3: Get from AppDomain
-                if (string.IsNullOrEmpty(exePath))
-                {
-                    var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    var possibleExe = Path.Combine(baseDir, "FlairX Mod Manager.exe");
-                    if (File.Exists(possibleExe))
-                    {
-                        exePath = possibleExe;
-                    }
-                }
-                
-                Logger.LogInfo($"Restart: Executable path = {exePath}");
-                
-                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
-                {
-                    // Get current process ID
-                    var currentProcessId = Process.GetCurrentProcess().Id;
-                    
-                    // Use PowerShell to restart - kill immediately and start new instance
-                    var psCommand = $"Stop-Process -Id {currentProcessId} -Force; Start-Process -FilePath '{exePath}'";
-                    
-                    var psi = new ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -WindowStyle Hidden -Command \"{psCommand}\"",
-                        UseShellExecute = true,
-                        CreateNoWindow = true,
-                        WindowStyle = ProcessWindowStyle.Hidden
-                    };
-                    
-                    Logger.LogInfo($"Restart: Starting restart script (PID: {currentProcessId})...");
-                    Process.Start(psi);
-                    
-                    Logger.LogInfo($"Restart: PowerShell script started, restarting now...");
-                }
-                else
-                {
-                    Logger.LogError($"Restart: Could not find executable at path: {exePath}");
-                    
-                    // Show error to user
-                    var lang = SharedUtilities.LoadLanguageDictionary();
-                    ShowErrorInfo(SharedUtilities.GetTranslation(lang, "Notify_RestartExeMissing"), 3000);
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError("Error restarting application", ex);
-                
-                // Try fallback with cmd
-                try
-                {
-                    var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    var exePath = Path.Combine(baseDir, "FlairX Mod Manager.exe");
-                    
-                    if (File.Exists(exePath))
-                    {
-                        // Use cmd to start the app after a delay
-                        var psi = new ProcessStartInfo
-                        {
-                            FileName = "cmd.exe",
-                            Arguments = $"/c timeout /t 1 /nobreak >nul && start \"\" \"{exePath}\"",
-                            UseShellExecute = true,
-                            CreateNoWindow = true,
-                            WindowStyle = ProcessWindowStyle.Hidden
-                        };
-                        Process.Start(psi);
-                        Application.Current.Exit();
-                    }
-                }
-                catch (Exception ex2)
-                {
-                    Logger.LogError("Fallback restart also failed", ex2);
-                }
-            }
-        }
-
         private async void LauncherFabBorder_PointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             try
@@ -547,11 +443,17 @@ namespace FlairX_Mod_Manager
         private void LauncherFabBorder_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             LauncherFabIcon.Glyph = "\uF5B0";
+            if (GetAppResource<Brush>("AccentFillColorSecondaryBrush") is Brush hoverBrush)
+                LauncherFabBorder.Background = hoverBrush;
+            LauncherFabBorder.Translation = new System.Numerics.Vector3(0, -2, 32);
         }
 
         private void LauncherFabBorder_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             LauncherFabIcon.Glyph = "\uE768";
+            if (GetAppResource<Brush>("AccentFillColorDefaultBrush") is Brush restBrush)
+                LauncherFabBorder.Background = restBrush;
+            LauncherFabBorder.Translation = new System.Numerics.Vector3(0, 0, 24);
         }
 
         private void LauncherFabBorder_PointerWheelChanged(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)

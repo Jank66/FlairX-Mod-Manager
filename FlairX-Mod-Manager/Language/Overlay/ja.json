@@ -36,8 +36,6 @@
   "Section_Preview": "プレビュー",
   "Section_RightStick": "右スティック（ホットキースクロール）",
   "SelectButton_Label": "選択 / MOD切り替え",
-  "SendF10OnOverlayClose_Description": "有効化変更時にMODを自動リロード（管理者権限必要 - フォルダ選択とドラッグ＆ドロップ無効）",
-  "SendF10OnOverlayClose_Label": "MOD自動リロード",
   "TestOverlay_Button": "オーバーレイを開く",
   "TestOverlay_Description": "プレビュー用にオーバーレイウィンドウを開く",
   "TestOverlay_Label": "オーバーレイをテスト",

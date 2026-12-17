@@ -27,8 +27,6 @@ namespace FlairX_Mod_Manager.Pages
             UpdateToggleLabels();
             LoadSettings(); // Load auto-update settings
             ProgressChanged += OnProgressChanged;
-            UpdateAuthorsSwitch.Toggled += UpdateAuthorsSwitch_Toggled;
-            SmartUpdateSwitch.Toggled += SmartUpdateSwitch_Toggled;
         }
 
         ~GBAuthorUpdatePage()
@@ -40,9 +38,6 @@ namespace FlairX_Mod_Manager.Pages
         {
             base.OnNavigatedTo(e);
             ProgressChanged += OnProgressChanged;
-            // Restore switch states according to mode
-            UpdateAuthorsSwitch.IsOn = (CurrentUpdateMode == UpdateMode.Full);
-            SmartUpdateSwitch.IsOn = (CurrentUpdateMode == UpdateMode.Smart);
             UpdateProgressBarUI();
             // Refresh translations when navigating to this page
             UpdateTexts();

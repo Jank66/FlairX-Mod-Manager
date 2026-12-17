@@ -124,12 +124,9 @@ namespace FlairX_Mod_Manager
                 return;
             }
             
-            // Use SemaphoreSlim for proper async synchronization
-            if (!await _menuGenerationLock.WaitAsync(0))
-            {
-                Logger.LogDebug("Menu generation already in progress, skipping");
-                return;
-            }
+            // Serialize rebuilds instead of silently dropping a newer request: a dropped
+            // rebuild leaves the old game's / old view mode's menu on screen.
+            await _menuGenerationLock.WaitAsync();
             
             try
             {
@@ -143,6 +140,14 @@ namespace FlairX_Mod_Manager
                         if (nvSample?.MenuItems != null)
                         {
                             nvSample.MenuItems.Clear();
+                        }
+                        if (nvSample?.FooterMenuItems != null)
+                        {
+                            var stalePinned = nvSample.FooterMenuItems.OfType<NavigationViewItem>()
+                                .Where(item => item.Tag is string tag && tag.StartsWith("Category:", StringComparison.Ordinal))
+                                .ToList();
+                            foreach (var item in stalePinned)
+                                nvSample.FooterMenuItems.Remove(item);
                         }
                     });
                     return;
@@ -178,7 +183,7 @@ namespace FlairX_Mod_Manager
                     
                     // Update UI on main thread
                     var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    DispatcherQueue.TryEnqueue(async () =>
+                    if (!DispatcherQueue.TryEnqueue(async () =>
                     {
                         try
                         {
@@ -211,6 +216,16 @@ namespace FlairX_Mod_Manager
                                 {
                                     // If no items were found, ensure they exist
                                     EnsurePresetsMenuItemExists();
+                                }
+
+                                // Pinned categories are regenerated below. Remove any stale
+                                // ones even when Presets/Settings were not found.
+                                foreach (var item in nvSample.FooterMenuItems.OfType<NavigationViewItem>()
+                                    .Where(footerItem => footerItem.Tag is string tag &&
+                                                         tag.StartsWith("Category:", StringComparison.Ordinal))
+                                    .ToList())
+                                {
+                                    nvSample.FooterMenuItems.Remove(item);
                                 }
                                 
                                 // Generate pinned categories in footer menu
@@ -264,27 +279,11 @@ namespace FlairX_Mod_Manager
                                     // Add Favourites section if there are any favorites
                                     if (favoriteCategories.Count > 0)
                                     {
-                                        // Create Favourites header
-                                        var brush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 215, 0)); // Gold color for favorites
-                                        
-                                        var headerText = new TextBlock
-                                        {
-                                            Text = $"────── {SharedUtilities.GetTranslation(_lang, "Favourites")} ──────",
-                                            TextAlignment = TextAlignment.Center,
-                                            HorizontalAlignment = HorizontalAlignment.Center,
-                                            Foreground = brush
-                                        };
-                                        
-                                        var headerItem = new NavigationViewItem
-                                        {
-                                            Content = headerText,
-                                            IsEnabled = true,
-                                            SelectsOnInvoked = false,
-                                            HorizontalContentAlignment = HorizontalAlignment.Center,
-                                            Tag = "__SECTION_HEADER_FAVOURITES__"
-                                        };
-                                        
-                                        nvSample.MenuItems.Add(headerItem);
+                                        // Favourites section header
+                                        nvSample.MenuItems.Add(CreateMenuSectionHeader(
+                                            SharedUtilities.GetTranslation(_lang, "Favourites"),
+                                            "\uE735",
+                                            "__SECTION_HEADER_FAVOURITES__"));
                                         
                                         // Add favorite categories
                                         foreach (var category in favoriteCategories.OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
@@ -332,28 +331,8 @@ namespace FlairX_Mod_Manager
                                     // Add categories with section headers
                                     foreach (var letter in sortedGroupKeys)
                                     {
-                                        // Create centered header with TextBlock and fixed gray color
-                                        var brush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 128, 128, 128)); // Fixed gray
-                                        
-                                        var headerText = new TextBlock
-                                        {
-                                            Text = $"────── {letter} ──────",
-                                            TextAlignment = TextAlignment.Center,
-                                            HorizontalAlignment = HorizontalAlignment.Center,
-                                            Foreground = brush
-                                        };
-                                        
-                                        // Use ENABLED NavigationViewItem (disabled forces gray which changes)
-                                        var headerItem = new NavigationViewItem
-                                        {
-                                            Content = headerText,
-                                            IsEnabled = true, // Keep enabled to prevent automatic color override
-                                            SelectsOnInvoked = false,
-                                            HorizontalContentAlignment = HorizontalAlignment.Center,
-                                            Tag = "__SECTION_HEADER__" // Mark as header so it won't be selected
-                                        };
-                                        
-                                        nvSample.MenuItems.Add(headerItem);
+                                        // Alphabetical section header
+                                        nvSample.MenuItems.Add(CreateMenuSectionHeader(letter.ToString(), null, "__SECTION_HEADER__"));
                                         
                                         // Add categories in this section (sorted alphabetically)
                                         foreach (var category in categoryGroups[letter].OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
@@ -396,19 +375,22 @@ namespace FlairX_Mod_Manager
                             
                             // Update star buttons visibility based on current display mode
                             UpdateStarButtonsVisibility();
+
+                            // Keep the search cache in sync with the freshly generated menu.
+                            _allMenuItems = nvSample.MenuItems.OfType<NavigationViewItem>().ToList();
+                            _allFooterItems = nvSample.FooterMenuItems.OfType<NavigationViewItem>().ToList();
                             
                             // Signal completion so callers can rely on menu being populated
                             tcs.TrySetResult(true);
                         }
-                    });
-
-                    // Wait for the UI update to complete (or timeout after a short interval)
-                    var delayTask = Task.Delay(2000);
-                    var completed = await Task.WhenAny(tcs.Task, delayTask);
-                    if (completed != tcs.Task)
+                    }))
                     {
-                        Logger.LogWarning("UI update for menu generation timed out");
+                        tcs.TrySetResult(false);
                     }
+
+                    // Never release the generation lock while the menu is still being
+                    // populated: a second rebuild would clear items added by this one.
+                    await tcs.Task;
                 });
             }
             catch (Exception ex)
@@ -468,8 +450,8 @@ namespace FlairX_Mod_Manager
                     var imageIcon = new ImageIcon
                     {
                         Source = bitmap,
-                        Width = 32,
-                        Height = 32
+                        Width = 28,
+                        Height = 28
                     };
                     
                     return imageIcon;
@@ -481,7 +463,7 @@ namespace FlairX_Mod_Manager
             }
             
             // Fallback to default character icon if image doesn't exist or fails to load
-            return new FontIcon { Glyph = "\uEA8C" };
+            return new FontIcon { Glyph = "\uEA8C", FontSize = 14 };
         }
 
         private void EnsurePresetsMenuItemExists()
@@ -528,6 +510,7 @@ namespace FlairX_Mod_Manager
         {
             // First reload our own language dictionary
             LoadLanguage();
+            ApplyLanguageDirection();
             
             SetSearchBoxPlaceholder();
             SetFooterMenuTranslations();
@@ -667,12 +650,10 @@ namespace FlairX_Mod_Manager
             {
                 Glyph = isFavorite ? "\uE735" : "\uE734",
                 FontSize = 14,
-                Foreground = isFavorite 
-                    ? new SolidColorBrush(Microsoft.UI.Colors.Gold) 
-                    : new SolidColorBrush(Microsoft.UI.Colors.White)
+                Foreground = GetMenuStarBrush(isFavorite)
             };
             
-            // Create star button for the first column
+            // Star button on the right side of the row
             var starButton = new Button
             {
                 Content = starIcon,
@@ -683,8 +664,11 @@ namespace FlairX_Mod_Manager
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Width = 28,
                 Height = 28,
+                MinWidth = 28,
                 Tag = category
             };
+            if (GetAppResource<Style>("FxSubtleButtonStyle") is Style starStyle)
+                starButton.Style = starStyle;
             
             // Store in dictionary for later access (presenter and column will be added when item loads)
             _categoryStarButtons[category] = (starButton, starIcon, null, null);
@@ -708,9 +692,7 @@ namespace FlairX_Mod_Manager
                 
                 // Update icon
                 starIcon.Glyph = newFavoriteState ? "\uE735" : "\uE734";
-                starIcon.Foreground = newFavoriteState 
-                    ? new SolidColorBrush(Microsoft.UI.Colors.Gold) 
-                    : new SolidColorBrush(Microsoft.UI.Colors.White);
+                starIcon.Foreground = GetMenuStarBrush(newFavoriteState);
                 
                 // Regenerate menu to reorganize sections
                 _ = GenerateModCharacterMenuAsync();
@@ -753,6 +735,62 @@ namespace FlairX_Mod_Manager
                     Logger.LogError("MainWindow.AddCategoryToMenu failed", ex);
                 }
             };
+        }
+
+        /// <summary>
+        /// Non-selectable section label in the category list ("Favourites", "A", "B", ...).
+        /// Kept as a NavigationViewItem so existing menu code that iterates items keeps working.
+        /// </summary>
+        private static NavigationViewItem CreateMenuSectionHeader(string text, string? glyph, string tag)
+        {
+            var panel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            if (!string.IsNullOrEmpty(glyph))
+            {
+                panel.Children.Add(new FontIcon
+                {
+                    Glyph = glyph,
+                    FontSize = 12,
+                    Foreground = GetMenuStarBrush(true)
+                });
+            }
+
+            var label = new TextBlock
+            {
+                Text = text,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (GetAppResource<Style>("FxSectionHeaderTextStyle") is Style headerStyle)
+                label.Style = headerStyle;
+            panel.Children.Add(label);
+
+            return new NavigationViewItem
+            {
+                Content = panel,
+                IsEnabled = true, // Disabled items get the system "disabled" colour
+                SelectsOnInvoked = false,
+                IsHitTestVisible = false,
+                IsTabStop = false,
+                MinHeight = 28,
+                Height = 32,
+                Margin = new Thickness(4, 8, 0, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Tag = tag
+            };
+        }
+
+        /// <summary>Favourite stars use the Fluent caution (gold) colour, empty stars a quiet text colour.</summary>
+        private static Brush GetMenuStarBrush(bool isFavorite)
+        {
+            var key = isFavorite ? "SystemFillColorCautionBrush" : "TextFillColorTertiaryBrush";
+            if (GetAppResource<Brush>(key) is Brush brush)
+                return brush;
+            return new SolidColorBrush(isFavorite ? Microsoft.UI.Colors.Gold : Microsoft.UI.Colors.Gray);
         }
     }
 }

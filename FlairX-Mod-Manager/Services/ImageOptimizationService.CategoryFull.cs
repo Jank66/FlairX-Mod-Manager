@@ -63,13 +63,6 @@ namespace FlairX_Mod_Manager.Services
             }
         }
 
-        /// <summary>
-        /// Synchronous wrapper for backward compatibility
-        /// </summary>
-        public static void ProcessCategoryPreview(string categoryDir, OptimizationContext context)
-        {
-            ProcessCategoryPreviewLiteAsync(categoryDir, context, showProgressDialog: false).GetAwaiter().GetResult();
-        }
 
         /// <summary>
         /// Process category preview in CategoryFull mode - complete optimization with cropping and thumbnails

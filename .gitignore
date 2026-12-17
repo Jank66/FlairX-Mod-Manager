@@ -35,3 +35,6 @@ Settings/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Local source backups
+_backups/

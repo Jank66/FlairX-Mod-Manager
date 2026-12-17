@@ -25,8 +25,6 @@
   "TestOverlay_Button": "Open Overlay",
   "ToggleHotkey_Label": "Toggle Hotkey",
   "FilterActiveHotkey_Label": "Filter Active Hotkey",
-  "SendF10OnOverlayClose_Label": "Auto-reload mods",
-  "SendF10OnOverlayClose_Description": "Automatically reload mods when activation changes",
   "GamepadEnabled_Label": "Enable Gamepad",
   "GamepadEnabled_Description": "Use Xbox controller to navigate overlay",
   "UseLeftStick_Label": "Use Left Stick",

@@ -80,28 +80,37 @@ namespace FlairX_Mod_Manager
 
         private void NavigationView_PaneClosing(NavigationView sender, object args)
         {
-            // Hide title and elements when panel is closing
-            if (PaneTitleText != null)
-                PaneTitleText.Visibility = Visibility.Collapsed;
+            // Collapsing the pane while the view-mode switch is still rebuilding the
+            // category menu races NavigationView's own layout pass and fails with E_FAIL.
+            // Keep the pane open until that transition has fully completed.
+            if (_viewModeTransitionInProgress || _menuGenerationLock.CurrentCount == 0)
+            {
+                if (args is NavigationViewPaneClosingEventArgs closingArgs)
+                    closingArgs.Cancel = true;
+                return;
+            }
+
+            // Hide pane tools when the pane collapses to compact mode
             if (OrangeAnimationProgressBar != null)
                 OrangeAnimationProgressBar.Visibility = Visibility.Collapsed;
             if (PaneContentGrid != null)
                 PaneContentGrid.Visibility = Visibility.Collapsed;
             if (PaneButtonsGrid != null)
                 PaneButtonsGrid.Visibility = Visibility.Collapsed;
+            UpdateStarButtonsVisibility();
         }
 
         private void NavigationView_PaneOpening(NavigationView sender, object args)
         {
-            // Show title and elements when panel is opening
-            if (PaneTitleText != null)
-                PaneTitleText.Visibility = Visibility.Visible;
+            // Show pane tools when the pane expands
             if (OrangeAnimationProgressBar != null)
                 OrangeAnimationProgressBar.Visibility = Visibility.Visible;
             if (PaneContentGrid != null)
                 PaneContentGrid.Visibility = Visibility.Visible;
             if (PaneButtonsGrid != null)
                 PaneButtonsGrid.Visibility = Visibility.Visible;
+            if (!_viewModeTransitionInProgress && _menuGenerationLock.CurrentCount > 0)
+                UpdateStarButtonsVisibility();
         }
 
         // Every keystroke can start a menu rebuild. Only the newest run may touch the menu.
@@ -171,6 +180,7 @@ namespace FlairX_Mod_Manager
                                     if (f.Parent == null && !nvSample.FooterMenuItems.Contains(f))
                                         nvSample.FooterMenuItems.Add(f);
                                 }
+                                UpdateMenuItemsEnabledState(IsCurrentlyInCategoryMode());
                             }
                             catch (Exception ex)
                             {
@@ -255,7 +265,14 @@ namespace FlairX_Mod_Manager
                                 if (!nvSample.FooterMenuItems.Contains(item))
                                     nvSample.FooterMenuItems.Add(item);
                             }
+                            else if (tag?.StartsWith("Category:", StringComparison.Ordinal) == true &&
+                                     !nvSample.FooterMenuItems.Contains(item))
+                            {
+                                // Pinned categories stay available while the category list is filtered.
+                                nvSample.FooterMenuItems.Add(item);
+                            }
                         }
+                        UpdateMenuItemsEnabledState(IsCurrentlyInCategoryMode());
                     }
                     catch (Exception ex)
                     {

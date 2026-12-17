@@ -31,18 +31,18 @@ namespace FlairX_Mod_Manager.Services
             {
                 // Source is wider - crop width
                 cropHeight = image.Height;
-                cropWidth = (int)(cropHeight * targetRatio);
+                cropWidth = (int)Math.Round(cropHeight * targetRatio);
             }
             else
             {
                 // Source is taller - crop height
                 cropWidth = image.Width;
-                cropHeight = (int)(cropWidth / targetRatio);
+                cropHeight = (int)Math.Round(cropWidth / targetRatio);
             }
             
             // Ensure crop dimensions don't exceed image dimensions
-            cropWidth = Math.Min(cropWidth, image.Width);
-            cropHeight = Math.Min(cropHeight, image.Height);
+            cropWidth = Math.Clamp(cropWidth, 1, image.Width);
+            cropHeight = Math.Clamp(cropHeight, 1, image.Height);
             
             int x, y;
             
@@ -103,6 +103,7 @@ namespace FlairX_Mod_Manager.Services
                 {
                     // Calculate edge intensity map
                     double[,] edgeMap = CalculateEdgeMap(sample);
+                    ApplyCenterPrior(edgeMap, 0.22);
                     
                     // Find the best crop position by sliding window
                     double scaleX = (double)image.Width / sampleWidth;
@@ -151,6 +152,7 @@ namespace FlairX_Mod_Manager.Services
                 {
                     // Calculate entropy map
                     double[,] entropyMap = CalculateEntropyMap(sample);
+                    ApplyCenterPrior(entropyMap, 0.15);
                     
                     // Find the best crop position
                     double scaleX = (double)image.Width / sampleWidth;
@@ -254,30 +256,30 @@ namespace FlairX_Mod_Manager.Services
                         int gx = 0, gy = 0;
                         
                         // Top row
-                        int gray = (prevRow[x - 1].R + prevRow[x - 1].G + prevRow[x - 1].B) / 3;
+                        int gray = GetGray(prevRow[x - 1]);
                         gx += -1 * gray; gy += -1 * gray;
                         
-                        gray = (prevRow[x].R + prevRow[x].G + prevRow[x].B) / 3;
+                        gray = GetGray(prevRow[x]);
                         gy += -2 * gray;
                         
-                        gray = (prevRow[x + 1].R + prevRow[x + 1].G + prevRow[x + 1].B) / 3;
+                        gray = GetGray(prevRow[x + 1]);
                         gx += 1 * gray; gy += -1 * gray;
                         
                         // Middle row
-                        gray = (currRow[x - 1].R + currRow[x - 1].G + currRow[x - 1].B) / 3;
+                        gray = GetGray(currRow[x - 1]);
                         gx += -2 * gray;
                         
-                        gray = (currRow[x + 1].R + currRow[x + 1].G + currRow[x + 1].B) / 3;
+                        gray = GetGray(currRow[x + 1]);
                         gx += 2 * gray;
                         
                         // Bottom row
-                        gray = (nextRow[x - 1].R + nextRow[x - 1].G + nextRow[x - 1].B) / 3;
+                        gray = GetGray(nextRow[x - 1]);
                         gx += -1 * gray; gy += 1 * gray;
                         
-                        gray = (nextRow[x].R + nextRow[x].G + nextRow[x].B) / 3;
+                        gray = GetGray(nextRow[x]);
                         gy += 2 * gray;
                         
-                        gray = (nextRow[x + 1].R + nextRow[x + 1].G + nextRow[x + 1].B) / 3;
+                        gray = GetGray(nextRow[x + 1]);
                         gx += 1 * gray; gy += 1 * gray;
                         
                         edgeMap[x, y] = Math.Sqrt(gx * gx + gy * gy);
@@ -286,6 +288,33 @@ namespace FlairX_Mod_Manager.Services
             });
             
             return edgeMap;
+        }
+
+        private static int GetGray(Rgba32 pixel)
+        {
+            // Transparent pixels are not image content. Treating them as black
+            // creates huge artificial edges around PNG cut-outs.
+            return pixel.A < 16 ? 0 : (pixel.R + pixel.G + pixel.B) / 3;
+        }
+
+        private static void ApplyCenterPrior(double[,] map, double strength)
+        {
+            int width = map.GetLength(0);
+            int height = map.GetLength(1);
+            double centerX = width / 2.0;
+            double centerY = height / 2.0;
+            double maxDistance = Math.Sqrt(centerX * centerX + centerY * centerY);
+            if (maxDistance <= 0) return;
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    double distance = Math.Sqrt(
+                        Math.Pow(x - centerX, 2) + Math.Pow(y - centerY, 2));
+                    map[x, y] *= 1.0 - strength * (distance / maxDistance);
+                }
+            }
         }
         
         /// <summary>
@@ -316,7 +345,7 @@ namespace FlairX_Mod_Manager.Services
                             for (int dx = -windowSize; dx <= windowSize; dx++)
                             {
                                 ref Rgba32 pixel = ref row[x + dx];
-                                int gray = (pixel.R + pixel.G + pixel.B) / 3;
+                                int gray = GetGray(pixel);
                                 
                                 sum += gray;
                                 sumSq += gray * gray;
@@ -342,6 +371,7 @@ namespace FlairX_Mod_Manager.Services
             int width = image.Width;
             int height = image.Height;
             double[,] attentionMap = new double[width, height];
+            double[,] edgeMap = CalculateEdgeMap(image);
             
             // Process pixels safely with ImageSharp
             image.ProcessPixelRows(accessor =>
@@ -356,30 +386,51 @@ namespace FlairX_Mod_Manager.Services
                         int r = pixel.R;
                         int g = pixel.G;
                         int b = pixel.B;
-                        
-                        // Calculate brightness (0-255)
-                        double brightness = (r + g + b) / 3.0;
-                        
-                        // Calculate saturation (0-1)
+
+                        if (pixel.A < 16)
+                        {
+                            attentionMap[x, y] = 0;
+                            continue;
+                        }
+
                         int max = Math.Max(r, Math.Max(g, b));
                         int min = Math.Min(r, Math.Min(g, b));
-                        double saturation = max == 0 ? 0 : (max - min) / (double)max;
-                        
-                        // Combine brightness and saturation with bias towards center
+
+                        // Edges and saturated/skin-coloured areas are much better
+                        // subject markers than raw brightness (which just selects
+                        // white backgrounds and bright skies).
+                        double edge = Math.Min(1.0, edgeMap[x, y] / 255.0);
+                        double colorfulness = max == 0 ? 0 : (max - min) / (double)max;
+                        double skin = SkinToneScore(r, g, b);
+
                         double centerX = width / 2.0;
                         double centerY = height / 2.0;
                         double distanceFromCenter = Math.Sqrt(Math.Pow(x - centerX, 2) + Math.Pow(y - centerY, 2));
                         double maxDistance = Math.Sqrt(centerX * centerX + centerY * centerY);
-                        double centerBias = 1.0 - (distanceFromCenter / maxDistance) * 0.3; // 30% bias towards center
-                        
-                        // Normalize: brightness (0-255) * 0.7 + saturation (0-1) * 255 * 0.3
-                        // Both components now in same scale (0-255)
-                        attentionMap[x, y] = (brightness * 0.7 + saturation * 255.0 * 0.3) * centerBias;
+                        double centerBias = 1.0 - (distanceFromCenter / Math.Max(1, maxDistance)) * 0.30;
+
+                        attentionMap[x, y] =
+                            (edge * 0.55 + colorfulness * 0.25 + skin * 0.20) * centerBias;
                     }
                 }
             });
             
             return attentionMap;
+        }
+
+        private static double SkinToneScore(int r, int g, int b)
+        {
+            // Soft skin-colour prior for character/portrait previews. It is only
+            // one input to the attention map, so neutral images are not forced
+            // into a face crop.
+            int max = Math.Max(r, Math.Max(g, b));
+            int min = Math.Min(r, Math.Min(g, b));
+            bool plausibleSkin =
+                r > 80 && g > 30 && b > 15 &&
+                max - min > 15 &&
+                r > g && r > b &&
+                Math.Abs(r - g) > 10;
+            return plausibleSkin ? 1.0 : 0.0;
         }
         
         /// <summary>
@@ -389,6 +440,8 @@ namespace FlairX_Mod_Manager.Services
         {
             int width = map.GetLength(0);
             int height = map.GetLength(1);
+            cropWidth = Math.Clamp(cropWidth, 1, width);
+            cropHeight = Math.Clamp(cropHeight, 1, height);
             
             double bestScore = double.MinValue;
             int bestX = 0;

@@ -316,8 +316,8 @@ namespace FlairX_Mod_Manager.Pages
                 // Get current order
                 var currentOrder = items.ToList();
                 
-                // Calculate new order - favorites first, then by current sort mode
-                var sortedItems = items.OrderByDescending(m => m.IsFavorite)
+                // Calculate new order - active first (if enabled), favorites, then by current sort mode
+                var sortedItems = OrderByPinned(items, m => m.IsActive, m => m.IsFavorite)
                                       .ThenBy(m => GetSortKey(m))
                                       .ToList();
                 
@@ -394,8 +394,8 @@ namespace FlairX_Mod_Manager.Pages
                 var items = ModsGrid.ItemsSource as ObservableCollection<ModTile>;
                 if (items == null) return;
                 
-                // Sort: favorites first, then by current sort mode
-                var sortedItems = items.OrderByDescending(m => m.IsFavorite)
+                // Sort: active first (if enabled), favorites, then by current sort mode
+                var sortedItems = OrderByPinned(items, m => m.IsActive, m => m.IsFavorite)
                                       .ThenBy(m => GetSortKey(m))
                                       .ToList();
                 
@@ -414,6 +414,17 @@ namespace FlairX_Mod_Manager.Pages
             }
         }
         
+        /// <summary>
+        /// Pinned ordering for mod grids: active mods first when "active mods to top" is enabled,
+        /// then favourites. Active has priority over favourite.
+        /// </summary>
+        private static IOrderedEnumerable<T> OrderByPinned<T>(IEnumerable<T> source, Func<T, bool> isActive, Func<T, bool> isFavorite)
+        {
+            if (SettingsManager.Current.ActiveModsToTopEnabled)
+                return source.OrderByDescending(isActive).ThenByDescending(isFavorite);
+            return source.OrderByDescending(isFavorite);
+        }
+
         private object GetSortKey(ModTile mod)
         {
             // Use current sort mode to determine secondary sort key

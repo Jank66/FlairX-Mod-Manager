@@ -284,187 +284,132 @@ namespace FlairX_Mod_Manager
             }
         }
 
+        private const string UpdateFolderName = ".fxmm-update";
+        private const string AppExeName = "FlairX Mod Manager.exe";
+        private const string LauncherExeName = "FlairX Mod Manager Launcher.exe";
+        private const string UpdaterExeName = "FlairX Mod Manager Updater.exe";
+
+        /// <summary>
+        /// Downloads, verifies and extracts the update, then hands it to the updater (the
+        /// launcher from the new package, started from a temporary copy) and closes the app.
+        /// </summary>
+        /// <remarks>
+        /// The update files live outside <c>app\Settings</c>, so "clear settings" can no longer
+        /// delete them halfway through, and no batch file is involved, so install paths with
+        /// non-ASCII characters or '%' work.
+        /// </remarks>
         public static async Task<bool> DownloadAndInstallUpdateAsync(string downloadUrl, IProgress<int>? progress = null, bool clearSettings = false, string? expectedSha256 = null)
         {
             try
             {
-                var tempDir = PathManager.GetTempDirectory("Update");
-                var archivePath = Path.Combine(tempDir, "update.zip");
-                
-                // Create temp directory
-                if (Directory.Exists(tempDir))
-                    Directory.Delete(tempDir, true);
-                Directory.CreateDirectory(tempDir);
-                
+                if (string.IsNullOrWhiteSpace(expectedSha256))
+                {
+                    Logger.LogError("Update refused: no SHA-256 checksum was provided for the update archive");
+                    return false;
+                }
+
+                var currentExePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+                var currentDir = string.IsNullOrEmpty(currentExePath) ? null : Path.GetDirectoryName(currentExePath);
+                // The app lives in <root>\app; the launcher and the update target are in <root>.
+                var installRoot = string.IsNullOrEmpty(currentDir) ? null : Path.GetDirectoryName(currentDir);
+                if (string.IsNullOrEmpty(installRoot))
+                {
+                    Logger.LogError("Failed to determine the install directory");
+                    return false;
+                }
+
+                Logger.LogInfo($"Current exe: {currentExePath}");
+                Logger.LogInfo($"Install root (target): {installRoot}");
+
+                var updateRoot = PrepareUpdateRoot(installRoot);
+                var archivePath = Path.Combine(updateRoot, "update.zip");
+                var extractPath = Path.Combine(updateRoot, "extracted");
+
                 // Download update
                 Logger.LogInfo($"Downloading update from: {downloadUrl}");
                 using (var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
                 {
                     response.EnsureSuccessStatusCode();
-                    
+
                     var totalBytes = response.Content.Headers.ContentLength ?? 0;
                     var downloadedBytes = 0L;
-                    
-                    using var contentStream = await response.Content.ReadAsStreamAsync();
-                    using var fileStream = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-                    
-                    var buffer = new byte[8192];
+
+                    await using var contentStream = await response.Content.ReadAsStreamAsync();
+                    await using var fileStream = new FileStream(archivePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+
+                    var buffer = new byte[81920];
                     int bytesRead;
-                    
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+
+                    while ((bytesRead = await contentStream.ReadAsync(buffer)) > 0)
                     {
-                        await fileStream.WriteAsync(buffer, 0, bytesRead);
+                        await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
                         downloadedBytes += bytesRead;
-                        
+
                         if (totalBytes > 0)
                         {
-                            var progressPercentage = (int)((downloadedBytes * 100) / totalBytes);
-                            progress?.Report(progressPercentage);
+                            progress?.Report((int)(downloadedBytes * 100 / totalBytes));
                         }
                     }
                 }
-                
-                Logger.LogInfo("Download completed, extracting update...");
 
-                if (!string.IsNullOrWhiteSpace(expectedSha256))
+                var actualSha256 = await ComputeSha256Async(archivePath);
+                if (!actualSha256.Equals(expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
-                    var actualSha256 = await ComputeSha256Async(archivePath);
-                    if (!actualSha256.Equals(expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidDataException(
-                            $"Update archive SHA-256 mismatch. Expected {expectedSha256}, got {actualSha256}.");
-                    }
+                    throw new InvalidDataException(
+                        $"Update archive SHA-256 mismatch. Expected {expectedSha256}, got {actualSha256}.");
+                }
+                Logger.LogInfo("Update archive SHA-256 verified");
 
-                    Logger.LogInfo("Update archive SHA-256 verified");
-                }
-                else
-                {
-                    Logger.LogWarning("Update archive has no SHA-256 checksum; verification was skipped");
-                }
-                
-                // Extract to temp directory using SharpSevenZip
-                var extractPath = Path.Combine(tempDir, "extracted");
                 Directory.CreateDirectory(extractPath);
-                
-                try
-                {
-                    Logger.LogInfo($"Extracting archive: {archivePath}");
-                    ArchiveHelper.ExtractToDirectory(archivePath, extractPath);
-                    
-                    // Check if all files are in a single root folder and skip it
-                    var topLevelItems = Directory.GetFileSystemEntries(extractPath);
-                    if (topLevelItems.Length == 1 && Directory.Exists(topLevelItems[0]))
-                    {
-                        var rootFolder = topLevelItems[0];
-                        Logger.LogInfo($"Skipping root folder: {Path.GetFileName(rootFolder)}");
-                        
-                        // Move all files from root folder to extract path
-                        var tempMoveDir = Path.Combine(tempDir, "temp_move");
-                        Directory.Move(rootFolder, tempMoveDir);
-                        Directory.Delete(extractPath);
-                        Directory.Move(tempMoveDir, extractPath);
-                    }
-                    
-                    Logger.LogInfo($"Extraction completed");
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError("Archive extraction failed", ex);
-                    throw;
-                }
-                
-                // Create update script
-                var currentExePath = Process.GetCurrentProcess().MainModule?.FileName;
-                if (string.IsNullOrEmpty(currentExePath))
-                {
-                    Logger.LogError("Failed to get current executable path");
-                    return false;
-                }
-                
-                var currentDir = Path.GetDirectoryName(currentExePath);
-                if (string.IsNullOrEmpty(currentDir))
-                {
-                    Logger.LogError("Failed to get current directory");
-                    return false;
-                }
-                
-                // Go up one directory (from app/ to root with launcher)
-                var parentDir = Path.GetDirectoryName(currentDir);
-                if (string.IsNullOrEmpty(parentDir))
-                {
-                    Logger.LogError("Failed to get parent directory");
-                    return false;
-                }
-                
-                Logger.LogInfo($"Current exe: {currentExePath}");
-                Logger.LogInfo($"Current dir: {currentDir}");
-                Logger.LogInfo($"Parent dir (target): {parentDir}");
-                
-                // Create batch script to replace files after app closes
-                var scriptPath = Path.Combine(tempDir, "update.bat");
-                
-                var script = $@"@echo off
-cd /d ""{parentDir}""
-timeout /t 3 /nobreak > nul
-echo Applying update...
+                Logger.LogInfo("Extracting update archive");
+                await Task.Run(() => ArchiveHelper.ExtractToDirectory(archivePath, extractPath));
 
-REM Kill any remaining processes
-taskkill /f /im ""FlairX Mod Manager.exe"" 2>nul
-taskkill /f /im ""FlairX Mod Manager Launcher.exe"" 2>nul
-timeout /t 1 /nobreak > nul
-{(clearSettings ? $@"
-REM Clear settings folder
-echo Clearing settings folder...
-if exist "".\app\Settings"" rmdir /s /q "".\app\Settings""
-" : "")}
-REM Try robocopy first (more reliable)
-echo Trying robocopy...
-robocopy ""{extractPath}"" . /E /IS /IT /R:3 /W:1 /XD .git /XF *.log *.tmp >nul 2>&1
-if %errorlevel% lss 8 (
-    echo Robocopy completed successfully
-    goto :verify
-)
-
-REM Fallback to xcopy if robocopy failed or not available
-echo Robocopy failed or not available, using xcopy fallback...
-xcopy ""{extractPath}\*"" . /E /I /Y /H /R
-if %errorlevel% neq 0 (
-    echo Both robocopy and xcopy failed!
-    pause
-    exit /b 1
-)
-echo Xcopy completed successfully
-
-:verify
-REM Verify main executable exists
-if not exist "".\app\FlairX Mod Manager.exe"" (
-    echo ERROR: Main executable not found after update!
-    pause
-    exit /b 1
-)
-
-echo Update completed successfully!
-timeout /t 2 /nobreak > nul
-start """" "".\FlairX Mod Manager Launcher.exe""
-cd /d ""{Path.GetDirectoryName(tempDir)}""
-rmdir /s /q ""{tempDir}""
-";
-                
-                File.WriteAllText(scriptPath, script);
-                
-                // Start update script and close application
-                Logger.LogInfo("Starting update script...");
-                Process.Start(new ProcessStartInfo
+                // Packages built with a single root folder are unwrapped.
+                var topLevelItems = Directory.GetFileSystemEntries(extractPath);
+                if (topLevelItems.Length == 1 && Directory.Exists(topLevelItems[0]))
                 {
-                    FileName = scriptPath,
-                    UseShellExecute = true,
+                    Logger.LogInfo($"Skipping root folder: {Path.GetFileName(topLevelItems[0])}");
+                    var unwrapped = Path.Combine(updateRoot, "unwrapped");
+                    Directory.Move(topLevelItems[0], unwrapped);
+                    Directory.Delete(extractPath);
+                    Directory.Move(unwrapped, extractPath);
+                }
+
+                var newLauncher = Path.Combine(extractPath, LauncherExeName);
+                if (!File.Exists(Path.Combine(extractPath, "app", AppExeName)) || !File.Exists(newLauncher))
+                {
+                    throw new InvalidDataException("The update package does not have the expected layout (launcher + app folder).");
+                }
+
+                // Run the updater from a copy outside the install folder so it can replace the launcher too.
+                var updaterPath = Path.Combine(updateRoot, UpdaterExeName);
+                File.Copy(newLauncher, updaterPath, overwrite: true);
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = updaterPath,
+                    UseShellExecute = false,
                     CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
-                });
-                
-                // Close application
-                Environment.Exit(0);
-                
+                    WorkingDirectory = updateRoot
+                };
+                startInfo.ArgumentList.Add("--apply-update");
+                startInfo.ArgumentList.Add("--source");
+                startInfo.ArgumentList.Add(extractPath);
+                startInfo.ArgumentList.Add("--target");
+                startInfo.ArgumentList.Add(installRoot);
+                startInfo.ArgumentList.Add("--wait-pid");
+                startInfo.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (clearSettings)
+                {
+                    startInfo.ArgumentList.Add("--clear-settings");
+                }
+
+                Logger.LogInfo("Starting updater and closing the application");
+                using (Process.Start(startInfo))
+                {
+                }
+
+                RequestApplicationShutdown();
                 return true;
             }
             catch (Exception ex)
@@ -472,6 +417,91 @@ rmdir /s /q ""{tempDir}""
                 Logger.LogError("Failed to download and install update", ex);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Returns an empty working folder for the update. The install root is preferred (it is
+        /// writable, and a copy within one volume is fast); local app data is the fallback.
+        /// </summary>
+        private static string PrepareUpdateRoot(string installRoot)
+        {
+            Exception? lastError = null;
+            foreach (var candidate in GetUpdateRootCandidates(installRoot))
+            {
+                try
+                {
+                    if (Directory.Exists(candidate))
+                        Directory.Delete(candidate, true);
+                    Directory.CreateDirectory(candidate);
+                    return candidate;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    Logger.LogWarning($"Update folder not usable ({candidate}): {ex.Message}");
+                }
+            }
+
+            throw new IOException("No writable folder for the update files.", lastError);
+        }
+
+        private static IEnumerable<string> GetUpdateRootCandidates(string installRoot)
+        {
+            yield return Path.Combine(installRoot, UpdateFolderName);
+
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrEmpty(localAppData))
+                yield return Path.Combine(localAppData, "FlairX-Mod-Manager", "Update");
+        }
+
+        /// <summary>
+        /// Removes files left by a finished update. Called once at startup; failures are ignored.
+        /// </summary>
+        public static void CleanupLeftoverUpdateFiles()
+        {
+            try
+            {
+                var appDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var installRoot = Path.GetDirectoryName(appDir);
+                var candidates = new List<string>();
+                if (!string.IsNullOrEmpty(installRoot))
+                    candidates.AddRange(GetUpdateRootCandidates(installRoot));
+
+                // Location used by older versions (update.bat).
+                candidates.Add(Path.Combine(AppContext.BaseDirectory, "Settings", "Temp", "Update"));
+
+                foreach (var dir in candidates)
+                {
+                    try
+                    {
+                        if (Directory.Exists(dir))
+                        {
+                            Directory.Delete(dir, true);
+                            Logger.LogInfo($"Removed leftover update folder: {PathManager.GetRelativePath(dir)}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogDebug($"Could not remove update folder {dir}: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogDebug($"Update cleanup skipped: {ex.Message}");
+            }
+        }
+
+        private static void RequestApplicationShutdown()
+        {
+            if (Microsoft.UI.Xaml.Application.Current is App app && app.MainWindow is MainWindow mainWindow)
+            {
+                if (mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShutdownGracefully))
+                    return;
+            }
+
+            Logger.Flush();
+            Environment.Exit(0);
         }
 
         private static async Task<string> ComputeSha256Async(string filePath)

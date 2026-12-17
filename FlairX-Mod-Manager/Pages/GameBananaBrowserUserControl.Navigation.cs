@@ -44,7 +44,32 @@ namespace FlairX_Mod_Manager.Pages
         );
 
         private readonly Stack<NavigationEntry> _navigationStack = new();
-        private NavigationState _currentState = NavigationState.ModsList;
+        private NavigationState _currentStateValue = NavigationState.ModsList;
+
+        /// <summary>Current view; changing it switches the header between toolbar and title.</summary>
+        private NavigationState _currentState
+        {
+            get => _currentStateValue;
+            set
+            {
+                _currentStateValue = value;
+                UpdateHeaderMode();
+            }
+        }
+
+        /// <summary>
+        /// Mod list: scope, search and starter pack in the header (no title line), skin filters
+        /// below when "Character Skins" is selected. Details and author mods: title in the header.
+        /// </summary>
+        private void UpdateHeaderMode()
+        {
+            var isList = _currentStateValue == NavigationState.ModsList;
+            BrowseToolbar.Visibility = isList ? Visibility.Visible : Visibility.Collapsed;
+            TitlePanel.Visibility = isList ? Visibility.Collapsed : Visibility.Visible;
+            FiltersToolbarGrid.Visibility = isList && _currentCategoryFilter == CategoryFilter.CharacterSkins
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
         private bool _suppressNavigationPush = false;
         private bool _isNavigating = false; // Prevents race condition on rapid back clicks
 
@@ -120,6 +145,7 @@ namespace FlairX_Mod_Manager.Pages
                             CharacterFilterComboBox.Visibility = characterFilterVisibility;
                             SortOrderComboBox.Visibility = characterFilterVisibility;
                             CategoryFilterComboBox.SelectionChanged += CategoryFilterComboBox_SelectionChanged;
+                            UpdateHeaderMode();
 
                             // Restore sort order without triggering SelectionChanged reload
                             _currentSortOrder = entry.SortOrder;

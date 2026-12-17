@@ -165,10 +165,10 @@ namespace FlairX_Mod_Manager.Pages
                 Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
                 BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                // Same geometry as CommunityToolkit SettingsCard so the rows line up with the other cards
+                CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(16, 0, 16, 0),
-                Margin = new Thickness(0, 0, 0, 2),
-                Height = 60,
+                MinHeight = 68,
                 Tag = key
             };
             
@@ -188,17 +188,17 @@ namespace FlairX_Mod_Manager.Pages
             {
                 Text = label,
                 FontSize = 14,
-                VerticalAlignment = VerticalAlignment.Center,
-                Opacity = 0.9
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(labelText, 2);
             grid.Children.Add(labelText);
             
             // Buttons panel
             var buttonsPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            var defaultBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Gray) { Opacity = 0.6 };
-            var accentColor = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
-            var accentBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(accentColor.A, accentColor.R, accentColor.G, accentColor.B));
+            // Theme brushes so the icons follow light/dark mode like the rest of the settings
+            var defaultBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            var accentBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
             
             // Edit button
             var editBtn = CreateHotkeyActionButton("\uE70F", defaultBrush);
@@ -223,7 +223,7 @@ namespace FlairX_Mod_Manager.Pages
             Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(restoreBtn, SharedUtilities.GetTranslation(lang, "ModDetailPage_RestoreDefaultHotkey_Tooltip"));
             buttonsPanel.Children.Add(restoreBtn);
             
-            Grid.SetColumn(buttonsPanel, 5);
+            Grid.SetColumn(buttonsPanel, 3);
             grid.Children.Add(buttonsPanel);
             
             rowBorder.Child = grid;
@@ -236,7 +236,7 @@ namespace FlairX_Mod_Manager.Pages
             {
                 Width = 32,
                 Height = 32,
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(4),
                 Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
             };
             

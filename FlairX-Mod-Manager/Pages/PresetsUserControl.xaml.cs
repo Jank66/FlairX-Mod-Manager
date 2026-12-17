@@ -192,7 +192,7 @@ namespace FlairX_Mod_Manager.Pages
                 PresetComboBox.Items.Add(preset);
                 _presetNames.Add(preset);
             }
-            // Przywróć wybrany preset z ustawień
+            // Restore the selected preset from settings
             int selectedIndex = FlairX_Mod_Manager.SettingsManager.Current.SelectedPresetIndex;
             if (selectedIndex >= 0 && selectedIndex < PresetComboBox.Items.Count)
                 PresetComboBox.SelectedIndex = selectedIndex;

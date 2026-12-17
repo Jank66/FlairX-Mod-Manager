@@ -35,6 +35,9 @@ namespace FlairX_Mod_Manager
         private Window? _window;
         public Window? MainWindow => _window;
         private static Mutex? _instanceMutex;
+        private static EventWaitHandle? _activateEvent;
+        private const string SingleInstanceMutexName = "FlairXModManager_SingleInstance_Mutex";
+        private const string ActivateEventName = "FlairXModManager_Activate_Event";
         
         // Track if Windows App Runtime is missing
         public static bool IsWindowsAppRuntimeMissing { get; private set; } = false;
@@ -77,26 +80,23 @@ namespace FlairX_Mod_Manager
                 e.SetObserved();
             };
             
+            // A restart passes the old process ID; wait for it so the single-instance check
+            // below does not reject the new process while the old one is still shutting down.
+            WaitForPreviousInstanceIfRequested();
+
             // Check for single instance
-            bool createdNew;
-            _instanceMutex = new Mutex(true, "FlairXModManager_SingleInstance_Mutex", out createdNew);
+            _instanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
             
             if (!createdNew)
             {
-                Logger.LogWarning("Another instance of FlairX Mod Manager is already running");
-                
-                // Show message and exit
-                var messageDialog = new ContentDialog
-                {
-                    Title = "Already Running",
-                    Content = "FlairX Mod Manager is already running. Please close the existing instance first.",
-                    CloseButtonText = "OK"
-                };
-                
-                // Exit the application
+                Logger.LogWarning("Another instance of FlairX Mod Manager is already running - bringing it to the front");
+                SignalRunningInstance();
+                Logger.Flush();
                 Environment.Exit(0);
                 return;
             }
+
+            _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
             
             try
             {
@@ -137,6 +137,7 @@ namespace FlairX_Mod_Manager
             {
                 // Clean up old downloaded files from previous sessions
                 CleanupOldDownloads();
+                UpdateChecker.CleanupLeftoverUpdateFiles();
                 
                 SettingsManager.Load(); // Load settings before creating window
                 Services.CloudflareBypassService.PersistLegacyUserAgentIfNeeded();
@@ -227,6 +228,22 @@ namespace FlairX_Mod_Manager
                 if (hebrewFont != null)
                     Application.Current.Resources["AppFontFamily"] = hebrewFont;
             }
+            else if (langFile.StartsWith("fa", StringComparison.OrdinalIgnoreCase))
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fa-IR");
+                System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("fa-IR");
+                var persianFont = Application.Current.Resources["ArabicFont"] as Microsoft.UI.Xaml.Media.FontFamily;
+                if (persianFont != null)
+                    Application.Current.Resources["AppFontFamily"] = persianFont;
+            }
+            else if (langFile.StartsWith("ur", StringComparison.OrdinalIgnoreCase))
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ur-PK");
+                System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("ur-PK");
+                var urduFont = Application.Current.Resources["ArabicFont"] as Microsoft.UI.Xaml.Media.FontFamily;
+                if (urduFont != null)
+                    Application.Current.Resources["AppFontFamily"] = urduFont;
+            }
             else if (langFile.StartsWith("hi", StringComparison.OrdinalIgnoreCase))
             {
                 System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("hi-IN");
@@ -242,6 +259,22 @@ namespace FlairX_Mod_Manager
                 var thaiFont = Application.Current.Resources["ThaiFont"] as Microsoft.UI.Xaml.Media.FontFamily;
                 if (thaiFont != null)
                     Application.Current.Resources["AppFontFamily"] = thaiFont;
+            }
+            else if (langFile.StartsWith("bn", StringComparison.OrdinalIgnoreCase))
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("bn-BD");
+                System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("bn-BD");
+                var bengaliFont = Application.Current.Resources["BengaliFont"] as Microsoft.UI.Xaml.Media.FontFamily;
+                if (bengaliFont != null)
+                    Application.Current.Resources["AppFontFamily"] = bengaliFont;
+            }
+            else if (langFile.StartsWith("ta", StringComparison.OrdinalIgnoreCase))
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ta-IN");
+                System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("ta-IN");
+                var tamilFont = Application.Current.Resources["TamilFont"] as Microsoft.UI.Xaml.Media.FontFamily;
+                if (tamilFont != null)
+                    Application.Current.Resources["AppFontFamily"] = tamilFont;
             }
             else if (langFile.StartsWith("szl", StringComparison.OrdinalIgnoreCase))
             {
@@ -683,15 +716,16 @@ namespace FlairX_Mod_Manager
             {
                 _window = new MainWindow();
                 
-                // Add window close handling - remove s
-                _window.Closed += (s, e) =>
+                // A second launch signals this event instead of showing an error.
+                if (_activateEvent != null && _window is MainWindow activatableWindow)
                 {
-                    // No symlink recreation needed - using DISABLED_ prefix system
-                    var modsDir = FlairX_Mod_Manager.SettingsManager.GetCurrentXXMIModsDirectory();
-                    if (string.IsNullOrWhiteSpace(modsDir))
-                        modsDir = SharedUtilities.GetSafeXXMIModsPath();
-                    // No symlink cleanup needed - using DISABLED_ prefix system
-                };
+                    ThreadPool.RegisterWaitForSingleObject(
+                        _activateEvent,
+                        (_, _) => activatableWindow.DispatcherQueue.TryEnqueue(activatableWindow.BringToFront),
+                        null,
+                        Timeout.Infinite,
+                        executeOnlyOnce: false);
+                }
                 
                 _window.Activate();
                 loadingWindow.Close();
@@ -847,6 +881,63 @@ namespace FlairX_Mod_Manager
         {
             // Delegate to centralized Logger
             Logger.LogGrid(message);
+        }
+
+        /// <summary>
+        /// Handles <c>--wait-pid &lt;pid&gt;</c>, passed by the in-app restart (MainWindow.RestartApplication).
+        /// </summary>
+        private static void WaitForPreviousInstanceIfRequested()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var index = Array.IndexOf(args, "--wait-pid");
+            if (index < 0 || index + 1 >= args.Length || !int.TryParse(args[index + 1], out var pid) ||
+                pid == Environment.ProcessId)
+            {
+                return;
+            }
+
+            try
+            {
+                using var previous = Process.GetProcessById(pid);
+                using var current = Process.GetCurrentProcess();
+                // Never wait on (or kill) an unrelated process that reused the PID.
+                if (!string.Equals(previous.ProcessName, current.ProcessName, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                Logger.LogInfo($"Restart: waiting for previous instance (PID {pid}) to exit");
+                if (!previous.WaitForExit(20_000))
+                {
+                    Logger.LogWarning("Restart: previous instance did not exit in time, terminating it");
+                    previous.Kill(entireProcessTree: true);
+                    previous.WaitForExit(5_000);
+                }
+            }
+            catch (ArgumentException)
+            {
+                // Already gone.
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning($"Restart: could not wait for previous instance: {ex.Message}");
+            }
+        }
+
+        private static void SignalRunningInstance()
+        {
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(ActivateEventName, out var activateEvent))
+                {
+                    using (activateEvent)
+                    {
+                        activateEvent.Set();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning($"Could not signal the running instance: {ex.Message}");
+            }
         }
 
         /// <summary>

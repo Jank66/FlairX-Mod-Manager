@@ -213,8 +213,6 @@ namespace FlairX_Mod_Manager.Pages
                 DetailAuthor.Visibility = Visibility.Collapsed;
                 DetailImage.Visibility = Visibility.Collapsed;
                 DetailDescriptionTitle.Visibility = Visibility.Collapsed;
-                DetailFilesTitle.Visibility = Visibility.Collapsed;
-                DetailFilesList.Visibility = Visibility.Collapsed;
                 DetailDownloadButton.Visibility = Visibility.Collapsed;
                 DetailDownloadPreviewsButton.Visibility = Visibility.Collapsed;
                 DetailOpenBrowserButton.Visibility = Visibility.Collapsed;
@@ -415,9 +413,7 @@ namespace FlairX_Mod_Manager.Pages
                         });
                     }
 
-                    DetailFilesList.ItemsSource = _detailFiles;
-                    
-                    // Files are unselected by default
+                    // Files are picked in the install dialog; unselected by default
                     foreach (var file in _detailFiles)
                     {
                         file.IsSelected = false;
@@ -437,8 +433,6 @@ namespace FlairX_Mod_Manager.Pages
                 DetailAuthor.Visibility = Visibility.Visible;
                 DetailImage.Visibility = Visibility.Visible;
                 DetailDescriptionTitle.Visibility = Visibility.Visible;
-                DetailFilesTitle.Visibility = Visibility.Visible;
-                DetailFilesList.Visibility = Visibility.Visible;
                 DetailDownloadButton.Visibility = Visibility.Visible;
                 
                 // Show Download Previews button always, but enable only if mod is installed and has preview images
@@ -499,7 +493,8 @@ namespace FlairX_Mod_Manager.Pages
             {
                 if (_currentModDetails != null && !string.IsNullOrEmpty(_currentModDetails.ProfileUrl))
                 {
-                    await Windows.System.Launcher.LaunchUriAsync(new Uri(_currentModDetails.ProfileUrl));
+                    // "Open in browser" explicitly means the system browser.
+                    await LinkLauncher.OpenExternalAsync(_currentModDetails.ProfileUrl);
                 }
             }
             catch (System.OperationCanceledException)
@@ -519,18 +514,11 @@ namespace FlairX_Mod_Manager.Pages
                 return;
             }
 
-            // Shared mini-browser: the GameBanana session (cookies, Cloudflare clearance and
-            // User-Agent) is already present there.
-            if (App.Current is App app && app.MainWindow is MainWindow mainWindow)
-            {
-                var authorName = _currentModDetails?.Submitter?.Name;
-                await mainWindow.ShowBrowserPanelAsync(
-                    profileUrl,
-                    string.IsNullOrWhiteSpace(authorName) ? "GameBanana" : authorName);
-                return;
-            }
-
-            await Windows.System.Launcher.LaunchUriAsync(new Uri(profileUrl));
+            // GameBanana profiles use the shared mini-browser (the GameBanana session -
+            // cookies, Cloudflare clearance and User-Agent - is already present there);
+            // any other link opens in the system browser.
+            var authorName = _currentModDetails?.Submitter?.Name;
+            await LinkLauncher.OpenAsync(profileUrl, string.IsNullOrWhiteSpace(authorName) ? "GameBanana" : authorName);
         }
 
         private async void DetailAuthorProfileLink_Click(object sender, RoutedEventArgs e)

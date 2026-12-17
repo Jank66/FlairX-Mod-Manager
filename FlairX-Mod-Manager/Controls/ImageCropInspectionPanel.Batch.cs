@@ -52,7 +52,7 @@ namespace FlairX_Mod_Manager.Controls
             SkipButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Skip") ?? "Skip";
             NextButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Next") ?? "Next";
             FinalizeButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Done") ?? "Done";
-            HintText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Hint") ?? "Drag to move • Corners maintain ratio • Edges change ratio";
+            HintText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_HintLocked") ?? "Drag to move • All handles keep the locked aspect ratio";
             BatchListHeader.Text = SharedUtilities.GetTranslation(lang, "CropPanel_FilesToProcess") ?? "Files to Process";
             
             // Show batch mode UI
@@ -419,7 +419,7 @@ namespace FlairX_Mod_Manager.Controls
                 SkipButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Skip") ?? "Skip";
                 NextButtonText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Next") ?? "Next";
                 FinalizeButtonText.Text = SharedUtilities.GetTranslation(lang, "ScreenshotCapture_FinishCapture") ?? "Finish Capture";
-                HintText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_Hint") ?? "Drag to move • Corners maintain ratio • Edges change ratio";
+                HintText.Text = SharedUtilities.GetTranslation(lang, "CropPanel_HintLocked") ?? "Drag to move • All handles keep the locked aspect ratio";
                 
                 // Initially disable Next button
                 NextButton.IsEnabled = false;
