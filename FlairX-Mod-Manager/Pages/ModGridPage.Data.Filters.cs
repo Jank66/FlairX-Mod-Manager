@@ -114,8 +114,13 @@ namespace FlairX_Mod_Manager.Pages
             // Get broken mods from ModListManager (fast - no file I/O)
             var brokenMods = ModListManager.GetBrokenMods();
             
-            // Sort alphabetically
-            var sortedMods = brokenMods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            // The Broken view is explicitly about broken mods (so HideBrokenMods does not hide
+            // its contents), but it still respects HideNSFWMods like every other mod view.
+            bool hideNSFW = SettingsManager.Current.HideNSFWMods;
+            var sortedMods = brokenMods
+                .Where(m => !(hideNSFW && m.IsNSFW))
+                .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             
             // Convert to lightweight ModData for lazy loading
             _allModData.Clear();
@@ -280,25 +285,21 @@ namespace FlairX_Mod_Manager.Pages
         {
             LogToGridLog("LoadOutdatedModsOnly() called");
             
-            // If _allModData is empty, load all mods first (like LoadAllMods does)
-            if (_allModData.Count == 0)
-            {
-                LogToGridLog("Loading all mods first for outdated filtering");
-                LoadAllMods();
-            }
-            
-            // Filter to only outdated mods (those with HasUpdate = true)
+            // Always start from the full library list. _allModData may contain only a category
+            // or search subset, which previously made the Outdated view show just that subset
+            // while the badge counted all outdated mods in the game.
+            var outdatedMods = ModListManager.GetOutdatedMods();
             bool hideBroken = SettingsManager.Current.HideBrokenMods;
             bool hideNSFW = SettingsManager.Current.HideNSFWMods;
             
-            var filteredMods = _allModData.Where(mod =>
+            var filteredMods = outdatedMods.Where(mod =>
             {
                 if (hideBroken && mod.IsBroken) return false;
                 if (hideNSFW && mod.IsNSFW) return false;
-                return mod.HasUpdate; // Only mods with updates
+                return true;
             }).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
             
-            LogToGridLog($"Filtered to {filteredMods.Count} outdated mods from {_allModData.Count} total mods");
+            LogToGridLog($"Filtered to {filteredMods.Count} outdated mods from {outdatedMods.Count} outdated entries");
             
             // Replace _allModData with filtered results
             _allModData.Clear();
@@ -306,7 +307,23 @@ namespace FlairX_Mod_Manager.Pages
             
             foreach (var modInfo in filteredMods)
             {
-                _allModData.Add(modInfo);
+                _allModData.Add(new ModData
+                {
+                    Name = modInfo.Name,
+                    Directory = modInfo.Directory,
+                    ImagePath = modInfo.ImagePath,
+                    IsActive = modInfo.IsActive,
+                    Category = modInfo.Category,
+                    Author = modInfo.Author,
+                    Url = modInfo.Url,
+                    LastChecked = modInfo.LastChecked,
+                    LastUpdated = modInfo.LastUpdated,
+                    HasUpdate = modInfo.HasUpdate,
+                    IsNSFW = modInfo.IsNSFW,
+                    IsBroken = modInfo.IsBroken,
+                    IsFavorite = modInfo.IsFavorite,
+                    Character = modInfo.Character
+                });
             }
             
             // Load only first batch of tiles (lazy loading)

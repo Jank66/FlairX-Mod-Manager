@@ -670,49 +670,61 @@ namespace FlairX_Mod_Manager.Pages
             ModsGrid.Visibility = shouldShowEmptyState ? Visibility.Collapsed : Visibility.Visible;
 
             // Update mod count display
-            if (ModCountText != null)
+            UpdateModCountBadge();
+        }
+
+        /// <summary>
+        /// Number of items currently shown by the active view, after all hide/search/filter rules.
+        /// Every badge must be derived from the displayed collection instead of an unfiltered
+        /// ModListManager list, otherwise a filtered view (e.g. Outdated with HideNSFW) shows a
+        /// different number than the tiles the user is looking at.
+        /// </summary>
+        private int GetDisplayedModCount()
+        {
+            if (_isSearchActive)
+                return _allModData.Count;
+
+            if (CurrentViewMode == ViewMode.Table)
             {
-                int count;
-                if (string.IsNullOrEmpty(_currentCategory))
-                {
-                    // "All Mods" view - get total count from ModListManager
-                    count = ModListManager.GetAllMods().Count;
-                }
-                else if (_currentCategory == "Active")
-                {
-                    // Active mods count
-                    count = ModListManager.GetAllMods().Count(m => m.IsActive);
-                }
-                else if (_currentCategory == "Broken")
-                {
-                    // Broken mods count
-                    count = ModListManager.GetBrokenMods().Count;
-                }
-                else if (_currentCategory == "Outdated")
-                {
-                    // Outdated mods count
-                    count = ModListManager.GetOutdatedMods().Count;
-                }
-                else if (_currentCategory == "NoPreviews")
-                {
-                    // No previews count
-                    count = ModListManager.GetAllMods().Count(m => string.IsNullOrEmpty(m.ImagePath));
-                }
-                else if (_currentCategory == "Duplicates")
-                {
-                    // Duplicates count - count loaded data
-                    count = _allModData.Count > 0 ? _allModData.Count : _allMods.Count;
-                }
-                else
-                {
-                    // Specific category - get count from ModListManager
-                    count = ModListManager.GetModsByCategory(_currentCategory).Count;
-                }
-                
-                ModCountText.Text = count > 0 ? count.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
-                if (ModCountBadge != null)
-                    ModCountBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (ModsTableList?.ItemsSource is System.Collections.IEnumerable tableItems)
+                    return tableItems.Cast<object>().Count();
+                return _originalTableItems.Count;
             }
+
+            if (string.IsNullOrEmpty(_currentCategory))
+            {
+                if (CurrentViewMode == ViewMode.Categories)
+                    return _allMods.Count(t => t.IsCategory);
+                return _allModData.Count;
+            }
+
+            // Regular category views load all matching tiles into _allMods. Built-in filter
+            // views and search keep the full result list in _allModData and only materialize
+            // the first batch of tiles, so they must be counted from _allModData.
+            if (!IsBuiltInFilterCategory(_currentCategory))
+                return _allMods.Count;
+
+            return _allModData.Count;
+        }
+
+        private static bool IsBuiltInFilterCategory(string? category)
+        {
+            return string.Equals(category, "Active", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(category, "Broken", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(category, "Outdated", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(category, "NoPreviews", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(category, "Duplicates", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void UpdateModCountBadge()
+        {
+            if (ModCountText == null)
+                return;
+
+            int count = GetDisplayedModCount();
+            ModCountText.Text = count > 0 ? count.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
+            if (ModCountBadge != null)
+                ModCountBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         
         private void EmptyStateBrowseButton_Click(object sender, RoutedEventArgs e)

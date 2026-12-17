@@ -108,6 +108,10 @@ namespace FlairX_Mod_Manager.Pages
             {
                 FilterTableResults();
             }
+            else
+            {
+                UpdateModCountBadge();
+            }
             
             // Update search UI
             UpdateSearchUI();
@@ -204,7 +208,10 @@ namespace FlairX_Mod_Manager.Pages
         private void FilterTableResults()
         {
             if (_originalTableItems == null || _originalTableItems.Count == 0)
+            {
+                UpdateModCountBadge();
                 return;
+            }
                 
             if (string.IsNullOrWhiteSpace(_currentTableSearchQuery) || _currentTableSearchQuery.Length < 3)
             {
@@ -226,6 +233,8 @@ namespace FlairX_Mod_Manager.Pages
                     
                 ModsTableList.ItemsSource = filteredItems;
             }
+
+            UpdateModCountBadge();
             
             // Load images for visible items after filtering
             _ = Task.Run(async () =>

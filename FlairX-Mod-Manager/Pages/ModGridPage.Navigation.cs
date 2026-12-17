@@ -236,6 +236,24 @@ namespace FlairX_Mod_Manager.Pages
                         CategoryTitle.Text = SharedUtilities.GetTranslation(langDict, "Category_Broken_Mods");
                         LoadBrokenModsOnly();
                     }
+                    else if (string.Equals(_previousCategory, "Outdated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var langDict = SharedUtilities.LoadLanguageDictionary();
+                        CategoryTitle.Text = SharedUtilities.GetTranslation(langDict, "Category_Outdated_Mods");
+                        LoadOutdatedModsOnly();
+                    }
+                    else if (string.Equals(_previousCategory, "NoPreviews", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var langDict = SharedUtilities.LoadLanguageDictionary();
+                        CategoryTitle.Text = SharedUtilities.GetTranslation(langDict, "Category_No_Previews");
+                        LoadNoPreviewModsOnly();
+                    }
+                    else if (string.Equals(_previousCategory, "Duplicates", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var langDict = SharedUtilities.LoadLanguageDictionary();
+                        CategoryTitle.Text = SharedUtilities.GetTranslation(langDict, "Category_Duplicates");
+                        LoadDuplicateModsOnly();
+                    }
                     else if (string.Equals(_previousCategory, "other", StringComparison.OrdinalIgnoreCase))
                     {
                         var langDict = SharedUtilities.LoadLanguageDictionary();

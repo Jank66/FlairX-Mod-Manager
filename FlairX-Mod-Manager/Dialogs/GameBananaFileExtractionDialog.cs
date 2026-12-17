@@ -322,15 +322,30 @@ namespace FlairX_Mod_Manager.Dialogs
             var downloadColumn = new StackPanel { Spacing = 6 };
             downloadColumn.Children.Add(_downloadStatusText);
             downloadColumn.Children.Add(_downloadProgressBar);
-            stackPanel.Children.Add(downloadColumn);
-            Content = new ScrollViewer
+
+            // Keep download/preview progress visible at the bottom of the dialog instead of
+            // letting it scroll away with the (potentially long) mod description and options.
+            var scrollViewer = new ScrollViewer
             {
                 Content = stackPanel,
-                MaxHeight = 640,
-                Width = 680,
+                MaxHeight = 560,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
+
+            var layout = new Grid
+            {
+                Width = 680,
+                MaxHeight = 640
+            };
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            downloadColumn.Margin = new Thickness(0, 12, 12, 0);
+            Grid.SetRow(scrollViewer, 0);
+            Grid.SetRow(downloadColumn, 1);
+            layout.Children.Add(scrollViewer);
+            layout.Children.Add(downloadColumn);
+            Content = layout;
 
             // Force TextBox to update its display
             if (_modNameTextBox != null && !string.IsNullOrEmpty(modName))

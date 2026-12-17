@@ -1,6 +1,16 @@
-# FlairX Mod Manager 4.3.0
+# FlairX Mod Manager 4.3.0.1
 
 Release date: 2026-12-17
+
+## Fixes in 4.3.0.1
+
+- Mod count badges now always show the number of items actually displayed for the active view, after every HideNSFW/HideBroken, category, filter and search rule. This covers All Mods, Active, Broken, Outdated, No Previews, Duplicates, category views, the categories grid and table search.
+- The **Outdated** view now always reads all outdated mods from the whole game library instead of only the previously loaded category/search subset, and applies HideBroken/HideNSFW consistently. With 22 outdated mods of which 18 were hidden NSFW, the view now shows 4 tiles and the badge **4** instead of 22.
+- The Broken view also respects HideNSFWMods.
+- Search results show the number of matching mods instead of the total library count; clearing search from Outdated, No Previews or Duplicates restores the correct localized view and its count instead of a raw category name/empty grid.
+- The app update dialog now keeps the status and progress bar pinned below the scrollable changelog, so long release notes no longer scroll the progress bar out of sight.
+- The GameBanana install/update dialog similarly pins the preview-download status and progress bar below the scrollable description, file list and options.
+- Verified with a controlled 32-mod library (22 outdated, 18 hidden NSFW): All Mods 9, Outdated 4, No Previews 9, search 9, categories 4; navigating from a category to Outdated still shows all 4, and clearing search restores Outdated 4.
 
 ## Highlights
 

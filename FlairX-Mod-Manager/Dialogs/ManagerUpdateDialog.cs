@@ -29,7 +29,7 @@ namespace FlairX_Mod_Manager.Dialogs
             CloseButtonText = SharedUtilities.GetTranslation(lang, "Cancel") ?? "Cancel";
             DefaultButton = ContentDialogButton.Primary;
 
-            var stackPanel = new StackPanel { Spacing = 16 };
+            var scrollContent = new StackPanel { Spacing = 16 };
 
             var infoText = new TextBlock
             {
@@ -37,7 +37,7 @@ namespace FlairX_Mod_Manager.Dialogs
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 8)
             };
-            stackPanel.Children.Add(infoText);
+            scrollContent.Children.Add(infoText);
 
             // Add changelog if available - use MarkdownTextBlock for rich formatting
             if (!string.IsNullOrWhiteSpace(changelog))
@@ -48,7 +48,7 @@ namespace FlairX_Mod_Manager.Dialogs
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                     Margin = new Thickness(0, 8, 0, 4)
                 };
-                stackPanel.Children.Add(changelogLabel);
+                scrollContent.Children.Add(changelogLabel);
 
                 var changelogMarkdown = new MarkdownTextBlock
                 {
@@ -56,18 +56,18 @@ namespace FlairX_Mod_Manager.Dialogs
                     Background = null, // Transparent background
                     Margin = new Thickness(0, 0, 0, 8)
                 };
-                stackPanel.Children.Add(changelogMarkdown);
+                scrollContent.Children.Add(changelogMarkdown);
             }
 
+            // Keep the status and progress bar outside the changelog ScrollViewer so the
+            // progress bar stays pinned to the bottom of the dialog while long release notes scroll.
             _statusText = new TextBlock
             {
                 Text = SharedUtilities.GetTranslation(lang, "ReadyToDownload") ?? "Ready to download and install update.",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
-                Opacity = 0.7,
-                Margin = new Thickness(0, 8, 0, 4)
+                Opacity = 0.7
             };
-            stackPanel.Children.Add(_statusText);
 
             _progressBar = new ProgressBar
             {
@@ -75,13 +75,31 @@ namespace FlairX_Mod_Manager.Dialogs
                 Value = 0,
                 Maximum = 100
             };
-            stackPanel.Children.Add(_progressBar);
 
-            Content = new ScrollViewer
+            var footer = new StackPanel
             {
-                Content = stackPanel,
-                MaxHeight = 400
+                Spacing = 8,
+                Margin = new Thickness(0, 8, 0, 0)
             };
+            footer.Children.Add(_statusText);
+            footer.Children.Add(_progressBar);
+
+            var scrollViewer = new ScrollViewer
+            {
+                Content = scrollContent,
+                MaxHeight = 320,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(scrollViewer, 0);
+            Grid.SetRow(footer, 1);
+            layout.Children.Add(scrollViewer);
+            layout.Children.Add(footer);
+
+            Content = layout;
 
             PrimaryButtonClick += OnPrimaryButtonClick;
         }
