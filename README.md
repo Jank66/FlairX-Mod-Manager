@@ -8,7 +8,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?logo=linux&logoColor=black)
-![Rust](https://img.shields.io/badge/Rust-2024-B7410E?logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/built%20with-Rust-B7410E?logo=rust&logoColor=white)
 [![License](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
 [**Download**](https://gitlab.com/Jank8/flairx-mod-manager/-/releases) ·
