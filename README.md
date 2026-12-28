@@ -125,11 +125,8 @@ Hotkeys and buttons can be changed in the settings.
 
 ## Coming from 4.x
 
-Close the game and the XXMI Launcher, then update as always. By hand, unpack `FlairX Mod Manager.zip`
-over the old folder and start it as before.
+Update in the app, or unpack `FlairX Mod Manager.zip` over the old folder. The rest happens by itself. Close the game and XXMI first.
 
-The first start moves `Settings` and `XXMI` out of `app`, removes everything of version 4 and at last
-the old launcher. From then on you start `FlairX-Mod-Manager.exe`.
 
 ## Linux
 
