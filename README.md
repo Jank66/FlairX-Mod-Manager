@@ -1,234 +1,164 @@
+<div align="center">
+
+<img width="180" alt="FlairX" src="https://i.imgur.com/rFbHc8Y.png" />
+
 # FlairX Mod Manager
 
-<img align="right" width="220" alt="FlairX" src="https://i.imgur.com/rFbHc8Y.png" />
+**Every XXMI game, every mod, one window of glass.**
 
-**Modern mod manager for XXMI-supported games**
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?logo=linux&logoColor=black)
+![Rust](https://img.shields.io/badge/Rust-2024-B7410E?logo=rust&logoColor=white)
+[![License](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
-![Platform](https://img.shields.io/badge/platform-Windows-blue)
-![.NET](https://img.shields.io/badge/.NET-11-512BD4)
-[![License](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
+[**Download**](https://gitlab.com/Jank8/flairx-mod-manager/-/releases) ·
+[Features](#features) ·
+[Shortcuts](#shortcuts) ·
+[Coming from 4.x](#coming-from-4x) ·
+[Linux](#linux) ·
+[Build](#build)
 
-One window for every XXMI game: a mod library that stays fast with 1500+ mods, a built-in
-GameBanana browser, preview image tooling and an in-game overlay you can drive with a controller.
-Built with .NET 11 and WinUI 3.
+![The library of FlairX](docs/screenshots/library.png)
 
-**Repository:** https://gitlab.com/Jank8/flairx-mod-manager
+</div>
 
-![FlairX Mod Manager](docs/screenshots/main.png)
+Version 5 is a full rewrite in Rust. One program, no .NET, no installer, no launcher.
 
----
+## Games
 
-## Contents
+| | | |
+|---|---|---|
+| Genshin Impact `GIMI` | Honkai: Star Rail `SRMI` | Zenless Zone Zero `ZZMI` |
+| Wuthering Waves `WWMI` | Honkai Impact 3rd `HIMI` | Arknights: Endfield `EFMI` |
 
-- [Supported games](#supported-games)
-- [Installation](#installation)
-- [Features](#features)
-- [Quick start](#quick-start)
-- [Shortcuts and controller](#shortcuts-and-controller)
-- [Folder structure](#folder-structure)
-- [Updates](#updates)
-- [Building from source](#building-from-source)
-- [Credits](#credits) · [License](#license)
+## Start
 
-## Supported games
+1. [Download](https://gitlab.com/Jank8/flairx-mod-manager/-/releases) the package for your system
+   and unpack it to a folder of its own, not in `Program Files`.
+2. Run `FlairX-Mod-Manager` and choose your game.
+3. Find a mod under **GameBanana**, or drop an archive on the window.
+4. Click the name on a tile to switch the mod on.
 
-| Game | Tag |
-|---|---|
-| Arknights: Endfield | EFMI |
-| Genshin Impact | GIMI |
-| Honkai Impact 3rd | HIMI |
-| Honkai: Star Rail | SRMI |
-| Wuthering Waves | WWMI |
-| Zenless Zone Zero | ZZMI |
+It is portable. Settings and mods lie beside the program, so you can move the folder, or carry it
+on a drive that gets another letter on every computer.
 
-## Installation
+```
+FlairX-Mod-Manager.exe
+Assets/      fonts, icon, 7-Zip
+Language/    41 languages
+Settings/    settings, presets, log
+XXMI/        XXMI/ZZMI/Mods/<Category>/<Mod>
+```
 
-1. Download the latest release ZIP.
-2. Extract it anywhere, keeping `app\` and `FlairX Mod Manager Launcher.exe` together.
-3. Run `FlairX Mod Manager Launcher.exe`.
-4. Pick your game. If the XXMI Launcher or Windows App SDK is missing, FlairX offers to set it up.
-
-**Requirements:** Windows 10 22H2 or Windows 11 (x64), Windows App SDK 2.7.2 (prompted if
-missing). The release is self-contained, so no separate .NET runtime is needed.
-
-> Use a folder you can write to (not `Program Files`): FlairX is portable and keeps its settings,
-> mods and update files next to itself.
+Already have an XXMI folder? Choose it in **Settings → Library**.
 
 ## Features
 
-**Mod library**
+**Library.** Tiles, wide tiles or a table, with search, tags, notes and favorites. Select many mods
+at once to switch, move, tag or update them. Finds duplicates, outdated and broken mods, and switches
+off the other mods of a character when you switch one on.
 
-- Fast with 1500+ mods; installs and updates refresh only the affected mod, not the whole library
-- Grid, category and table views with live search, sorting and Active / Broken / Outdated filters
-- One-click activation (`DISABLED_` prefix, no symlinks), duplicate detection, conflict auto-deactivation
-- Per-mod details: preview gallery, author, version and dates, NSFW flag, individual hotkeys
-- Deleting a mod or a category moves it to the Recycle Bin
-- Mod importer that sorts an existing mod folder into categories
+**GameBanana.** Search, authors, comments and installs without leaving the window. Follow authors,
+hide what you do not want to see, and update everything in one go. A queue does the work and goes on
+after a restart.
 
-**GameBanana**
+**Presets.** Save which mods are on and change the whole set with a click. Export one as a file, and
+whoever opens it gets the mods that are missing.
 
-- Built-in browser with search (`user:name` finds mods by author), filters and install status
-- Download and install with options: full or previews only, clean install, backup before update
-- Comments and author profiles in the app; optional sign-in for age-restricted content
-- Automatic update checks for installed mods (versions, dates, authors) on a 1–365 day interval
-- Batch fetch of metadata and preview images for the whole library
+**Overlay.** Switch mods over the game, with the mouse, the keyboard or an Xbox controller.
 
-**Images**
+**Phone.** Open the panel in a browser on your phone to switch mods, press their hotkeys and install
+new ones. Only in your local network, always encrypted, off until you want it.
 
-- Screenshot capture with cropping, drag & drop onto tiles, previews downloaded from GameBanana
-- Smart cropping (Center, Smart, Entropy, Attention) with optional manual inspection
-- Automatic thumbnails (minitile, minitile-wide, catprev, catmini), JPEG or WebP output
-- Multi-threaded batch optimization; already optimized mods are skipped unless **Reoptimize** is on
+**Pictures.** Drop them in, download them or capture them from the game, and cut every tile the way
+you like it. JPEG or WebP.
 
-**Game overlay**
+**StatusKeeper.** Writes what you set in the game into the mods, so it is still there next time.
 
-- Always-on-top mod switcher for use in game, with category navigation and an active-only filter
-- Native XInput controller support with 2D grid navigation and optional vibration
+**Archives.** ZIP, 7z, RAR and all else that 7-Zip opens, in parts and with passwords too.
 
-**Everything else**
+## Shortcuts
 
-- 41 languages with automatic detection, RTL support for Arabic/Hebrew/Persian/Urdu and dedicated fonts for non-Latin scripts
-- Themes (Auto / Light / Dark), Mica and Acrylic backdrops, preview effects
-- Global hotkeys, minimize to tray, single instance (a second launch brings the window to front)
-
-## Quick start
-
-**Install a mod from GameBanana (recommended)**
-
-1. Click **Browse GameBanana** and find a mod.
-2. Click **Download and Install**, choose the options, then **Start**.
-3. Activate the mod by clicking the footer of its tile.
-
-**Install a mod manually**
-
-1. Extract it to `XXMI\<Tag>\Mods\<Category>\<ModName>\`.
-2. Press the reload button (↻) or `Ctrl+R`.
-3. Activate it by clicking the tile footer.
-
-**Add preview images:** use the **+** button in mod details (screenshot), drop images onto a tile,
-or use **Download Previews** for mods that came from GameBanana.
-
-## Shortcuts and controller
-
-| Keyboard | Controller | Action |
-|---|---|---|
-| `Alt+W` | Back + Start | Toggle game overlay |
-| `Alt+A` | Back + A | Show only active mods |
-| `Ctrl+R` | | Reload mod library |
-| `Ctrl+S` | | Shuffle active mods |
-| `Ctrl+D` | | Deactivate all mods |
-| `Esc` | B | Close panels / overlay |
-| | D-Pad / Left Stick | Navigate the overlay grid |
-| | A | Toggle the selected mod |
-| | LB / RB | Previous / next category |
-
-Most shortcuts can be changed in **Settings → Hotkeys**.
-
-## Folder structure
-
-```
-FlairX Mod Manager/
-├── FlairX Mod Manager Launcher.exe
-├── app/                          # application, Settings/, logs
-└── XXMI/
-    └── GIMI/                     # one folder per game tag
-        └── Mods/
-            ├── Raiden/           # category
-            │   ├── Outfit_Casual/        # mod (active)
-            │   └── DISABLED_Recolor/     # mod (inactive)
-            └── Nahida/
-```
-
-Mods use exactly two levels: `XXMI\<Tag>\Mods\<Category>\<ModName>\`.
-`Mods\Characters\Raiden\Outfit\` is one level too deep and will not be recognized correctly.
-The XXMI root can be moved per game in Settings.
-
-## Updates
-
-FlairX checks GitLab for a new release on startup. An update is applied like this:
-
-1. The ZIP is downloaded to `.fxmm-update\` next to the app and verified with **SHA-256**.
-   No checksum or a mismatch stops the update.
-2. The launcher from the new package is started from that folder as an updater, and FlairX closes.
-3. The updater waits for FlairX to exit, copies the new files over the install (launcher included),
-   optionally clears settings, and starts the new version.
-4. On the next start FlairX removes `.fxmm-update\`. The updater log is kept in `app\Settings\updater.log`.
-
-External links never open inside the app: GameBanana pages use the built-in browser, everything
-else opens in your default browser. The GameBanana session stays in WebView2's encrypted profile;
-no cookies are written to the portable folder.
-
-## Building from source
-
-**Prerequisites**
-
-- **[.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)** (11.0.100 or newer;
-  pinned by `global.json`) — Visual Studio 2026 or the command line
-- **[Windows App SDK 2.7.2](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)**
-
-**Build the app**
-
-```bash
-git clone https://gitlab.com/Jank8/flairx-mod-manager.git
-cd "flairx-mod-manager"
-dotnet restore "FlairX-Mod-Manager/FlairX-Mod-Manager.csproj"
-dotnet build "FlairX-Mod-Manager/FlairX-Mod-Manager.csproj" -c Release -p:Platform=x64
-```
-
-`-p:Platform=x64` matters: without it the output goes to `bin\Release` instead of
-`bin\x64\Release\...\win-x64`.
-
-**Build the launcher**
-
-```bash
-dotnet publish "FlairX-Mod-Manager Launcher/FlairX Mod Manager Launcher.csproj" -c Release -p:PublishSingleFile=true -r win-x64 --self-contained true
-```
-
-The launcher is also the updater (`--apply-update`), so it ships in every release ZIP.
-
-**Build a release ZIP**
-
-```bat
-make-release.cmd
-```
-
-Builds the app and the launcher, then creates `FlairX Mod Manager.zip` and
-`FlairX Mod Manager.zip.sha256` in the repository root, with the release layout (`app\` plus the
-launcher at the root). It uses NanaZip; paths are configured at the top of the script.
-
-**Tech stack**
-
-| Package | Used for |
+| | |
 |---|---|
-| .NET 11, Windows App SDK 2.7.2 (WinUI 3) | Application and UI |
-| CommunityToolkit.WinUI | UI controls |
-| Microsoft.Web.WebView2 | GameBanana browser |
-| SharpSevenZip | Archive extraction (zip, 7z, rar, …) |
-| SixLabors.ImageSharp, System.Drawing.Common | Image processing |
-| ReverseMarkdown | Mod descriptions |
+| `Ctrl+1` … `Ctrl+4` | Library, GameBanana, presets, settings |
+| `Ctrl+F` | Search. `#winter` finds a tag |
+| `Ctrl+A`, `Ctrl+click`, `Shift+click` | Select mods |
+| `Ctrl+wheel` | Size of the tiles |
+| `Page Up`, `Page Down` | Previous and next mod |
+| `Ctrl+R` | Read the mods again |
+| `Ctrl+S` | One random mod for every character |
+| `Ctrl+D` | Switch all mods off |
+| `Alt+W` | Overlay |
 
-## Credits
+<details>
+<summary><b>Controller in the overlay</b></summary>
 
-**Author:** [Jank8](https://gitlab.com/Jank8)
+| | |
+|---|---|
+| Back + Start | Open and close |
+| D-pad, left stick | Choose a mod |
+| Right stick | Scroll its hotkeys |
+| A | Switch it |
+| B | Back, close |
+| LB, RB | Previous and next category |
+| LT, RT | All, active, favorites |
+| X, Y | Favorite category, favorite mod |
 
-**Contributors:** [Dyendless](https://github.com/Dyendless) — GameBanana enhancements (character filter, time range sorting, secondary sort)
+Turn the controller on in **Settings → Overlay**.
 
-**AI assistance:** [Kiro](https://kiro.dev/), [GitHub Copilot](https://github.com/features/copilot), [Qoder](https://qoder.org/)
+</details>
 
-**Special thanks:** [XLXZ](https://github.com/XiaoLinXiaoZhu), [Noto Fonts](https://notofonts.github.io/), [Kenney Input Prompts](https://kenney.nl/assets/input-prompts), Microsoft WinUI 3, XXMI Framework
+Hotkeys and buttons can be changed in the settings.
 
-## License
+## Coming from 4.x
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE).
+Close the game and the XXMI Launcher, then update as always. By hand, unpack `FlairX Mod Manager.zip`
+over the old folder and start it as before.
 
-*Not affiliated with HoYoverse. Community tool for managing game modifications.*
+The first start moves `Settings` and `XXMI` out of `app`, removes everything of version 4 and at last
+the old launcher. From then on you start `FlairX-Mod-Manager.exe`.
+
+## Linux
+
+FlairX is a native program there, too. XXMI runs in the Wine prefix of the game, which FlairX looks for
+in Steam, Heroic, Lutris, Bottles, umu, Twintail and the launchers of An Anime Team.
+
+- **Outside of Steam:** the XXMI button starts it with umu or Wine.
+- **From Steam:** paste the line that FlairX gives you into the launch options of the game.
+- **Overlay:** give `FlairX-Mod-Manager --toggle-overlay` a key in the settings of your desktop.
+
+The desktop shines blurred through the window on KDE Plasma with Wayland. Elsewhere the glass is denser.
+Mods need DirectX 11, and the anti-cheat of some games does not let XXMI run on Linux.
+
+## Build
+
+```
+build.cmd        packages for Windows and Linux, on Windows
+./build.sh       the package for Linux, on Linux
+```
+
+`build.cmd` offers to install what is missing. Everything else, from the layout of the code to
+publishing a release, is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Something is wrong?
+
+**Settings → Logs** has a button that puts all that helps into `FlairX-report.txt`. Attach it to an
+[issue](https://gitlab.com/Jank8/flairx-mod-manager/-/issues).
+
+## Thanks
+
+To everyone who uses FlairX, reports bugs and makes mods, to
+[Dyendless](https://github.com/Dyendless) and [XLXZ](https://github.com/XiaoLinXiaoZhu), and to the
+projects it stands on: XXMI, GameBanana, [7-Zip](https://www.7-zip.org/),
+[Rust](https://www.rust-lang.org/), [wgpu](https://wgpu.rs/),
+[rust-glass](https://github.com/MasterKPG/rust-glass),
+[gilrs](https://gitlab.com/gilrs-project/gilrs) and [Noto Fonts](https://notofonts.github.io/).
 
 ---
 
-<sub>Part of [@Jank8](https://gitlab.com/Jank8)'s tools — see also
-[Metacine Editor](https://gitlab.com/Jank8/metacine-editor),
-[Audio Desync Finder](https://gitlab.com/Jank8/audio-desync-finder),
-[Windows PS Service Manager](https://gitlab.com/Jank8/windows-ps-service-manager),
-[Droid Prune](https://gitlab.com/Jank8/droid-prune),
-[Parsec uPnP Fix](https://gitlab.com/Jank8/parsec-upnp-fix) and
-[Tidarr for Windows](https://gitlab.com/Jank8/tidarr-for-windows).</sub>
+<div align="center">
+
+Made by [Jank8](https://gitlab.com/Jank8) · [GPL-3.0](LICENSE) · Not affiliated with the makers of the games
+
+</div>

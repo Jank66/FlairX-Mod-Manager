@@ -1,0 +1,46 @@
+[package]
+name = "flairx-core"
+description = "FlairX engine: library, activation, GameBanana, images. No UI code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+log = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+regex = "1"
+walkdir = "3"
+rand = "0.10"
+sha2 = "0.11"
+parking_lot = "0.13"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+webp-lossy = { version = "0.2", features = ["simd", "vp8l"] }
+
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader",
+    "Win32_System_Threading", "Win32_System_Com", "Win32_System_DataExchange", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects", "Win32_System_IO",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "gzip"] }
+trash = { version = "5", default-features = false, features = ["freedesktop"] }
+rustix = { version = "1", features = ["fs", "process"] }
+gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
+
+[dev-dependencies]
+flairx-launcher = { path = "../launcher" }
+tempfile = "3"
+
+# Plays the program itself, so it has a `main` of its own.
+[[test]]
+name = "update"
+harness = false

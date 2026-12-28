@@ -1,43 +1,50 @@
-# Build output
-[Bb]in/
-[Oo]bj/
-[Bb]uild/
-[Dd]ist/
+# Built
+target/
+/dist/
+/dist-7zip/
+/*.exe
+/*.pdb
 
-# Release automation (local credentials)
-publish-release.ps1
-publish-release.cmd
-
-# Generated release artifacts
-FlairX Mod Manager.zip
-FlairX Mod Manager.zip.sha256
-
-# Visual Studio / IDE state
-.vs/
-.vscode/
-*.suo
-*.user
-_ReSharper*/
-*.DotSettings.user
-
-# Things the app writes next to itself at runtime
-ModLibrary/
-rawDump/
-Backups/
-Settings/
+# What the program keeps beside itself when it runs from here
+/Settings/
+/XXMI/
+/app/
+/.fxmm-update/
+/instance.lock
+FlairX-report.txt
 *.log
 
-# WebView2 runtime cache
-*.exe.WebView2/
-*.WebView2/
+# Packages and sources that were packed
+*.7z
+/*.zip
+/*.tar.gz
+*.sha256
+/SHA256SUMS.txt
 
-# OS metadata
+# Nobody else's business
+/publish-release.cmd
+/publish-release.ps1
+.env
+*.key
+*.pem
+*.pfx
+/token*.txt
+/*.local.*
+
+# Editors and systems
+.vs/
+.vscode/
+.idea/
+.kiro/
+.claude/
+*.user
+*.suo
+*.swp
+*~
+*.bak
+*.orig
+*.rej
 Thumbs.db
 desktop.ini
 .DS_Store
-
-# Local source backups
-_backups/
-
-# Local GameBanana release notes
-gamebanana-changelog-*.txt
+$RECYCLE.BIN/

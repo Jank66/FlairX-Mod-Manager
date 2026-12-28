@@ -1,0 +1,52 @@
+[package]
+name = "flairx-app"
+description = "FlairX Mod Manager: rust-glass user interface over flairx-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "FlairX-Mod-Manager"
+path = "src/main.rs"
+
+[dependencies]
+flairx-core = { path = "../core" }
+flairx-web = { path = "../web" }
+rust-glass = { path = "../../vendor/rust-glass" }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+chrono = { version = "0.4", default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false }
+# The names of months and days in the languages of the program.
+pure-rust-locales = "0.8"
+log = "0.4"
+parking_lot = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Ole",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+zbus = "6"
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3"

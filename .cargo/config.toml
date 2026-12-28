@@ -1,0 +1,10 @@
+[alias]
+xtask = "run --quiet --package xtask --"
+
+# `cargo run` uses the texts, fonts and settings of this folder.
+[env]
+FLAIRX_HOME = { value = ".", relative = true }
+
+# The program needs no Visual C++ runtime on the computer it runs on.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
