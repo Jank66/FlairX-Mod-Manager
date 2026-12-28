@@ -18,6 +18,7 @@ use crate::library::{self, DISABLED};
 use crate::modjson::{self, ModJson};
 use crate::queue::{JobCtx, Summary, parallel};
 use crate::settings::{ImageFormat, Paths};
+use crate::pack::{self, Pack};
 use crate::{archive, fsx, net, platform, status_keeper};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -110,7 +111,7 @@ fn clean(dir: &Path) -> Result<()> {
     let keep = pictures(dir);
     for f in fsx::files(dir).into_iter().filter(|f| !keep.contains(f)) {
         let name = fsx::name_of(&f).to_lowercase();
-        if name != modjson::FILE && !name.starts_with("fxmm-backup") {
+        if name != modjson::FILE && !is_backup(&name) {
             std::fs::remove_file(&f).at(f)?;
         }
     }
@@ -122,7 +123,7 @@ fn backup(dir: &Path) -> Result<()> {
     let files: Vec<(String, PathBuf)> = walkdir::WalkDir::new(dir)
         .into_iter()
         .flatten()
-        .filter(|e| e.file_type().is_file() && !e.file_name().to_string_lossy().starts_with("fxmm-backup"))
+        .filter(|e| e.file_type().is_file() && !is_backup(&e.file_name().to_string_lossy()))
         .filter_map(|e| Some((e.path().strip_prefix(dir).ok()?.to_string_lossy().into_owned(), e.into_path())))
         .collect();
     if files.is_empty() { Ok(()) } else { archive::create_zip(&target, &files) }
@@ -251,32 +252,59 @@ fn new_folder(dir: &Path, name: &str) -> PathBuf {
     dir.join(std::iter::once(base.clone()).chain((1..).map(|n| format!("{base}_{n}"))).find(free).expect("endless"))
 }
 
+/// A copy of an old version, which [`Request::backup`] made.
+pub fn is_backup(name: &str) -> bool {
+    name.starts_with("fxmm-backup")
+}
+
+/// Puts a mod into a category, switched off. `copy`: the source stays.
+pub fn put_new(content: &Path, category: &Path, name: &str, copy: bool) -> Result<PathBuf> {
+    let _place = PLACE.lock();
+    let target = new_folder(category, library::clean_name(name));
+    let put = if copy { fsx::swap_in } else { fsx::move_in };
+    put(content, &target)?;
+    if let Err(e) = crate::hotkeys::detect(&target) {
+        log::warn!("hotkeys of {name}: {e}");
+    }
+    Ok(target)
+}
+
+/// What a folder or an archive turned out to be.
+pub enum Local {
+    Mod(PathBuf),
+    /// Not installed yet. The files are in `root`, as long as `_work` is
+    /// there; without that they are the folder of the user.
+    Pack { pack: Pack, root: PathBuf, _work: Option<fsx::TempDir> },
+}
+
 /// Installs a folder or an archive that is on this computer already.
-pub fn install_local(source: &Path, category: &Path, paths: &Paths, ctx: &JobCtx) -> Result<PathBuf> {
+pub fn install_local(source: &Path, category: &Path, paths: &Paths, ctx: &JobCtx) -> Result<Local> {
     let name = fsx::name_of(source);
     let job = fsx::TempDir::new(&paths.temp(), "local")?;
     let (content, title) = if source.is_dir() {
         if category.starts_with(source) || source.starts_with(category) {
             return Err(Error::msg("the source and the library overlap"));
         }
+        if let Some(pack) = pack::read(source) {
+            return Ok(Local::Pack { pack, root: source.into(), _work: None });
+        }
         (source.to_path_buf(), name)
     } else if archive::is_archive(&name) {
         let out = job.0.join("x");
         unpack(source, &out, None, ctx, 0.0, 0.8)?;
+        // Somebody may have packed it again, in a folder.
+        for root in [out.clone(), fsx::content_root(&out)] {
+            if let Some(pack) = pack::read(&root) {
+                return Ok(Local::Pack { pack, root, _work: Some(job) });
+            }
+        }
         (fsx::content_root(&out), source.file_stem().unwrap_or_default().to_string_lossy().into_owned())
     } else {
         return Err(Error::msg(format!("{name}: not an archive or a folder")));
     };
     ctx.check()?;
     ctx.set_can_cancel(false);
-    let _place = PLACE.lock();
-    let target = new_folder(category, library::clean_name(&title));
-    let put = if source.is_dir() { fsx::swap_in } else { fsx::move_in };
-    put(&content, &target)?;
-    if let Err(e) = crate::hotkeys::detect(&target) {
-        log::warn!("hotkeys of {title}: {e}");
-    }
-    Ok(target)
+    put_new(&content, category, &title, source.is_dir()).map(Local::Mod)
 }
 
 /// What became of a [`Request`].

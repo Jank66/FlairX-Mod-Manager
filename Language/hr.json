@@ -247,6 +247,18 @@
     "exported": "Predložak spremljen: {0}",
     "in_preset": "U predlošku"
   },
+  "packs": {
+    "export": "Izvezi kao paket…",
+    "job": "Paket modova: {0}",
+    "exported": "Paket {0} je spremljen (modovi: {1}, {2}).",
+    "other_game": "Ovaj paket je za igru {0}, a odabrana je {1}.",
+    "ask": "Uvesti modove ({0}) u igru {1}?",
+    "imported": "Uvezeni modovi: {0}. Igra: {1}",
+    "had": "Već postoje pa su preskočeni: {0}",
+    "broken": "Ovaj paket je oštećen ili je iz novije verzije programa FlairX.",
+    "title": "Uvoz paketa modova",
+    "import": "Uvezi"
+  },
   "browse": {
     "date_updated": "Zadnje ažuriranje:",
     "no_mods_found": "Nema modova",
@@ -703,7 +715,9 @@
     "update_failed": "Ažuriranje nije uspjelo: {0}\n\nOstaje verzija koju imate.",
     "up_to_date": "Verzija {0} je najnovija",
     "updates": "Ažuriranja",
-    "versions_since": "Novije verzije: {0}"
+    "versions_since": "Novije verzije: {0}",
+    "force": "Prisilno ažuriranje",
+    "force_about": "Ponovno preuzima verziju {0} i zamjenjuje datoteke programa. Postavke i modovi ostaju."
   },
   "about": {
     "license": "Licenca GPLv3",

@@ -87,6 +87,9 @@ you like it. JPEG or WebP.
 
 **StatusKeeper.** Writes what you set in the game into the mods, so it is still there next time.
 
+**Mod packs.** Select mods, right-click, **Export as a pack…**, and you get one 7z. FlairX puts the mods of
+such a pack into their categories, and into the right game.
+
 **Archives.** ZIP, 7z, RAR and all else that 7-Zip opens, in parts and with passwords too.
 
 ## Shortcuts
@@ -125,8 +128,11 @@ Hotkeys and buttons can be changed in the settings.
 
 ## Coming from 4.x
 
-Update in the app, or unpack `FlairX Mod Manager.zip` over the old folder. The rest happens by itself. Close the game and XXMI first.
+Close the game and the XXMI Launcher, then update as always. You get 5.0.0 first, and that one offers
+the newest version. By hand, unpack the new version over the old folder and start `FlairX-Mod-Manager.exe`.
 
+The first start moves `Settings` and `XXMI` out of `app`, removes everything of version 4 and at last
+the old launcher. From then on you start `FlairX-Mod-Manager.exe`.
 
 ## Linux
 

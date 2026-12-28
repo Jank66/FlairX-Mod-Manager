@@ -7,93 +7,29 @@
 //! app\Settings, app\XXMI
 //! ```
 //!
-//! The package for it has this version where it belongs, and a tiny program
-//! (`crates/launcher`) under both of the old names, which only starts it:
-//!
-//! 1. The updater of version 4 starts the new launcher with `--apply-update`,
-//!    and that starts this program from the unpacked package. [`install`]
-//!    puts the new files beside the old ones, which changes nothing yet, then
-//!    the tiny program in the place of both old ones.
-//! 2. From here on every start leads to this program. [`move_in`] brings
-//!    settings and mods up from `app`. All of that is renaming, so it takes
-//!    no time and no space, and what was interrupted goes on where it was.
-//! 3. [`clean_up`] removes what is left of version 4, the launcher too.
-//!
-//! Unpacking the package over an old folder starts at step 2.
+//! Its updater takes a package of 5.0.0, which every release links to, and
+//! that one updates itself to this version. Or this version is unpacked over
+//! the old folder by hand. Then the first start brings settings and
+//! mods up from `app` ([`move_in`]). All of that is renaming, so it takes no
+//! time and no space, and what was interrupted goes on where it was. Then
+//! [`clean_up`] removes what is left of version 4, the launcher too.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::swap::{EXE, MANIFEST, patient, shipped};
+use super::swap::patient;
+#[cfg(windows)]
+use super::swap::{EXE, MANIFEST, shipped};
 use crate::error::{Error, IoContext, Result};
 use crate::fsx;
 use crate::logging::Logger;
 
-/// The archive version 4 updates from.
+/// The archive of 5.0.0 that version 4 updates from. Later releases link to it.
 pub const PACKAGE: &str = "FlairX Mod Manager.zip";
 pub const LAUNCHER: &str = "FlairX Mod Manager Launcher.exe";
 pub const PROGRAM: &str = "FlairX Mod Manager.exe";
-
-/// Does what the updater of version 4 is asked to do. `args` are the ones it
-/// gets: `--source DIR --target DIR --wait-pid N [--clear-settings]`.
-pub fn install(args: &[String]) -> Result<()> {
-    let folder = |name: &str| {
-        let dir = value(args, name).map(PathBuf::from).filter(|p| p.is_dir());
-        dir.ok_or_else(|| Error::msg(format!("{name}: no such folder")))
-    };
-    let (source, root) = (folder("--source")?, folder("--target")?);
-    let old = root.join("app");
-    wait_for_end(&old)?;
-
-    let mut files = shipped(&source);
-    files.push(EXE.into());
-    files.push(MANIFEST.into());
-    let launchers = [(source.join("app").join(PROGRAM), old.join(PROGRAM)), (source.join(LAUNCHER), root.join(LAUNCHER))];
-    let all = files.iter().map(|f| source.join(f)).chain(launchers.iter().map(|l| l.0.clone()));
-    if let Some(missing) = all.into_iter().find(|f| !f.is_file()) {
-        return Err(Error::msg(format!("the package is not complete: {}", missing.display())));
-    }
-    for name in &files {
-        let to = root.join(name);
-        let dir = to.parent().unwrap_or(&root);
-        fs::create_dir_all(dir).map_err(|e| Error::writing(dir, e))?;
-        put(&source.join(name), &to)?;
-    }
-    // Now version 4 is over.
-    for (from, to) in launchers {
-        put(&from, &to)?;
-    }
-    let settings = old.join("Settings");
-    if args.iter().any(|a| a == "--clear-settings") && settings.exists() {
-        patient(|| fs::remove_dir_all(&settings)).at(settings)?;
-    }
-    Ok(())
-}
-
-/// The name of `file` while it is copied.
-fn part(file: &Path) -> PathBuf {
-    file.with_file_name(format!("{}.new", fsx::name_of(file)))
-}
-
-/// Copies a file so that there is always a whole one under its name.
-fn put(from: &Path, to: &Path) -> Result<()> {
-    let part = part(to);
-    let copy = || {
-        fs::copy(from, &part)?;
-        fs::OpenOptions::new().write(true).open(&part)?.sync_all()
-    };
-    patient(copy).map_err(|e| Error::writing(to.parent().unwrap_or(to), e))?;
-    patient(|| fs::rename(&part, to)).map_err(|_| {
-        let _ = fs::remove_file(&part);
-        Error::Locked(fsx::name_of(to))
-    })
-}
-
-pub fn value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
-}
 
 /// A program that runs cannot be written to.
 fn wait_for_end(old: &Path) -> Result<()> {
@@ -118,11 +54,6 @@ fn old_folder(root: &Path) -> Option<PathBuf> {
 pub fn move_in(root: &Path) -> Result<()> {
     let Some(old) = old_folder(root) else { return Ok(()) };
     wait_for_end(&old)?;
-    // Copies that were not finished.
-    let names = shipped(root).into_iter().chain([EXE, MANIFEST, LAUNCHER].map(str::to_owned));
-    for file in names.map(|n| root.join(n)).chain([old.join(PROGRAM)]) {
-        let _ = fs::remove_file(part(&file));
-    }
     // The mods first: only they can be in use, by the game or by XXMI, and
     // then all stays as it is.
     merge(&old.join("XXMI"), &root.join("XXMI"))?;

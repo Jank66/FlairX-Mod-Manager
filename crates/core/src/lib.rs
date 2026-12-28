@@ -26,6 +26,7 @@ pub mod library;
 pub mod logging;
 pub mod modjson;
 pub mod net;
+pub mod pack;
 pub mod platform;
 pub mod presets;
 #[cfg(not(windows))]

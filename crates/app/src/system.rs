@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use flairx_core::instance::Request;
-use flairx_core::library::Switched;
+use flairx_core::library::{self, Switched};
 use flairx_core::platform::keys::{GlobalKeys, Shortcut};
 use flairx_core::platform::pad::{self, Pad, PadEvent, Rumble};
 #[cfg(windows)]
@@ -44,6 +44,8 @@ pub enum Pick {
     Preset,
     /// Where to write a preset, by name, for somebody else.
     SavePreset(String),
+    /// Where to write a pack of these mods.
+    SavePack(Vec<PathBuf>),
 }
 
 type Picked = (Pick, Vec<PathBuf>);
@@ -75,12 +77,18 @@ impl Action {
     }
 }
 
+/// Not every dialog adds it.
+fn with_ending(mut file: PathBuf, ext: &str) -> PathBuf {
+    if fsx::ext_lower(&file) != ext {
+        file.as_mut_os_string().push(format!(".{ext}"));
+    }
+    file
+}
+
 /// Writes a preset for somebody else, and says which mods they have to find
 /// themselves.
-fn export(e: &Engine, name: &str, mut file: PathBuf) {
-    if fsx::ext_lower(&file) != presets::SHARED {
-        file.as_mut_os_string().push(format!(".{}", presets::SHARED));
-    }
+fn export(e: &Engine, name: &str, file: PathBuf) {
+    let file = with_ending(file, presets::SHARED);
     let Some(lost) = e.report(e.export_preset(name, &file)) else { return };
     let l = e.lang();
     if !lost.is_empty() {
@@ -442,6 +450,7 @@ impl System {
                 Pick::Screenshots => engine.set_screenshots_dir(Some(&files.remove(0))),
                 Pick::Mods | Pick::Preset => list.extend(files),
                 Pick::SavePreset(name) => in_background(engine, move |e| export(e, &name, files.remove(0))),
+                Pick::SavePack(mods) => engine.export_pack(mods, &with_ending(files.remove(0), "7z")),
             }
         }
         list
@@ -460,6 +469,13 @@ impl System {
                 Pick::SavePreset(ref name) => {
                     let d = d.add_filter("FlairX", &[presets::SHARED]);
                     d.set_file_name(format!("{name}.{}", presets::SHARED)).save_file().map(|f| vec![f])
+                }
+                Pick::SavePack(ref mods) => {
+                    let name = match &mods[..] {
+                        [one] => library::clean_name(&fsx::name_of(one)).to_owned(),
+                        _ => "FlairX mods".into(),
+                    };
+                    d.add_filter("7z", &["7z"]).set_file_name(format!("{name}.7z")).save_file().map(|f| vec![f])
                 }
                 _ => d.pick_folder().map(|f| vec![f]),
             }

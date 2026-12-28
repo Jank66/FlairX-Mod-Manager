@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/launcher", "crates/web", "crates/app", "xtask"]
-default-members = ["crates/core", "crates/launcher", "crates/web", "crates/app"]
+members = ["crates/core", "crates/web", "crates/app", "xtask"]
+default-members = ["crates/core", "crates/web", "crates/app"]
 exclude = ["vendor"]
 
 # Keeps compiled DirectX shaders between starts; see vendor/rust-glass/CHANGES-FLAIRX.md.
@@ -9,7 +9,7 @@ exclude = ["vendor"]
 wgpu-hal = { path = "vendor/wgpu-hal" }
 
 [workspace.package]
-version = "5.0.0"
+version = "5.0.1"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-only"

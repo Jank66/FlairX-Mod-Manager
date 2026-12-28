@@ -26,10 +26,10 @@ use swap::{discard, start};
 
 const RELEASES: &str = "https://gitlab.com/api/v4/projects/Jank8%2Fflairx-mod-manager/releases?per_page=100";
 
-/// The archives of a release, by system. Version 4 takes [`V4_PACKAGE`].
+/// The archives of a release, by system.
 pub const WINDOWS_PACKAGE: &str = "FlairX-Mod-Manager-windows.zip";
 pub const LINUX_PACKAGE: &str = "FlairX-Mod-Manager-linux.tar.gz";
-/// The checksums of all archives of a release. Version 4 looks for "sha256".
+/// The checksums of all archives of a release.
 pub const CHECKSUMS: &str = "SHA256SUMS.txt";
 const PACKAGE: &str = if cfg!(windows) { WINDOWS_PACKAGE } else { LINUX_PACKAGE };
 
@@ -65,7 +65,7 @@ fn find_sha256(list: &str, name: &str) -> Option<String> {
 }
 
 /// The files of a release as `(name, address)`.
-fn assets(release: &Value) -> Vec<(&str, String)> {
+pub fn assets(release: &Value) -> Vec<(&str, String)> {
     let links = release["assets"]["links"].as_array().into_iter().flatten();
     links
         .filter_map(|l| {
@@ -105,19 +105,32 @@ pub fn check_at(url: &str) -> Result<Option<Release>> {
     pick(&net::json(url)?, APP_VERSION, PACKAGE, net::text)
 }
 
+/// The newest release even if this program is that version already, to put it
+/// in place once more. An older one is not offered.
+pub fn check_again() -> Result<Release> {
+    let url = std::env::var("FLAIRX_RELEASES").ok().filter(|_| cfg!(debug_assertions));
+    check_again_at(url.as_deref().unwrap_or(RELEASES))
+}
+
+pub fn check_again_at(url: &str) -> Result<Release> {
+    let newest = pick(&net::json(url)?, "0", PACKAGE, net::text)?;
+    newest.filter(|r| !is_newer(&r.version, APP_VERSION)).ok_or_else(|| Error::Gone("gitlab.com".into()))
+}
+
 /// What is wrong with a published release, for whoever publishes it: whether
-/// each program, version 4 too, finds its own archive.
-pub fn check_published(release: &Value, version: &str, text: impl Fn(&str) -> Result<String>) -> Result<()> {
+/// each program finds its own archive, version 4 too if `v4`.
+pub fn check_published(release: &Value, version: &str, v4: bool, text: impl Fn(&str) -> Result<String>) -> Result<()> {
     let list = Value::Array(vec![release.clone()]);
     for package in [WINDOWS_PACKAGE, LINUX_PACKAGE] {
         if pick(&list, "0", package, &text)?.is_none_or(|r| r.version != version) {
             return Err(Error::msg(format!("{package} is not offered")));
         }
     }
-    match assets(release).into_iter().find(|(name, url)| name.ends_with(".zip") || url.ends_with(".zip")) {
-        Some((V4_PACKAGE, _)) => Ok(()),
-        first => Err(Error::msg(format!("version 4 would take {:?} instead of {V4_PACKAGE}", first.map(|f| f.0)))),
+    let first = assets(release).into_iter().map(|(name, _)| name).find(|name| name.ends_with(".zip"));
+    if v4 && first != Some(V4_PACKAGE) {
+        return Err(Error::msg(format!("version 4 would take {first:?} instead of {V4_PACKAGE}")));
     }
+    Ok(())
 }
 
 pub fn sha256_of(path: &Path) -> Result<String> {
@@ -154,8 +167,7 @@ pub fn resume(paths: &Paths) -> bool {
 }
 
 /// The parts of an update that are done by starting the program with
-/// arguments: `--version`, `--finish-update BASE EXE`, and `--apply-update`
-/// from version 4. `None` if this is a start like any other. `tell` shows the
+/// arguments: `--version` and `--finish-update BASE EXE`. `None` if this is a start like any other. `tell` shows the
 /// user why an update failed, before the program starts again.
 pub fn take_over(args: &[String], tell: impl FnOnce(&str)) -> Option<Result<(), String>> {
     let (result, base, exe) = match args {
@@ -167,14 +179,6 @@ pub fn take_over(args: &[String], tell: impl FnOnce(&str)) -> Option<Result<(), 
             let (base, exe) = (PathBuf::from(base), PathBuf::from(exe));
             (finish(&base, &exe), base, exe)
         }
-        [a, ..] if a == "--apply-update" => {
-            let root = PathBuf::from(from_v4::value(args, "--target")?);
-            // After a failure this is still the old launcher, or leads here.
-            match from_v4::install(args) {
-                Ok(()) => (Ok(true), root.clone(), root.join(EXE)),
-                Err(e) => (Err(e), root.join("app"), root.join(V4_LAUNCHER)),
-            }
-        }
         _ => return None,
     };
     // Another copy runs and was asked to show itself.
@@ -185,9 +189,7 @@ pub fn take_over(args: &[String], tell: impl FnOnce(&str)) -> Option<Result<(), 
         discard(&base);
         Logger::install(&base.join("Settings").join("Application.log"));
         log::error!("update: {e}");
-        let source = from_v4::value(args, "--source").map(PathBuf::from);
-        let mut dirs = [source.as_ref(), Some(&base)].into_iter().flatten().map(|d| d.join("Language"));
-        let dir = dirs.find(|d| Lang::is_here(d)).unwrap_or_default();
+        let dir = base.join("Language");
         let s: Settings = settings::load(&base.join("Settings").join("Settings.json"));
         let lang = Lang::load(&dir, &Lang::choose(&dir, s.language_file.as_deref()));
         let why = match &e {
@@ -196,7 +198,7 @@ pub fn take_over(args: &[String], tell: impl FnOnce(&str)) -> Option<Result<(), 
         };
         tell(&lang.format("update.update_failed", &[&why]));
     }
-    // The old one, if it is still in its place. Not in `app`, which has to go.
+    // The old one, if it is still in its place.
     Some(start(&exe, &base).map_err(|e| e.to_string()))
 }
 
@@ -277,15 +279,16 @@ mod tests {
     }
 
     #[test]
-    fn a_published_release_serves_version_4_too() {
+    fn a_published_release_serves_both_systems() {
         let sums = |_: &str| {
             Ok([WINDOWS_PACKAGE, LINUX_PACKAGE].map(|n| format!("{}  {n}", "a".repeat(64))).join("\n"))
         };
-        let good = release("6.0", &[V4_PACKAGE, WINDOWS_PACKAGE, LINUX_PACKAGE, CHECKSUMS]);
-        check_published(&good, "6.0", sums).unwrap();
-        let wrong_order = release("6.0", &[WINDOWS_PACKAGE, V4_PACKAGE, LINUX_PACKAGE, CHECKSUMS]);
-        assert!(check_published(&wrong_order, "6.0", sums).is_err());
-        let half = release("6.0", &[V4_PACKAGE, WINDOWS_PACKAGE, CHECKSUMS]);
-        assert!(check_published(&half, "6.0", sums).is_err());
+        let good = release("6.0", &[WINDOWS_PACKAGE, LINUX_PACKAGE, CHECKSUMS]);
+        check_published(&good, "6.0", false, sums).unwrap();
+        assert!(check_published(&good, "6.0", true, sums).is_err());
+        let with_v4 = release("6.0", &[V4_PACKAGE, WINDOWS_PACKAGE, LINUX_PACKAGE, CHECKSUMS]);
+        check_published(&with_v4, "6.0", true, sums).unwrap();
+        let half = release("6.0", &[WINDOWS_PACKAGE, CHECKSUMS]);
+        assert!(check_published(&half, "6.0", false, sums).is_err());
     }
 }

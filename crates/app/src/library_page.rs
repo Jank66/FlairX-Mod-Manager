@@ -454,6 +454,9 @@ impl Shell {
                     self.engine.remake_tiles(&m.path, false);
                 }
             });
+            if menu.item(ui, Icon::Archive, lang.get("packs.export")) {
+                self.system.pick(Pick::SavePack(vec![m.path.clone()]));
+            }
             if menu.item(ui, Icon::Copy, lang.get("common.copy_name")) {
                 ui.ctx.copy_text(m.name.clone());
             }

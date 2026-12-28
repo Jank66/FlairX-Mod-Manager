@@ -247,6 +247,18 @@
     "exported": "Voreinstellung gespeichert: {0}",
     "in_preset": "In der Voreinstellung"
   },
+  "packs": {
+    "export": "Als Paket exportieren…",
+    "job": "Mod-Paket: {0}",
+    "exported": "Paket {0} gespeichert (Mods: {1}, {2}).",
+    "other_game": "Dieses Paket ist für {0}, gewählt ist aber {1}.",
+    "ask": "Die Mods ({0}) in {1} importieren?",
+    "imported": "Importierte Mods: {0}. Spiel: {1}",
+    "had": "Schon vorhanden und deshalb übersprungen: {0}",
+    "broken": "Dieses Paket ist beschädigt oder stammt aus einer neueren Version von FlairX.",
+    "title": "Mod-Paket importieren",
+    "import": "Importieren"
+  },
   "browse": {
     "date_updated": "Letzte Aktualisierung:",
     "no_mods_found": "Keine Mods gefunden",
@@ -703,7 +715,9 @@
     "update_failed": "Das Update hat nicht geklappt: {0}\n\nDeine bisherige Version bleibt erhalten.",
     "up_to_date": "Version {0} ist die neueste",
     "updates": "Updates",
-    "versions_since": "Neuere Versionen: {0}"
+    "versions_since": "Neuere Versionen: {0}",
+    "force": "Update erzwingen",
+    "force_about": "Lädt Version {0} noch einmal herunter und ersetzt die Programmdateien. Einstellungen und Mods bleiben."
   },
   "about": {
     "license": "Lizenz GPLv3",

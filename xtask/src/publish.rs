@@ -89,17 +89,45 @@ fn read(path: &str, mut answer: Response<ureq::Body>) -> Result<Value> {
     Ok(serde_json::from_str(&text).unwrap_or_default())
 }
 
+/// The last release with a package for the updater of version 4. That one
+/// leads to 5.0.0, which then offers the newest version by itself.
+const FOR_V4: &str = "5.0.0";
+
+/// Its address, and its line for the checksums. Nothing is uploaded again.
+fn package_for_v4(gitlab: &GitLab) -> Result<Option<(String, String)>> {
+    let Some(old) = gitlab.get(&format!("/releases/{FOR_V4}"))? else { return Ok(None) };
+    let links = update::assets(&old);
+    let url = |name: &str| links.iter().find(|(n, _)| *n == name).map(|(_, url)| url.clone());
+    let (Some(package), Some(sums)) = (url(update::V4_PACKAGE), url(update::CHECKSUMS)) else { return Ok(None) };
+    let sums = net::text(&sums)?;
+    let line = sums.lines().map(str::trim_end).find(|l| l.ends_with(update::V4_PACKAGE));
+    Ok(line.map(|line| (package, line.to_owned())))
+}
+
 /// Uploads the packages in `dist` and makes or changes the release. Running it
 /// again after a failure is fine.
 pub fn run(gitlab: &GitLab, dist: &Path, notes: &str, branch: Option<String>) -> Result<()> {
-    // GitLab lists the newest link first, and version 4 takes the first zip.
-    let files = [update::CHECKSUMS, update::LINUX_PACKAGE, update::WINDOWS_PACKAGE, update::V4_PACKAGE];
+    let mut files = vec![update::CHECKSUMS, update::LINUX_PACKAGE, update::WINDOWS_PACKAGE];
     if let Some(missing) = files[1..].iter().find(|f| !dist.join(f).is_file()) {
         let missing = dist.join(missing);
         return Err(format!("{} is missing: run `cargo xtask package` for both systems", missing.display()).into());
     }
     package::checksums(dist)?;
-    let uploads = files.iter().map(|f| gitlab.upload(&dist.join(f))).collect::<Result<Vec<_>>>()?;
+    let v4 = package_for_v4(gitlab)?;
+    if let Some((_, line)) = &v4 {
+        let sums = dist.join(update::CHECKSUMS);
+        fs::write(&sums, fs::read_to_string(&sums)? + line + "\n")?;
+    }
+    let mut uploads = files.iter().map(|f| gitlab.upload(&dist.join(f))).collect::<Result<Vec<_>>>()?;
+    match &v4 {
+        // GitLab lists the newest link first, and version 4 takes the first zip.
+        Some((url, _)) => {
+            files.push(update::V4_PACKAGE);
+            uploads.push(url.clone());
+        }
+        None if gitlab.dry_run => println!("{}: its link comes from the release {FOR_V4}", update::V4_PACKAGE),
+        None => println!("The release {FOR_V4} has no {}, so 4.x cannot update to this one", update::V4_PACKAGE),
+    }
 
     let path = format!("/releases/{VERSION}");
     let mut release = json!({ "name": format!("Release {VERSION}"), "description": notes });
@@ -127,8 +155,8 @@ pub fn run(gitlab: &GitLab, dist: &Path, notes: &str, branch: Option<String>) ->
         return Ok(());
     }
     let published = gitlab.get(&path)?.ok_or("the release is not there")?;
-    update::check_published(&published, VERSION, net::text).map_err(|e| format!("published, but {e}"))?;
-    println!("Release {VERSION} is published and offered to 5.x and 4.x");
+    update::check_published(&published, VERSION, v4.is_some(), net::text).map_err(|e| format!("published, but {e}"))?;
+    println!("Release {VERSION} is published and offered to 5.x{}", if v4.is_some() { " and 4.x" } else { "" });
     Ok(())
 }
 
@@ -144,7 +172,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
         let asked = Arc::new(Mutex::new(vec![]));
-        let log = asked.clone();
+        let (log, address) = (asked.clone(), host.clone());
         std::thread::spawn(move || {
             let (mut release, mut uploads) = (None::<Value>, Vec::<String>::new());
             for mut stream in listener.incoming().flatten() {
@@ -169,6 +197,14 @@ mod tests {
                     f(r.as_mut().unwrap()["assets"]["links"].as_array_mut().unwrap());
                 };
                 let answer = match (method, api) {
+                    ("GET", None) if path == "/old-sums" => {
+                        Some(format!("{}  {}\n{}  {}\n", "a".repeat(64), update::WINDOWS_PACKAGE, "b".repeat(64), update::V4_PACKAGE))
+                    }
+                    ("GET", Some("/releases/5.0.0")) => {
+                        let link = |name: &str, file: &str| json!({ "name": name, "url": format!("{address}/{file}") });
+                        let links = [link(update::V4_PACKAGE, "old-package"), link(update::CHECKSUMS, "old-sums")];
+                        Some(json!({ "assets": { "links": links } }).to_string())
+                    }
                     ("GET", None) => Some(uploads[path[1..].parse::<usize>().unwrap()].clone()),
                     ("GET", Some("")) => Some(json!({ "default_branch": "trunk" }).to_string()),
                     ("GET", Some(_)) => release.as_ref().map(Value::to_string),
@@ -212,7 +248,7 @@ mod tests {
         let (api, asked) = mock();
         let gitlab = GitLab { api, token: "secret".into(), dry_run: false };
         assert!(run(&gitlab, t.path(), "notes", None).unwrap_err().to_string().contains("missing"));
-        for name in [update::WINDOWS_PACKAGE, update::V4_PACKAGE, update::LINUX_PACKAGE] {
+        for name in [update::WINDOWS_PACKAGE, update::LINUX_PACKAGE] {
             fs::write(t.path().join(name), name).unwrap();
         }
         // A dry run asks for nothing.
@@ -221,9 +257,15 @@ mod tests {
         for _ in 0..2 {
             run(&gitlab, t.path(), "notes", None).unwrap();
         }
+        // The old package is there with its own checksum, and first.
+        let sums = fs::read_to_string(t.path().join(update::CHECKSUMS)).unwrap();
+        assert!(sums.lines().count() == 3 && sums.contains(&format!("{}  {}", "b".repeat(64), update::V4_PACKAGE)));
+        let release = gitlab.get(&format!("/releases/{VERSION}")).unwrap().unwrap();
+        let first = &release["assets"]["links"][0];
+        assert!(first["name"] == update::V4_PACKAGE && first["url"].as_str().unwrap().ends_with("/old-package"));
         let asked = asked.lock().unwrap();
         let count = |what: &str| asked.iter().filter(|a| a.starts_with(what)).count();
-        assert_eq!((count("POST /uploads"), count("POST /releases/"), count("DELETE"), count("PUT")), (8, 8, 4, 1));
+        assert_eq!((count("POST /uploads"), count("POST /releases/"), count("DELETE"), count("PUT")), (6, 8, 4, 1));
         assert_eq!(asked.iter().filter(|a| *a == "POST /releases").count(), 1);
     }
 }

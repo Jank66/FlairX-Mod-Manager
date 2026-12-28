@@ -75,6 +75,14 @@ impl Shell {
                     self.engine.check_release();
                 }
             });
+            if !new {
+                let about = l.format("update.force_about", &[&flairx_core::APP_VERSION]);
+                setting(ui, l.get("update.force"), &about, |ui| {
+                    if ui.add(Button::new(l.get("common.download_and_install")).icon(Icon::Download)).clicked() {
+                        self.force_release();
+                    }
+                });
+            }
         });
     }
 }

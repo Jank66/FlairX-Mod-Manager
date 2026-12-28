@@ -247,6 +247,18 @@
     "exported": "Preset disimpan: {0}",
     "in_preset": "Dalam preset"
   },
+  "packs": {
+    "export": "Ekspor sebagai paket…",
+    "job": "Paket mod: {0}",
+    "exported": "Paket {0} disimpan (mod: {1}, {2}).",
+    "other_game": "Paket ini untuk {0}, tetapi yang dipilih adalah {1}.",
+    "ask": "Impor mod ({0}) ke {1}?",
+    "imported": "Mod yang diimpor: {0}. Game: {1}",
+    "had": "Sudah ada, jadi dilewati: {0}",
+    "broken": "Paket ini rusak atau berasal dari versi FlairX yang lebih baru.",
+    "title": "Impor paket mod",
+    "import": "Impor"
+  },
   "browse": {
     "date_updated": "Pembaruan terakhir:",
     "no_mods_found": "Tidak ada mod yang ditemukan",
@@ -703,7 +715,9 @@
     "update_failed": "Pembaruan gagal: {0}\n\nVersi yang Anda miliki tetap ada.",
     "up_to_date": "Versi {0} adalah yang terbaru",
     "updates": "Pembaruan",
-    "versions_since": "Versi lebih baru: {0}"
+    "versions_since": "Versi lebih baru: {0}",
+    "force": "Paksa pembaruan",
+    "force_about": "Mengunduh ulang versi {0} dan mengganti file program. Pengaturan dan mod tetap ada."
   },
   "about": {
     "license": "Lisensi GPLv3",

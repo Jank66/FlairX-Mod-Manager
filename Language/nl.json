@@ -247,6 +247,18 @@
     "exported": "Preset opgeslagen: {0}",
     "in_preset": "In de preset"
   },
+  "packs": {
+    "export": "Exporteren als pakket…",
+    "job": "Modpakket: {0}",
+    "exported": "Pakket {0} opgeslagen (mods: {1}, {2}).",
+    "other_game": "Dit pakket is voor {0}, maar {1} is gekozen.",
+    "ask": "De mods ({0}) importeren in {1}?",
+    "imported": "Geïmporteerde mods: {0}. Spel: {1}",
+    "had": "Al aanwezig en dus overgeslagen: {0}",
+    "broken": "Dit pakket is beschadigd of komt uit een nieuwere versie van FlairX.",
+    "title": "Modpakket importeren",
+    "import": "Importeren"
+  },
   "browse": {
     "date_updated": "Laatste update:",
     "no_mods_found": "Geen mods gevonden",
@@ -703,7 +715,9 @@
     "update_failed": "Het bijwerken is mislukt: {0}\n\nJe huidige versie blijft staan.",
     "up_to_date": "Versie {0} is de nieuwste",
     "updates": "Updates",
-    "versions_since": "Nieuwere versies: {0}"
+    "versions_since": "Nieuwere versies: {0}",
+    "force": "Update forceren",
+    "force_about": "Downloadt versie {0} opnieuw en vervangt de programmabestanden. Instellingen en mods blijven behouden."
   },
   "about": {
     "license": "Licentie GPLv3",

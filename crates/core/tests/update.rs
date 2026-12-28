@@ -22,8 +22,6 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match version_of(&std::env::current_exe().unwrap()) {
         Some(version) => program(&version, &args),
-        // A launcher that was removed while it started.
-        None if !std::env::current_exe().unwrap().exists() => {}
         // Cargo asks every test for a list.
         None if args.iter().any(|a| a == "--list") => {}
         None => {
@@ -31,6 +29,8 @@ fn main() {
             unsafe { std::env::remove_var("FLAIRX_HOME") };
             println!("updates_while_the_overlay_runs");
             updates_while_the_overlay_runs();
+            println!("puts_the_same_version_in_place_again");
+            puts_the_same_version_in_place_again();
             println!("refuses_what_is_not_right");
             refuses_what_is_not_right();
             println!("survives_being_killed");
@@ -63,10 +63,6 @@ fn program(version: &str, args: &[String]) {
         Some("--sleep") => return std::thread::sleep(Duration::from_secs(1)),
         _ => {}
     }
-    // The one that is in the place of the old launcher.
-    if version == "leads" {
-        return flairx_launcher::run().unwrap();
-    }
     if let Some(result) = update::take_over(args, |e| println!("{e}")) {
         return result.unwrap();
     }
@@ -78,10 +74,14 @@ fn program(version: &str, args: &[String]) {
     update::clean_up(&paths);
     let ran = paths.settings("ran");
     fs::write(&ran, format!("{}{version}\n", fs::read_to_string(&ran).unwrap_or_default())).unwrap();
-    if let [_, url] = args {
+    if let [how, url] = args {
         let mut overlay =
             Command::new(std::env::current_exe().unwrap()).arg("--overlay").stdin(Stdio::piped()).spawn().unwrap();
-        prepare(url, &paths, &std::env::current_exe().unwrap()).unwrap();
+        let exe = std::env::current_exe().unwrap();
+        match how.as_str() {
+            "--force" => prepare_release(update::check_again_at(url).unwrap(), &paths, &exe).unwrap(),
+            _ => prepare(url, &paths, &exe).unwrap(),
+        }
         update::start_staged(&paths.base, &std::env::current_exe().unwrap()).unwrap();
         drop(overlay.stdin.take());
         overlay.wait().unwrap();
@@ -92,6 +92,10 @@ fn program(version: &str, args: &[String]) {
 /// Runs in the queue, as in the program.
 fn prepare(url: &str, paths: &Paths, exe: &Path) -> Result<(), String> {
     let release = update::check_at(url).map_err(|e| e.to_string())?.ok_or("no release")?;
+    prepare_release(release, paths, exe)
+}
+
+fn prepare_release(release: update::Release, paths: &Paths, exe: &Path) -> Result<(), String> {
     let queue = Queue::new(Arc::new(|| {}));
     let (paths, exe) = (paths.clone(), exe.to_owned());
     queue.push("update", "", move |ctx| update::prepare(&release, &paths, &exe, ctx));
@@ -158,8 +162,8 @@ fn install(root: &Path) -> PathBuf {
     exe
 }
 
-fn check_updated(root: &Path, exe: &Path) {
-    assert_eq!(version_of(exe).as_deref(), Some("99.0"));
+fn check_updated(root: &Path, exe: &Path, version: &str) {
+    assert_eq!(version_of(exe).as_deref(), Some(version));
     for (name, text) in NEW.iter().chain(&[("Assets/mine", "mine"), ("Language/mine.json", "mine")]) {
         assert_eq!(read(root.join(name)), *text, "{name}");
     }
@@ -245,7 +249,19 @@ fn updates_while_the_overlay_runs() {
     assert!(Command::new(&exe).args(["--update", &server.url]).status().unwrap().success());
     wait("the new version", || read(t.path().join("Settings/ran")).ends_with("99.0\n"));
     assert_eq!(read(t.path().join("Settings/ran")), format!("{APP_VERSION}\n99.0\n"));
-    check_updated(t.path(), &exe);
+    check_updated(t.path(), &exe, "99.0");
+}
+
+/// For whoever has broken files: the same version once more.
+fn puts_the_same_version_in_place_again() {
+    let (server, t) = (release(APP_VERSION, APP_VERSION, |_| {}), tempfile::tempdir().unwrap());
+    let exe = install(t.path());
+    fs::remove_file(t.path().join("Assets/both")).unwrap();
+    assert!(Command::new(&exe).args(["--force", &server.url]).status().unwrap().success());
+    let twice = format!("{APP_VERSION}\n{APP_VERSION}\n");
+    wait("the second start", || read(t.path().join("Settings/ran")) == twice);
+    check_updated(t.path(), &exe, APP_VERSION);
+    assert!(update::check_again_at(&release("1.0", "1.0", |_| {}).url).is_err());
 }
 
 fn refuses_what_is_not_right() {
@@ -295,51 +311,13 @@ fn survives_being_killed() {
         // The user starts it again, whichever version that is now.
         assert!(Command::new(&exe).arg("--wait").status().unwrap().success());
         wait("the new version", || read(t.path().join("Settings/ran")).ends_with("99.0\n"));
-        check_updated(t.path(), &exe);
+        check_updated(t.path(), &exe, "99.0");
     }
 }
 
-/// Does with the archive for version 4 what version 4.3.0.1 does:
-/// `UpdateChecker.DownloadAndInstallUpdateAsync` up to the start of the
-/// updater. That only starts the program of the package, so to kill that one
-/// on the way it is started here itself with `direct`.
-fn start_like_version_4(archive: &Path, root: &Path, more: &[&str], direct: bool) -> Child {
-    let work = root.join(".fxmm-update");
-    let _ = fs::remove_dir_all(&work);
-    let mut source = work.join("extracted");
-    archive::extract(archive, &source, None, &mut |_| Ok(())).unwrap();
-    source = fsx::content_root(&source);
-    let launcher = source.join(update::V4_LAUNCHER);
-    assert!(source.join("app").join(update::V4_PROGRAM).is_file() && launcher.is_file());
-    let updater = work.join("FlairX Mod Manager Updater.exe");
-    fs::copy(launcher, &updater).unwrap();
-    for exe in [&updater, &source.join(update::EXE), &source.join("app").join(update::V4_PROGRAM)] {
-        make_program_run(exe);
-    }
-    let mut command = Command::new(if direct { source.join(update::EXE) } else { updater });
-    command.arg("--apply-update").arg("--source").arg(source).arg("--target").arg(root);
-    command.args(["--wait-pid", "4"]).args(more).current_dir(work).spawn().unwrap()
-}
-
+/// Unpacked over the old folder by hand: started once, then killed on the way.
 fn replaces_version_4() {
-    let files = tempfile::tempdir().unwrap();
-    let (package, archive) = (files.path().join("p"), files.path().join(update::V4_PACKAGE));
-    make_program(&package.join(update::EXE), APP_VERSION);
-    make_program(&package.join(update::V4_LAUNCHER), "leads");
-    make_program(&package.join("app").join(update::V4_PROGRAM), "leads");
-    write(&package, &NEW);
-    archive::create_zip(&archive, &entries(&package, "")).unwrap();
-
-    // To the end, without the old settings, unpacked by hand and started in
-    // three ways, then with the updater killed on the way.
-    enum Way {
-        Updater(&'static [&'static str]),
-        ByHand(&'static str),
-        Killed(Duration),
-    }
-    let by_hand = [update::V4_LAUNCHER, update::EXE, "app/FlairX Mod Manager.exe"];
-    let ways = [Way::Updater(&[]), Way::Updater(&["--clear-settings"])].into_iter().chain(by_hand.map(Way::ByHand));
-    for way in ways.chain((0..20).map(|i| Way::Killed(Duration::from_millis(i * 25)))) {
+    for delay in std::iter::once(None).chain((0..20).map(|i| Some(Duration::from_millis(i * 5)))) {
         let t = tempfile::tempdir().unwrap();
         let (root, app) = (t.path(), t.path().join("app"));
         let (launcher, program) = (root.join(update::V4_LAUNCHER), app.join(update::V4_PROGRAM));
@@ -363,46 +341,20 @@ fn replaces_version_4() {
             ("XXMI/ZZMI/Mods/a.dll", "mine"),
             ("My folder/x.txt", "mine"),
         ]);
-        let clear = matches!(way, Way::Updater([_, ..]));
-        match way {
-            Way::Updater(more) => {
-                let mut running = Command::new(&program).arg("--sleep").spawn().unwrap();
-                assert!(start_like_version_4(&archive, root, more, false).wait().unwrap().success());
-                running.wait().unwrap();
-            }
-            Way::ByHand(name) => {
-                archive::extract(&archive, root, None, &mut |_| Ok(())).unwrap();
-                for exe in by_hand {
-                    make_program_run(&root.join(exe));
-                }
-                assert!(Command::new(root.join(name)).status().unwrap().success());
-            }
-            Way::Killed(delay) => {
-                kill_after(start_like_version_4(&archive, root, &[], true), delay);
-                // The launcher of version 4 finds its program, or one that
-                // leads to the new version.
-                if version_of(&launcher).as_deref() == Some("launcher") {
-                    if version_of(&program).as_deref() == Some("4.3.0.1") {
-                        assert!(app.join("FlairX Mod Manager.dll").is_file() && app.join("Settings").is_dir());
-                        // It offers the update again.
-                        assert!(start_like_version_4(&archive, root, &[], false).wait().unwrap().success());
-                    } else {
-                        assert!(Command::new(&program).status().unwrap().success());
-                    }
-                } else if launcher.exists() {
-                    // It may be on its way out already.
-                    let _ = Command::new(&launcher).status();
-                }
-            }
+        make_program(&root.join(update::EXE), APP_VERSION);
+        write(root, &NEW);
+        if let Some(delay) = delay {
+            kill_after(Command::new(root.join(update::EXE)).spawn().unwrap(), delay);
         }
+        assert!(Command::new(root.join(update::EXE)).status().unwrap().success());
         wait("the new version", || read(root.join("Settings/ran")).ends_with(&format!("{APP_VERSION}\n")));
         wait("version 4 to be gone", || !launcher.exists() && !program.exists());
         assert_eq!(version_of(&root.join(update::EXE)).as_deref(), Some(APP_VERSION));
         for (name, text) in NEW.iter().chain(&[("XXMI/ZZMI/Mods/a.dll", "mine"), ("app/My folder/x.txt", "mine")]) {
             assert_eq!(read(root.join(name)), *text, "{name}");
         }
-        assert_eq!(root.join("Settings/Presets/ZZ/a.json").exists(), !clear);
-        assert_eq!(read(root.join("Settings/Settings.json")).contains(r#"".\\Mine""#), !clear);
+        assert!(root.join("Settings/Presets/ZZ/a.json").exists());
+        assert!(read(root.join("Settings/Settings.json")).contains(r#"".\\Mine""#));
         let names = |dir: &Path| {
             let mut names: Vec<_> = fs::read_dir(dir).unwrap().flatten().map(|e| fsx::name_of(&e.path())).collect();
             names.sort();
@@ -413,18 +365,9 @@ fn replaces_version_4() {
         let left = names(root);
         let mut settings = names(&root.join("Settings"));
         settings.retain(|n| !["instance.lock", "Application.log", "ran"].contains(&&**n));
-        assert_eq!(settings, if clear { vec![] } else { vec!["Favorites.json", "Presets", "Settings.json"] });
+        assert_eq!(settings, ["Favorites.json", "Presets", "Settings.json"]);
         let mut wanted = [update::EXE, "Assets", "LICENSE", "Language", "Settings", "XXMI", "app"];
         wanted.sort();
         assert_eq!(left, wanted);
-    }
-}
-
-/// Archives for Windows do not say what is a program.
-fn make_program_run(_file: &Path) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(_file, fs::Permissions::from_mode(0o755)).unwrap();
     }
 }

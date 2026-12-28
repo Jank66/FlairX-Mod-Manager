@@ -247,6 +247,18 @@
     "exported": "Na-save ang preset: {0}",
     "in_preset": "Nasa preset"
   },
+  "packs": {
+    "export": "I-export bilang pack…",
+    "job": "Mod pack: {0}",
+    "exported": "Na-save ang pack na {0} (mga mod: {1}, {2}).",
+    "other_game": "Para sa {0} ang pack na ito, pero {1} ang napili.",
+    "ask": "I-import ang mga mod ({0}) sa {1}?",
+    "imported": "Mga na-import na mod: {0}. Laro: {1}",
+    "had": "Narito na, kaya nilaktawan: {0}",
+    "broken": "Sira ang pack na ito o mula sa mas bagong bersyon ng FlairX.",
+    "title": "Mag-import ng mod pack",
+    "import": "I-import"
+  },
   "browse": {
     "date_updated": "Huling update:",
     "no_mods_found": "Walang nahanap na mods",
@@ -703,7 +715,9 @@
     "update_failed": "Hindi gumana ang update: {0}\n\nMananatili ang bersyong mayroon ka.",
     "up_to_date": "Ang bersyon {0} ang pinakabago",
     "updates": "Mga update",
-    "versions_since": "Mas bagong bersyon: {0}"
+    "versions_since": "Mas bagong bersyon: {0}",
+    "force": "Pilitin ang update",
+    "force_about": "Ida-download muli ang bersyon {0} at papalitan ang mga file ng program. Mananatili ang mga setting at mod."
   },
   "about": {
     "license": "Lisensyang GPLv3",

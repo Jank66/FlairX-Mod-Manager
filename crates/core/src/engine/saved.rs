@@ -38,6 +38,7 @@ pub(super) enum Task {
     Restore(usize),
     Hotkeys,
     Import(Vec<Item>),
+    Pack { mods: Vec<PathBuf>, to: PathBuf },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -177,6 +178,7 @@ impl Engine {
             Task::Restore(n) => self.backup_restore(n),
             Task::Hotkeys => self.detect_hotkeys(),
             Task::Import(items) => self.import_these(items),
+            Task::Pack { mods, to } => self.export_pack(mods, &to),
         }
         Some(self.queue().last()).filter(|id| *id != before)
     }

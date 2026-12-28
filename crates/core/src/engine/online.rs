@@ -116,19 +116,31 @@ impl Engine {
         self.keep(id, of, task);
     }
 
-    /// Installs an archive or a folder from this computer, switched off.
+    /// Installs an archive or a folder from this computer, switched off. A
+    /// pack has categories of its own.
     pub fn install_local(&self, source: &Path, category: &str) {
+        self.install_local_in(self.place(), source, category);
+    }
+
+    pub(super) fn install_local_in(&self, place: super::Place, source: &Path, category: &str) {
+        let of = place.as_ref().ok().map(|(game, _)| *game);
         let (source, category) = (source.to_path_buf(), category.to_owned());
         let task = Task::Local { source: source.clone(), category: category.clone() };
-        let id = self.job_here(&fsx::name_of(&source), &format!("local:{}", source.display()), move |e, ctx, _, dir| {
-            let new = install::install_local(&source, &dir.join(&category), &e.0.paths, ctx)?;
+        let key = format!("local:{}", source.display());
+        let id = self.job_in(place, &fsx::name_of(&source), &key, move |e, ctx, game, dir| {
+            let new = match install::install_local(&source, &dir.join(&category), &e.0.paths, ctx)? {
+                install::Local::Mod(new) => new,
+                install::Local::Pack { pack, root, _work } => {
+                    return e.take_pack(&pack, &root, _work.is_none(), game, dir, ctx);
+                }
+            };
             e.reload();
             if !library::previews(&new).is_empty() && !images::is_mod_done(&new, e.settings().image_format()) {
                 e.process_images(&new, false, false, ctx)?;
             }
             Ok(e.lang().format("browse.installed_done", &[&format!("{category} / {}", library::clean_name(&fsx::name_of(&new)))]))
         });
-        self.keep(id, self.job_game(), task);
+        self.keep(id, of, task);
     }
 
     fn category_names(&self) -> Vec<String> {
@@ -447,7 +459,23 @@ impl Engine {
     /// `restart` runs once the new version is ready to take over.
     pub fn apply_release(&self, restart: impl Fn() + Send + Sync + 'static) {
         let Some(r) = self.release() else { return };
-        self.job(&format!("FlairX {}", r.version), "update", move |e, ctx| {
+        self.install_release(&r.version.clone(), move || Ok(r.clone()), restart);
+    }
+
+    /// The same with the newest version even if that is this one, for
+    /// whoever has broken files.
+    pub fn force_release(&self, restart: impl Fn() + Send + Sync + 'static) {
+        self.install_release(crate::APP_VERSION, update::check_again, restart);
+    }
+
+    fn install_release(
+        &self,
+        version: &str,
+        which: impl Fn() -> Result<Release> + Send + Sync + 'static,
+        restart: impl Fn() + Send + Sync + 'static,
+    ) {
+        self.job(&format!("FlairX {version}"), "update", move |e, ctx| {
+            let r = which()?;
             let exe = std::env::current_exe().map_err(|e| Error::msg(e.to_string()))?;
             update::prepare(&r, &e.0.paths, &exe, ctx)?;
             restart();

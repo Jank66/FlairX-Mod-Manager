@@ -247,6 +247,18 @@
     "exported": "Predefinição guardada: {0}",
     "in_preset": "Na predefinição"
   },
+  "packs": {
+    "export": "Exportar como pacote…",
+    "job": "Pacote de mods: {0}",
+    "exported": "Pacote {0} guardado (mods: {1}, {2}).",
+    "other_game": "Este pacote é para {0}, mas está selecionado {1}.",
+    "ask": "Importar os mods ({0}) para {1}?",
+    "imported": "Mods importados: {0}. Jogo: {1}",
+    "had": "Já existem, por isso foram ignorados: {0}",
+    "broken": "Este pacote está danificado ou é de uma versão mais recente do FlairX.",
+    "title": "Importar um pacote de mods",
+    "import": "Importar"
+  },
   "browse": {
     "date_updated": "Última actualização:",
     "no_mods_found": "Nenhum mod encontrado",
@@ -703,7 +715,9 @@
     "update_failed": "A atualização não funcionou: {0}\n\nFica a versão que tem.",
     "up_to_date": "A versão {0} é a mais recente",
     "updates": "Atualizações",
-    "versions_since": "Versões mais recentes: {0}"
+    "versions_since": "Versões mais recentes: {0}",
+    "force": "Forçar atualização",
+    "force_about": "Transfere novamente a versão {0} e substitui os ficheiros do programa. As definições e os mods mantêm-se."
   },
   "about": {
     "license": "Licença GPLv3",

@@ -1157,3 +1157,40 @@ fn less_motion_is_none() {
     r.run(3);
     assert!(!r.host.ctx.wants_repaint());
 }
+
+/// Exports two mods, and imports them while another game is chosen.
+#[test]
+fn a_pack_for_another_game() {
+    let mut r = Robot::new(Game::Wuthering);
+    let e = r.s.engine.clone();
+    for g in [Game::Wuthering, Game::Zzz] {
+        e.dismiss_starter_pack(g);
+    }
+    for d in ["Camellya/One", "Camellya/DISABLED_Two", "Jinhsi/DISABLED_Three"] {
+        fsx::write_atomic(&r.mods().join(d).join("mod.json"), "{}").unwrap();
+    }
+    e.set_game(Some(Game::Wuthering));
+    r.until("the library", |r| r.s.library.mods.len() == 3);
+    let file = r.home.path().join("pack.7z");
+    let mods = vec![r.get("One").path, r.get("Three").path];
+    e.export_pack(mods.clone(), &file);
+    r.jobs();
+    e.delete_mods(&mods).unwrap();
+    e.set_game(Some(Game::Zzz));
+    r.run(50);
+    // As when it is chosen in the dialog or dropped on the window.
+    r.s.take_files(vec![file.clone()], None);
+    r.until("the question", |r| r.sees("This pack is for Wuthering Waves, but Zenless Zone Zero is selected."));
+    r.click("Import");
+    r.jobs();
+    assert_eq!((e.game(), r.s.library.mods.len()), (Some(Game::Zzz), 0), "that one stays as it is");
+    e.set_game(Some(Game::Wuthering));
+    r.until("the mods", |r| r.s.library.mods.len() == 3);
+    assert!(!r.get("One").active && r.get("Three").category == "Jinhsi");
+    // Again: they are here, and nothing is asked.
+    let before = e.queue().last();
+    r.s.take_files(vec![file], None);
+    r.until("the job", |r| r.s.engine.queue().last() != before);
+    r.jobs();
+    assert_eq!(e.library().mods.len(), 3);
+}

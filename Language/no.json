@@ -247,6 +247,18 @@
     "exported": "Forhåndsinnstilling lagret: {0}",
     "in_preset": "I forhåndsinnstillingen"
   },
+  "packs": {
+    "export": "Eksporter som pakke…",
+    "job": "Modpakke: {0}",
+    "exported": "Pakken {0} er lagret (modder: {1}, {2}).",
+    "other_game": "Denne pakken er for {0}, men {1} er valgt.",
+    "ask": "Vil du importere moddene ({0}) til {1}?",
+    "imported": "Importerte modder: {0}. Spill: {1}",
+    "had": "Finnes allerede og ble hoppet over: {0}",
+    "broken": "Denne pakken er skadet eller fra en nyere versjon av FlairX.",
+    "title": "Importer modpakke",
+    "import": "Importer"
+  },
   "browse": {
     "date_updated": "Siste oppdatering:",
     "no_mods_found": "Ingen mods funnet",
@@ -703,7 +715,9 @@
     "update_failed": "Oppdateringen mislyktes: {0}\n\nVersjonen du har, blir værende.",
     "up_to_date": "Versjon {0} er den nyeste",
     "updates": "Oppdateringer",
-    "versions_since": "Nyere versjoner: {0}"
+    "versions_since": "Nyere versjoner: {0}",
+    "force": "Tving oppdatering",
+    "force_about": "Laster ned versjon {0} på nytt og erstatter programfilene. Innstillinger og modder beholdes."
   },
   "about": {
     "license": "Lisens GPLv3",

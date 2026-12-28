@@ -3,7 +3,9 @@
 mod many;
 mod mods;
 mod online;
+mod packs;
 pub use many::Import;
+pub use packs::Found;
 pub use online::Launch;
 mod pictures;
 mod saved;
@@ -315,8 +317,11 @@ impl Engine {
     }
 
     fn need_mods_dir(&self) -> Result<(Game, PathBuf)> {
+        self.dir_of(self.job_game().ok_or_else(|| Error::msg(self.lang().get("game.no_game")))?)
+    }
+
+    fn dir_of(&self, game: Game) -> Result<(Game, PathBuf)> {
         let s = self.settings();
-        let game = self.job_game().ok_or_else(|| Error::msg(self.lang().get("game.no_game")))?;
         let dir = self.0.paths.mods(&s, game);
         std::fs::create_dir_all(&dir).map_err(|source| Error::Io { path: dir.clone(), source })?;
         Ok((game, dir))

@@ -247,6 +247,18 @@
     "exported": "Ön ayar kaydedildi: {0}",
     "in_preset": "Ön ayarda"
   },
+  "packs": {
+    "export": "Paket olarak dışa aktar…",
+    "job": "Mod paketi: {0}",
+    "exported": "{0} paketi kaydedildi (modlar: {1}, {2}).",
+    "other_game": "Bu paket {0} için, ancak seçili oyun {1}.",
+    "ask": "Modlar ({0}) {1} oyununa aktarılsın mı?",
+    "imported": "İçe aktarılan modlar: {0}. Oyun: {1}",
+    "had": "Zaten var olduğu için atlandı: {0}",
+    "broken": "Bu paket bozuk ya da daha yeni bir FlairX sürümünden.",
+    "title": "Mod paketi içe aktar",
+    "import": "İçe aktar"
+  },
   "browse": {
     "date_updated": "Son güncelleme:",
     "no_mods_found": "Mod bulunamadı",
@@ -703,7 +715,9 @@
     "update_failed": "Güncelleme başarısız oldu: {0}\n\nElinizdeki sürüm kalıyor.",
     "up_to_date": "{0} en son sürüm",
     "updates": "Güncellemeler",
-    "versions_since": "Yeni sürümler: {0}"
+    "versions_since": "Yeni sürümler: {0}",
+    "force": "Güncellemeyi zorla",
+    "force_about": "{0} sürümünü yeniden indirir ve programın dosyalarını değiştirir. Ayarlar ve modlar kalır."
   },
   "about": {
     "license": "Lisans GPLv3",

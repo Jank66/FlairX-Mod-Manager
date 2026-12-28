@@ -247,6 +247,18 @@
     "exported": "Előbeállítás mentve: {0}",
     "in_preset": "Az előbeállításban"
   },
+  "packs": {
+    "export": "Exportálás csomagként…",
+    "job": "Modcsomag: {0}",
+    "exported": "A(z) {0} csomag mentve (modok: {1}, {2}).",
+    "other_game": "Ez a csomag ehhez a játékhoz készült: {0}, de a kiválasztott játék: {1}.",
+    "ask": "Importálja a modokat ({0}) ide: {1}?",
+    "imported": "Importált modok: {0}. Játék: {1}",
+    "had": "Már megvannak, ezért kimaradtak: {0}",
+    "broken": "Ez a csomag sérült, vagy a FlairX újabb verziójából származik.",
+    "title": "Modcsomag importálása",
+    "import": "Importálás"
+  },
   "browse": {
     "date_updated": "Utolsó frissítés:",
     "no_mods_found": "Nem találhatók modok",
@@ -703,7 +715,9 @@
     "update_failed": "A frissítés nem sikerült: {0}\n\nMarad a jelenlegi verzió.",
     "up_to_date": "A {0} a legújabb verzió",
     "updates": "Frissítések",
-    "versions_since": "Újabb verziók: {0}"
+    "versions_since": "Újabb verziók: {0}",
+    "force": "Frissítés kényszerítése",
+    "force_about": "Újra letölti a(z) {0} verziót, és lecseréli a program fájljait. A beállítások és a modok megmaradnak."
   },
   "about": {
     "license": "Licenc GPLv3",

@@ -27,4 +27,4 @@ One program, no .NET, no launcher. Your settings and mods move over by themselve
 
 ## Coming from 4.x
 
-Close the game and XXMI, then update as always. The first start moves `Settings` and `XXMI` out of `app` and removes the old version. From then on, start `FlairX-Mod-Manager.exe`.
+Update in the app, or unpack `FlairX Mod Manager.zip` over the old folder. The rest happens by itself. Close the game and XXMI first.

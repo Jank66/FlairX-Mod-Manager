@@ -113,7 +113,16 @@ fn percent(text: &str) -> Option<f32> {
 }
 
 /// Runs 7-Zip on the archive called `name`.
-fn run(tool: &Path, mut command: Command, name: &str, progress: Progress) -> Result<()> {
+fn run(tool: &Path, command: Command, name: &str, progress: Progress) -> Result<()> {
+    let remark = run_strict(tool, command, name, progress)?;
+    if let Some(text) = remark {
+        log::warn!("7-Zip, {name}: {text}");
+    }
+    Ok(())
+}
+
+/// The same. What 7-Zip had to remark, such as a file it left out, is returned.
+fn run_strict(tool: &Path, mut command: Command, name: &str, progress: Progress) -> Result<Option<String>> {
     // Right behind the command, as they end at `--`.
     let args: Vec<OsString> = command.get_args().map(Into::into).collect();
     let mut all = Command::new(tool);
@@ -145,12 +154,8 @@ fn run(tool: &Path, mut command: Command, name: &str, progress: Progress) -> Res
     let errors = errors.join().unwrap_or_default();
     stopped?;
     match status.code() {
-        Some(0) => Ok(()),
-        // Done, with a remark.
-        Some(1) => {
-            log::warn!("7-Zip, {name}: {errors}");
-            Ok(())
-        }
+        Some(0) => Ok(None),
+        Some(1) => Ok(Some(errors)),
         _ if errors.to_lowercase().contains("password") => Err(Error::Password(name.to_owned())),
         _ => Err(Error::Archive(format!("{name}: {errors}"))),
     }
@@ -204,6 +209,47 @@ pub fn create(target: &Path, options: &[&str], files: &[(String, PathBuf)]) -> R
         .inspect_err(|_| {
             let _ = fs::remove_file(&tmp);
         })
+}
+
+/// Packs all that is in `dir`, with the file `first` by itself before the
+/// rest, where [`read_one`] finds it at once. All or nothing.
+pub fn pack_folder(target: &Path, options: &[&str], dir: &Path, first: &str, progress: Progress) -> Result<()> {
+    let tool = seven_zip()?;
+    let target = std::path::absolute(target).at(target)?;
+    let name = fsx::name_of(&target);
+    // 7-Zip leaves files of its own when it is stopped, so in a folder.
+    let work = fsx::TempDir::new(target.parent().unwrap_or(&target), &format!("{name}.tmp"))?;
+    let tmp = work.0.join("pack.7z");
+    let entries = fs::read_dir(dir).at(dir)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    let rest: Vec<String> = entries.filter(|n| n != first).collect();
+    let list = work.0.join("list.txt");
+    for (names, options) in [(first, &["-t7z", "-mx0"][..]), (&rest.join("\n"), options)] {
+        fs::write(&list, names).at(&list)?;
+        let mut from = OsString::from("-i@");
+        from.push(&list);
+        let mut command = Command::new(&tool);
+        command.current_dir(dir).arg("a").args(options).arg("-spd").arg(from).arg("--").arg(&tmp);
+        if let Some(text) = run_strict(&tool, command, &name, progress)? {
+            return Err(Error::Archive(format!("{name}: {text}")));
+        }
+    }
+    fs::rename(&tmp, &target).at(&target)
+}
+
+/// The file `name` at the root of an archive, if it is there and not behind a
+/// password. For small ones.
+pub fn read_one(file: &Path, name: &str) -> Option<Vec<u8>> {
+    const MOST: u64 = 4 << 20;
+    let mut command = Command::new(seven_zip().ok()?);
+    command.args(["x", "-so", "-y", "-p", "-bso0", "-bsp0", "-bse0", "-spd", "--"]).arg(file).arg(name);
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    crate::platform::hide_console(&mut command);
+    let mut child = command.spawn().ok()?;
+    let mut data = Vec::new();
+    let read = child.stdout.take().expect("piped").take(MOST).read_to_end(&mut data);
+    let _ = child.kill();
+    let _ = child.wait();
+    (read.is_ok() && !data.is_empty()).then_some(data)
 }
 
 /// The folder in which `path` is called `name`.

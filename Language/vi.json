@@ -247,6 +247,18 @@
     "exported": "Đã lưu cài đặt sẵn: {0}",
     "in_preset": "Trong cài đặt sẵn"
   },
+  "packs": {
+    "export": "Xuất thành gói…",
+    "job": "Gói mod: {0}",
+    "exported": "Đã lưu gói {0} (mod: {1}, {2}).",
+    "other_game": "Gói này dành cho {0}, nhưng đang chọn {1}.",
+    "ask": "Nhập các mod ({0}) vào {1}?",
+    "imported": "Mod đã nhập: {0}. Trò chơi: {1}",
+    "had": "Đã có sẵn nên được bỏ qua: {0}",
+    "broken": "Gói này bị hỏng hoặc đến từ phiên bản FlairX mới hơn.",
+    "title": "Nhập gói mod",
+    "import": "Nhập"
+  },
   "browse": {
     "date_updated": "Cập nhật lần cuối:",
     "no_mods_found": "Không tìm thấy mod",
@@ -703,7 +715,9 @@
     "update_failed": "Cập nhật không thành công: {0}\n\nPhiên bản hiện có vẫn được giữ.",
     "up_to_date": "Phiên bản {0} là mới nhất",
     "updates": "Cập nhật phần mềm",
-    "versions_since": "Phiên bản mới hơn: {0}"
+    "versions_since": "Phiên bản mới hơn: {0}",
+    "force": "Buộc cập nhật",
+    "force_about": "Tải lại phiên bản {0} và thay thế các tệp của chương trình. Cài đặt và mod được giữ nguyên."
   },
   "about": {
     "license": "Giấy phép GPLv3",

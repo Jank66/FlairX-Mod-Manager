@@ -21,13 +21,18 @@ finds mods with that tag, `#winter coat` those that have the word as well.
 A preset can be exported as a `.flairx` file: a list of its mods with their pages on GameBanana.
 Who drops it on the window gets the mods that are missing, and the preset.
 
+A mod pack is a 7z with the mods themselves as `<category>/<mod>`, and `flairx-pack.json`, which
+names the game. "Add mods from archives" and a drop on the window know it by that file. The mods
+go into the library of their game, switched off; if another game is selected, there is a question
+first. Mods that are there already are skipped. See `crates/core/src/pack.rs`.
+
 `Settings/Application.log` is the one log of the program, its overlay and StatusKeeper. The
 button in Settings > Logs puts it, and what else helps with a bug, into `FlairX-report.txt`.
 
 ## Coming from 4.x
 
-Version 4.3 updates itself to 5 like to any other version. By hand, unpack `FlairX Mod
-Manager.zip` or version 5 over the old folder. The first start moves `Settings` and `XXMI`
+Version 4.3 updates itself to 5.0.0, which then offers the newest version. By hand, unpack
+version 5 over the old folder. The first start moves `Settings` and `XXMI`
 from `app` up beside the program, corrects the paths in the settings, and removes the rest of
 version 4 with its launcher, also what only that one used in `Settings`. Files in `app` that
 version 4 did not bring stay there. Everything is renamed and not copied. While the game or the
@@ -70,7 +75,6 @@ times. The log of every start says where the time until the first frame went.
 | `crates/app/src/window.rs` | What Windows does for the window: the blur of the desktop, shadow, tray and focus. |
 | `crates/app/src/stage.rs` | The page of one mod and its picture viewer, for the library and GameBanana. |
 | `crates/app/src/components.rs` | Tiles, rows, panels, setting lines. |
-| `crates/launcher` | Only for who comes from 4.x: starts the new program from the old names. |
 | `xtask` | Builds and publishes releases. |
 | `vendor/rust-glass` | rust-glass 0.5.1 with small additions, listed in `CHANGES-FLAIRX.md`. |
 | `vendor/wgpu-hal` | wgpu-hal 30.0.2 that keeps compiled DirectX shaders, for a fast start. |
@@ -164,6 +168,8 @@ one: every file is replaced in one step, the program last. Killed at any moment,
 still starts, and goes on with the update. Files that a version no longer has are removed if
 `Assets/files.txt` of the old one lists them; everything else in the folder belongs to the user.
 
+`Settings > General > Force update` does the same with the version that runs already, for broken files.
+
 ## Releases
 
 ```
@@ -184,9 +190,8 @@ The version comes from `Cargo.toml` and is the tag. A release has four files:
 |---|---|
 | `FlairX-Mod-Manager-windows.zip` | for new users and 5.x |
 | `FlairX-Mod-Manager-linux.tar.gz` | the same for Linux |
-| `FlairX Mod Manager.zip` | for the updater of 4.x: the first one, with a tiny program (`crates/launcher`) under both names of version 4 that leads to the new one. Every release needs it as long as somebody may come from 4.x, as that only looks at the newest |
+| `FlairX Mod Manager.zip` | for the updater of 4.x: always the one of 5.0.0. `publish` links to that upload and copies its checksum |
 | `SHA256SUMS.txt` | without it no version updates |
 
 Version 4 takes the first `.zip` that GitLab lists, which is the one added last. `publish` adds
-them in the right order and checks the result; think of it when you change a release by hand.
-Tags such as `5.4.0-beta1` are not offered to 5.x, but they are to 4.x.
+them in the right order and checks the result. Do not delete the release 5.0.0. Tags such as `5.4.0-beta1` are not offered to 5.x.

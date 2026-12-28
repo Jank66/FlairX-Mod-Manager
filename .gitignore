@@ -24,6 +24,7 @@ FlairX-report.txt
 # Nobody else's business
 /publish-release.cmd
 /publish-release.ps1
+/gamebanana-changelog-*.txt
 .env
 *.key
 *.pem

@@ -14,6 +14,7 @@ use rust_glass::prelude::*;
 use crate::components::{self as c, Lead, ROW, Row};
 use crate::dialogs::Dialog;
 use crate::shell::{Shell, gb_id};
+use crate::system::Pick;
 
 /// Selected mods by a key: in the library [`Mod::key`], which stays when one
 /// is switched, and the number of those on GameBanana.
@@ -88,13 +89,15 @@ enum What {
     Move,
     Update,
     Tag,
+    Pack,
     Delete,
 }
 
-const MORE: [(What, Icon, &str); 4] = [
+const MORE: [(What, Icon, &str); 5] = [
     (What::Move, Icon::Folder, "common.move"),
     (What::Update, Icon::Download, "library.update_mods"),
     (What::Tag, Icon::Tag, "common.tags"),
+    (What::Pack, Icon::Archive, "packs.export"),
     (What::Delete, Icon::Trash, "common.delete"),
 ];
 
@@ -173,7 +176,7 @@ impl Shell {
                 }
             }
             menu.split(ui);
-            for (what, icon, key) in &MORE[..3] {
+            for (what, icon, key) in &MORE[..4] {
                 if menu.item(ui, *icon, lang.get(key)) {
                     self.with_selected(*what);
                 }
@@ -206,6 +209,7 @@ impl Shell {
                 }
             }
             What::Tag => self.ask(Dialog::Tags { paths, value: String::new() }),
+            What::Pack => self.system.pick(Pick::SavePack(paths)),
             What::Delete => {
                 let text = lang.format("library.ask_delete", &[&mods.len()]);
                 self.confirm(lang.get("library.delete_title"), text, lang.get("common.delete"), move |s| {

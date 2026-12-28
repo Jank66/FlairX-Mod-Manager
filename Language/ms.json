@@ -247,6 +247,18 @@
     "exported": "Pratetap disimpan: {0}",
     "in_preset": "Dalam pratetap"
   },
+  "packs": {
+    "export": "Eksport sebagai pek…",
+    "job": "Pek mod: {0}",
+    "exported": "Pek {0} disimpan (mod: {1}, {2}).",
+    "other_game": "Pek ini untuk {0}, tetapi {1} yang dipilih.",
+    "ask": "Import mod ({0}) ke dalam {1}?",
+    "imported": "Mod yang diimport: {0}. Permainan: {1}",
+    "had": "Sudah ada, jadi dilangkau: {0}",
+    "broken": "Pek ini rosak atau daripada versi FlairX yang lebih baharu.",
+    "title": "Import pek mod",
+    "import": "Import"
+  },
   "browse": {
     "date_updated": "Kemas kini terakhir:",
     "no_mods_found": "Tiada mod ditemui",
@@ -703,7 +715,9 @@
     "update_failed": "Kemas kini gagal: {0}\n\nVersi yang anda ada kekal.",
     "up_to_date": "Versi {0} ialah yang terkini",
     "updates": "Kemas kini",
-    "versions_since": "Versi lebih baharu: {0}"
+    "versions_since": "Versi lebih baharu: {0}",
+    "force": "Paksa kemas kini",
+    "force_about": "Memuat turun semula versi {0} dan menggantikan fail program. Tetapan dan mod kekal."
   },
   "about": {
     "license": "Lesen GPLv3",

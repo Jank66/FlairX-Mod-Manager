@@ -7,7 +7,6 @@ use flairx_core::{archive, update};
 use crate::{Result, VERSION, dist, root, zig};
 
 const WINDOWS_EXE: &str = "FlairX-Mod-Manager.exe";
-const LAUNCHER_EXE: &str = "flairx-launcher.exe";
 
 /// Files by their name in the package.
 type Files = Vec<(String, PathBuf)>;
@@ -18,15 +17,8 @@ pub fn run(target: &str, exe: Option<PathBuf>) -> Result<()> {
     }
     let exe = exe.map_or_else(|| build(target), Ok)?;
     check_version(&exe)?;
-    let launcher = exe.with_file_name(LAUNCHER_EXE);
-    if target == "windows" && !launcher.is_file() {
-        return Err(format!("{} is missing: build the package flairx-launcher, too", launcher.display()).into());
-    }
     fs::create_dir_all(dist())?;
     let made = pack(target, &exe, &shipped()?, &dist())?;
-    if target == "windows" {
-        for_v4(&dist(), &launcher)?;
-    }
     checksums(&dist())?;
     println!("{} ({} MB)", made.display(), made.metadata()?.len() >> 20);
     Ok(())
@@ -38,9 +30,6 @@ fn build(target: &str) -> Result<PathBuf> {
     }
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     command.current_dir(root()).args(["build", "--release", "--package", "flairx-app"]);
-    if target == "windows" {
-        command.args(["--package", "flairx-launcher"]);
-    }
     let mut out = target_dir();
     if target != std::env::consts::OS {
         // Linux has only this one, Windows does not come here.
@@ -123,23 +112,6 @@ fn pack(target: &str, exe: &Path, shipped: &Files, dist: &Path) -> Result<PathBu
     Ok(made)
 }
 
-/// Makes the package for the updater of version 4 out of the one for Windows:
-/// the same files, and the `launcher` under both names that version 4 knows.
-/// See `crates/core/src/update/from_v4.rs`.
-fn for_v4(dist: &Path, launcher: &Path) -> Result<PathBuf> {
-    let out = dist.join("v4");
-    archive::extract(&dist.join(update::WINDOWS_PACKAGE), &out, None, &mut |_| Ok(()))?;
-    let from = out.join("FlairX-Mod-Manager");
-    let list = fs::read_to_string(from.join(update::MANIFEST))?;
-    let mut files: Files = list.lines().chain([WINDOWS_EXE]).map(|f| (f.to_owned(), from.join(f))).collect();
-    files.push((update::V4_LAUNCHER.into(), launcher.into()));
-    files.push((format!("app/{}", update::V4_PROGRAM), launcher.into()));
-    let target = dist.join(update::V4_PACKAGE);
-    archive::create_zip(&target, &files)?;
-    fs::remove_dir_all(out)?;
-    Ok(target)
-}
-
 fn within(folder: &str, files: &Files) -> Files {
     files.iter().map(|(name, path)| (format!("{folder}{name}"), path.clone())).collect()
 }
@@ -156,7 +128,7 @@ fn create_tar(target: &Path, files: &Files) -> Result<()> {
 /// Writes the checksums of the packages that are there.
 pub fn checksums(dist: &Path) -> Result<()> {
     let mut text = String::new();
-    for name in [update::WINDOWS_PACKAGE, update::V4_PACKAGE, update::LINUX_PACKAGE] {
+    for name in [update::WINDOWS_PACKAGE, update::LINUX_PACKAGE] {
         if dist.join(name).is_file() {
             text += &format!("{}  {name}\n", update::sha256_of(&dist.join(name))?);
         }
@@ -178,9 +150,8 @@ mod tests {
         for target in ["windows", "linux"] {
             pack(target, &exe, &shipped, t.path()).unwrap();
         }
-        for_v4(t.path(), &exe).unwrap();
         checksums(t.path()).unwrap();
-        assert_eq!(fs::read_to_string(t.path().join(update::CHECKSUMS)).unwrap().lines().count(), 3);
+        assert_eq!(fs::read_to_string(t.path().join(update::CHECKSUMS)).unwrap().lines().count(), 2);
 
         let open = |name: &str| {
             let out = t.path().join(format!("{name}.d"));
@@ -190,11 +161,8 @@ mod tests {
         let (windows, linux) = (open(update::WINDOWS_PACKAGE), open(update::LINUX_PACKAGE));
         assert!(windows.join("Assets/7zip/7zz.exe").is_file() && !windows.join("Assets/7zip/7zz").exists());
         assert!(linux.join("Assets/7zip/7zz").is_file() && !linux.join("Assets/7zip/7zz.exe").exists());
-        let v4 = open(update::V4_PACKAGE);
         assert!(windows.join("FlairX-Mod-Manager.exe").is_file() && linux.join("FlairX-Mod-Manager").is_file());
-        assert!(v4.join(update::V4_LAUNCHER).is_file() && v4.join("app").join(update::V4_PROGRAM).is_file());
-        assert!(v4.join("FlairX-Mod-Manager.exe").is_file());
-        for package in [windows, linux.clone(), v4] {
+        for package in [windows, linux.clone()] {
             let list = fs::read_to_string(package.join(update::MANIFEST)).unwrap();
             assert!(list.lines().count() > 40 && list.lines().all(|f| package.join(f).is_file()));
         }

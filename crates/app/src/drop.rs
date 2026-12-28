@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use flairx_core::engine::Found;
 use flairx_core::library::{Mod, View};
-use flairx_core::{NoticeKind, archive, fsx, images, presets};
+use flairx_core::{Game, NoticeKind, archive, fsx, images, presets};
 use rust_glass::prelude::*;
 
 use crate::components as c;
@@ -133,14 +134,49 @@ impl Shell {
         let (pictures, others): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| images::is_image(f));
         let (mods, unknown): (Vec<_>, Vec<_>) =
             others.into_iter().partition(|f| f.is_dir() || archive::is_archive(&fsx::name_of(f)));
-        for file in mods {
-            let category = self.category_for(&file, under.as_ref());
-            self.engine.install_local(&file, &category);
+        let mods = mods.into_iter().map(|f| (self.category_for(&f, under.as_ref()), f)).collect::<Vec<_>>();
+        if !mods.is_empty() {
+            self.install_files(mods);
         }
         // All pictures of a drop belong together: the first one makes the tile.
         if !unknown.is_empty() || !pictures.is_empty() && !self.take_pictures(pictures, under) {
             self.engine.notify(NoticeKind::Info, self.lang.get("library.drop_hint"));
         }
+    }
+
+    /// Mods go into the category beside them; a pack knows better. Packs for
+    /// another game than the chosen one are a question.
+    fn install_files(&self, files: Vec<(String, PathBuf)>) {
+        let of = self.engine.game();
+        self.work(
+            move |e| files.into_iter().map(|(to, f)| (e.find_pack(&f), to, f)).collect::<Vec<_>>(),
+            move |s, files| {
+                let mut foreign = Vec::new();
+                for (found, category, file) in files {
+                    match s.engine.report(found) {
+                        None => {}
+                        Some(None) => s.engine.install_local(&file, &category),
+                        Some(Some(p)) if Some(p.game) == of => s.engine.import_pack(&file, p.game),
+                        Some(Some(p)) => foreign.push((file, p)),
+                    }
+                }
+                if !foreign.is_empty() {
+                    s.ask_foreign(foreign, of);
+                }
+            },
+        );
+    }
+
+    fn ask_foreign(&mut self, packs: Vec<(PathBuf, Found)>, chosen: Option<Game>) {
+        let lang = self.lang.clone();
+        let ask = |(_, p): &(PathBuf, Found)| {
+            let what = lang.format("packs.other_game", &[&p.game.title(), &chosen.map_or("", Game::title)]);
+            format!("{what} {}", lang.format("packs.ask", &[&p.count, &p.game.title()]))
+        };
+        let text = packs.iter().map(ask).collect::<Vec<_>>().join("\n");
+        self.confirm(lang.get("packs.title"), text, lang.get("packs.import"), move |s| {
+            packs.iter().for_each(|(file, p)| s.engine.import_pack(file, p.game));
+        });
     }
 
     /// Where a mod goes: to what it was dropped on, the category in view, the

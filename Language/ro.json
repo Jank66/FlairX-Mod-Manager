@@ -247,6 +247,18 @@
     "exported": "Presetare salvată: {0}",
     "in_preset": "În presetare"
   },
+  "packs": {
+    "export": "Exportă ca pachet…",
+    "job": "Pachet de moduri: {0}",
+    "exported": "Pachetul {0} a fost salvat (moduri: {1}, {2}).",
+    "other_game": "Acest pachet este pentru {0}, dar este selectat {1}.",
+    "ask": "Imporți modurile ({0}) în {1}?",
+    "imported": "Moduri importate: {0}. Joc: {1}",
+    "had": "Există deja, așa că au fost omise: {0}",
+    "broken": "Acest pachet este deteriorat sau provine dintr-o versiune mai nouă de FlairX.",
+    "title": "Importă un pachet de moduri",
+    "import": "Importă"
+  },
   "browse": {
     "date_updated": "Ultima actualizare:",
     "no_mods_found": "Nu s-au găsit moduri",
@@ -703,7 +715,9 @@
     "update_failed": "Actualizarea nu a reușit: {0}\n\nRămâne versiunea pe care o ai.",
     "up_to_date": "Versiunea {0} este cea mai nouă",
     "updates": "Actualizări",
-    "versions_since": "Versiuni mai noi: {0}"
+    "versions_since": "Versiuni mai noi: {0}",
+    "force": "Forțează actualizarea",
+    "force_about": "Descarcă din nou versiunea {0} și înlocuiește fișierele programului. Setările și modurile rămân."
   },
   "about": {
     "license": "Licență GPLv3",

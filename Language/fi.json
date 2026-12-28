@@ -247,6 +247,18 @@
     "exported": "Esiasetus tallennettu: {0}",
     "in_preset": "Esiasetuksessa"
   },
+  "packs": {
+    "export": "Vie pakettina…",
+    "job": "Modipaketti: {0}",
+    "exported": "Paketti {0} tallennettiin (modeja: {1}, {2}).",
+    "other_game": "Tämä paketti on pelille {0}, mutta valittuna on {1}.",
+    "ask": "Tuodaanko modit ({0}) peliin {1}?",
+    "imported": "Tuotuja modeja: {0}. Peli: {1}",
+    "had": "Olivat jo olemassa, joten ne ohitettiin: {0}",
+    "broken": "Tämä paketti on vioittunut tai peräisin uudemmasta FlairX-versiosta.",
+    "title": "Tuo modipaketti",
+    "import": "Tuo"
+  },
   "browse": {
     "date_updated": "Viimeisin päivitys:",
     "no_mods_found": "Modeja ei löytynyt",
@@ -703,7 +715,9 @@
     "update_failed": "Päivitys ei onnistunut: {0}\n\nNykyinen versiosi säilyy.",
     "up_to_date": "Versio {0} on uusin",
     "updates": "Päivitykset",
-    "versions_since": "Uudemmat versiot: {0}"
+    "versions_since": "Uudemmat versiot: {0}",
+    "force": "Pakota päivitys",
+    "force_about": "Lataa version {0} uudelleen ja korvaa ohjelman tiedostot. Asetukset ja modit säilyvät."
   },
   "about": {
     "license": "Lisenssi GPLv3",

@@ -247,6 +247,18 @@
     "exported": "Préréglage enregistré : {0}",
     "in_preset": "Dans le préréglage"
   },
+  "packs": {
+    "export": "Exporter en pack…",
+    "job": "Pack de mods : {0}",
+    "exported": "Pack {0} enregistré (mods : {1}, {2}).",
+    "other_game": "Ce pack est pour {0}, mais {1} est sélectionné.",
+    "ask": "Importer les mods ({0}) dans {1} ?",
+    "imported": "Mods importés : {0}. Jeu : {1}",
+    "had": "Déjà présents, donc ignorés : {0}",
+    "broken": "Ce pack est endommagé ou provient d’une version plus récente de FlairX.",
+    "title": "Importer un pack de mods",
+    "import": "Importer"
+  },
   "browse": {
     "date_updated": "Dernière mise à jour :",
     "no_mods_found": "Aucun mod trouvé",
@@ -703,7 +715,9 @@
     "update_failed": "La mise à jour a échoué : {0}\n\nVotre version actuelle reste en place.",
     "up_to_date": "La version {0} est la plus récente",
     "updates": "Mises à jour",
-    "versions_since": "Versions plus récentes : {0}"
+    "versions_since": "Versions plus récentes : {0}",
+    "force": "Forcer la mise à jour",
+    "force_about": "Télécharge à nouveau la version {0} et remplace les fichiers du programme. Les paramètres et les mods sont conservés."
   },
   "about": {
     "license": "Licence GPLv3",

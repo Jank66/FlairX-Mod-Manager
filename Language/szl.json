@@ -247,6 +247,18 @@
     "exported": "Preset spamiyntany: {0}",
     "in_preset": "We presecie"
   },
+  "packs": {
+    "export": "Eksportuj za paket…",
+    "job": "Paket modōw: {0}",
+    "exported": "Spamiyntano paket {0} (mody: {1}, {2}).",
+    "other_game": "Tyn paket je do szpile {0}, a ôbrano je {1}.",
+    "ask": "Zaimportować mody ({0}) do {1}?",
+    "imported": "Zaimportowane mody: {0}. Szpil: {1}",
+    "had": "Już sōm, tōż były ôpuszczōne: {0}",
+    "broken": "Tyn paket je popsuty abo ze nowszyj wersyje FlairX.",
+    "title": "Import paketu modōw",
+    "import": "Importuj"
+  },
   "browse": {
     "date_updated": "Ôstatniŏ aktualizacyjŏ:",
     "no_mods_found": "Niy ma modōw",
@@ -703,7 +715,9 @@
     "update_failed": "Aktualizacyjŏ sie niy podarziła: {0}\n\nÔstanie wersyjŏ, co jã mŏsz.",
     "up_to_date": "Wersyjŏ {0} je nojnowszŏ",
     "updates": "Aktualizacyje",
-    "versions_since": "Nowsze wersyje: {0}"
+    "versions_since": "Nowsze wersyje: {0}",
+    "force": "Przimusowo aktualizacyjo",
+    "force_about": "Pobiere wersyjo {0} jeszcze roz i podmiyni zbiory programu. Sztalōnki i mody ôstajōm."
   },
   "about": {
     "license": "Licyncyjo GPLv3",

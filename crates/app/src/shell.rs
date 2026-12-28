@@ -467,6 +467,13 @@ impl Shell {
         self.queue_open = true;
     }
 
+    /// Puts the newest version in place even if it is this one.
+    pub fn force_release(&mut self) {
+        let restart = self.restart.clone();
+        self.engine.force_release(move || restart.store(true, Ordering::Relaxed));
+        self.queue_open = true;
+    }
+
     /// Keys are being recorded, so they must not do anything.
     pub fn recording(&self) -> bool {
         self.settings_page.is_recording() || self.detail.as_ref().is_some_and(Detail::is_recording)

@@ -247,6 +247,18 @@
     "exported": "预设已保存：{0}",
     "in_preset": "在预设中"
   },
+  "packs": {
+    "export": "导出为模组包…",
+    "job": "模组包：{0}",
+    "exported": "已保存模组包 {0}（模组：{1}，{2}）。",
+    "other_game": "此模组包适用于{0}，但当前选择的是{1}。",
+    "ask": "要将模组（{0}）导入{1}吗？",
+    "imported": "已导入模组：{0}。游戏：{1}",
+    "had": "已存在，因此跳过：{0}",
+    "broken": "此模组包已损坏或来自更新版本的 FlairX。",
+    "title": "导入模组包",
+    "import": "导入"
+  },
   "browse": {
     "date_updated": "最后更新:",
     "no_mods_found": "未找到模组",
@@ -703,7 +715,9 @@
     "update_failed": "更新失败：{0}\n\n你现有的版本会保留。",
     "up_to_date": "版本 {0} 已是最新",
     "updates": "更新",
-    "versions_since": "较新的版本：{0}"
+    "versions_since": "较新的版本：{0}",
+    "force": "强制更新",
+    "force_about": "重新下载版本 {0} 并替换程序文件。设置和模组会保留。"
   },
   "about": {
     "license": "GPLv3许可证",

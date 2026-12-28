@@ -165,7 +165,8 @@ pub fn resume(base: &Path, exe: &Path) -> bool {
     }
     let version = fs::read_to_string(ready.join(VERSION)).unwrap_or_default();
     let started = !ready.join(TRIED).exists()
-        && super::is_newer(APP_VERSION, &version)
+        && !version.is_empty()
+        && !super::is_newer(&version, APP_VERSION)
         && fs::write(ready.join(TRIED), "").is_ok()
         && start_staged(base, exe).inspect_err(|e| log::error!("update: {e}")).is_ok();
     if !started {

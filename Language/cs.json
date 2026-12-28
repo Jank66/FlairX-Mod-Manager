@@ -247,6 +247,18 @@
     "exported": "Předvolba uložena: {0}",
     "in_preset": "V předvolbě"
   },
+  "packs": {
+    "export": "Exportovat jako balíček…",
+    "job": "Balíček modů: {0}",
+    "exported": "Balíček {0} byl uložen (mody: {1}, {2}).",
+    "other_game": "Tento balíček je pro hru {0}, ale vybraná je {1}.",
+    "ask": "Importovat mody ({0}) do hry {1}?",
+    "imported": "Importované mody: {0}. Hra: {1}",
+    "had": "Už tu jsou, a proto byly přeskočeny: {0}",
+    "broken": "Tento balíček je poškozený nebo pochází z novější verze FlairX.",
+    "title": "Import balíčku modů",
+    "import": "Importovat"
+  },
   "browse": {
     "date_updated": "Poslední aktualizace:",
     "no_mods_found": "Žádné mody nenalezeny",
@@ -703,7 +715,9 @@
     "update_failed": "Aktualizace se nezdařila: {0}\n\nZůstává verze, kterou máte.",
     "up_to_date": "Verze {0} je nejnovější",
     "updates": "Aktualizace",
-    "versions_since": "Novější verze: {0}"
+    "versions_since": "Novější verze: {0}",
+    "force": "Vynutit aktualizaci",
+    "force_about": "Znovu stáhne verzi {0} a nahradí soubory programu. Nastavení a mody zůstanou."
   },
   "about": {
     "license": "Licence GPLv3",

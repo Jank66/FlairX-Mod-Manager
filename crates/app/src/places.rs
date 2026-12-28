@@ -53,6 +53,7 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 12] = [
         ("settings.as_admin", "settings.as_admin_about"),
         ("settings.skip_xxmi_launcher", "settings.skip_xxmi_launcher_about"),
         ("update.updates", "update.check_for_updates"),
+        ("update.force", "update.force_about"),
     ]),
     (Tab::Library, &[
         ("settings_library.xxmi_root", ""),
@@ -315,7 +316,8 @@ impl Shell {
     pub fn found_settings(&mut self, ui: &mut Ui) {
         let places = find(&self.lang, &self.settings, &self.settings_page.search);
         if places.is_empty() {
-            ui.space(ui.available_height() * 0.18);
+            // The list it stands in scrolls, so it has no height of its own.
+            ui.space(ui.ctx.screen.height() * 0.18);
             c::empty(ui, Icon::Search, self.lang.get("common.no_results"));
         } else {
             self.place_cards(ui, &places);
