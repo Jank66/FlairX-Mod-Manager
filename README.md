@@ -12,17 +12,29 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
 [**Download**](https://gitlab.com/Jank8/flairx-mod-manager/-/releases) ·
+[Screenshots](#screenshots) ·
 [Features](#features) ·
 [Shortcuts](#shortcuts) ·
 [Coming from 4.x](#coming-from-4x) ·
 [Linux](#linux) ·
 [Build](#build)
 
-![The library of FlairX](docs/screenshots/library.png)
+![All categories of a library in FlairX](docs/screenshots/library.png)
 
 </div>
 
 Version 5 is a full rewrite in Rust. One program, no .NET, no installer, no launcher.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The mods of one character](docs/screenshots/category.webp) | ![The GameBanana browser](docs/screenshots/gamebanana.webp) |
+| The mods of a character | GameBanana in the window |
+| ![Followed authors](docs/screenshots/authors.webp) | ![Broken mods](docs/screenshots/broken.webp) |
+| Authors you follow | What needs a look |
+| ![Settings](docs/screenshots/settings.webp) | ![About FlairX](docs/screenshots/about.webp) |
+| Settings | Thank you! |
 
 ## Games
 
