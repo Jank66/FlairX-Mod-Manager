@@ -36,6 +36,18 @@ fn read(dir: &Path, code: &str) -> HashMap<String, String> {
     all
 }
 
+/// Names for a notice: the first ones and how many more there are. The log
+/// gets them all.
+pub fn few(names: &[impl AsRef<str>]) -> String {
+    const MOST: usize = 5;
+    let join = |list: &[_]| list.iter().map(AsRef::as_ref).collect::<Vec<&str>>().join(", ");
+    if names.len() <= MOST + 1 {
+        return join(names);
+    }
+    log::info!("all {}: {}", names.len(), join(names));
+    format!("{}\u{2026} (+{})", join(&names[..MOST]), names.len() - MOST)
+}
+
 impl Lang {
     /// Loads `code` (`pl`, or `pl.json` as the settings store it), with
     /// English for texts it lacks.

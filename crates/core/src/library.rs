@@ -36,6 +36,10 @@ pub struct Mod {
     pub nsfw: bool,
     pub broken: bool,
     pub outdated: bool,
+    /// No longer on GameBanana.
+    pub gone: bool,
+    /// The day it was last switched on or off.
+    pub used: Option<NaiveDateTime>,
     pub favorite: bool,
     pub status_sync: bool,
     pub namespaces: Vec<Namespace>,
@@ -54,6 +58,12 @@ impl Mod {
     /// `category|name`, the form presets and favorites use.
     pub fn key(&self) -> String {
         format!("{}|{}", self.category, self.name)
+    }
+
+    /// The last day something happened with it: used, or installed if it was
+    /// never switched since.
+    pub fn touched(&self) -> Option<NaiveDateTime> {
+        self.used.max(self.updated)
     }
 
     pub fn image(&self, wide: bool) -> Option<&PathBuf> {
@@ -216,7 +226,9 @@ fn new_mod(dir: &Path, json: &ModJson) -> Mod {
         active: !is_disabled(&folder),
         nsfw: json.flag("isNSFW"),
         broken: json.flag("modBroken"),
-        outdated: json.has_update(),
+        outdated: json.has_update() && !json.is_gone(),
+        gone: json.is_gone(),
+        used: json.date("dateUsed"),
         status_sync: json.status_keeper_sync(),
         namespaces: json.namespaces(),
         tags: json.texts("tags"),
@@ -284,6 +296,21 @@ fn has_mod(category: &Path, name: &str) -> bool {
     fsx::subdirs(category).iter().any(|d| eq_ci(clean_name(&fsx::name_of(d)), name))
 }
 
+/// Writes down that the mod was in use today, for those who want to tidy up.
+fn note_use(dir: &Path) {
+    let today = modjson::today();
+    let set = ModJson::path(dir).is_file().then(|| {
+        ModJson::edit(dir, |j| {
+            let new = j.text("dateUsed") != today;
+            j.set("dateUsed", today);
+            new
+        })
+    });
+    if let Some(Err(e)) = set {
+        log::warn!("{}: {e}", dir.display());
+    }
+}
+
 /// Renames the folder to its active or inactive form; returns the new path.
 pub fn set_active(path: &Path, on: bool) -> Result<PathBuf> {
     let folder = fsx::name_of(path);
@@ -304,6 +331,7 @@ pub fn set_active(path: &Path, on: bool) -> Result<PathBuf> {
     };
     let target = parent.join(free_name(&wanted, |n| parent.join(n).exists()));
     fsx::move_dir(path, &target)?;
+    note_use(&target);
     Ok(target)
 }
 
@@ -450,6 +478,7 @@ pub enum View {
     Favorites,
     Broken,
     Outdated,
+    Gone,
     NoPreview,
     Duplicates,
     Tag(String),
@@ -457,12 +486,13 @@ pub enum View {
 
 /// Views as `LastSelectedCategory` stores them, beside the names of
 /// categories.
-const STORED: [(View, &str); 7] = [
+const STORED: [(View, &str); 8] = [
     (View::Categories, "Categories"),
     (View::Active, "Active"),
     (View::Favorites, "Favorites"),
     (View::Broken, "Broken"),
     (View::Outdated, "Outdated"),
+    (View::Gone, "GoneFromGameBanana"),
     (View::NoPreview, "NoPreviews"),
     (View::Duplicates, "Duplicates"),
 ];
@@ -498,6 +528,7 @@ pub enum Sort {
     UpdatedNewest,
     UpdatedOldest,
     Largest,
+    LongestUnused,
     ActiveFirst,
     InactiveFirst,
 }
@@ -566,6 +597,7 @@ pub fn query(mods: &[Mod], q: &Query) -> Vec<usize> {
         View::Favorites => m.favorite,
         View::Broken => m.broken,
         View::Outdated => m.outdated,
+        View::Gone => m.gone,
         View::NoPreview => m.tile.is_none() && m.tile_wide.is_none(),
         View::Tag(t) => contains_ci(&m.tags, t),
     };
@@ -610,6 +642,8 @@ pub fn query(mods: &[Mod], q: &Query) -> Vec<usize> {
             Sort::UpdatedNewest => b.updated.cmp(&a.updated).then_with(name),
             Sort::UpdatedOldest => a.updated.cmp(&b.updated).then_with(name),
             Sort::Largest => b.size.cmp(&a.size).then_with(name),
+            // Those that are on are in use now.
+            Sort::LongestUnused => a.active.cmp(&b.active).then(a.touched().cmp(&b.touched())).then_with(name),
         })
     });
     out
@@ -652,6 +686,34 @@ mod tests {
 
     fn load(mods: &Path) -> Vec<Mod> {
         scan(mods, Game::Genshin, &Favorites::default(), &mut Known::default()).1
+    }
+
+    #[test]
+    fn longest_unused_come_first() {
+        let day = |d: &str| modjson::parse_date(d);
+        let m = |name: &str, active, used, updated| Mod { name: name.into(), active, used: day(used), updated: day(updated), ..Default::default() };
+        let mods = [
+            m("on", true, "2026-01-01", "2020-01-01"),
+            m("used", false, "2026-05-01", "2020-01-01"),
+            m("installed", false, "", "2025-01-01"),
+            m("unknown", false, "", ""),
+        ];
+        let got = query(&mods, &Query { sort: Sort::LongestUnused, ..Default::default() });
+        assert_eq!(got, [3, 2, 1, 0]);
+    }
+
+    #[test]
+    fn switching_notes_the_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Amber/DISABLED_Red");
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("mod.json"), r#"{"author":"a"}"#).unwrap();
+        let on = set_active(&path, true).unwrap();
+        let json = ModJson::load(&on).unwrap();
+        assert_eq!((json.text("dateUsed"), json.text("author")), (&*modjson::today(), "a"));
+        // Without the file it gets none.
+        std::fs::remove_file(on.join("mod.json")).unwrap();
+        assert!(!set_active(&on, false).unwrap().join("mod.json").exists());
     }
 
     #[test]

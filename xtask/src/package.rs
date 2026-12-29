@@ -92,6 +92,11 @@ fn pack(target: &str, exe: &Path, shipped: &Files, dist: &Path) -> Result<PathBu
     let list = dist.join("files.txt");
     let other_system = if target == "windows" { "Assets/7zip/7zz" } else { "Assets/7zip/7zz.exe" };
     let shipped: Files = shipped.iter().filter(|f| f.0 != other_system).cloned().collect();
+    let mut shipped = shipped;
+    if target == "linux" {
+        // For file managers, which do not start a program by itself.
+        shipped.push(("FlairX.sh".into(), root().join("linux/FlairX.sh")));
+    }
     let names = shipped.iter().map(|f| f.0.as_str()).chain([update::MANIFEST]);
     fs::write(&list, names.collect::<Vec<_>>().join("\n"))?;
     let mut files = shipped.clone();
@@ -170,7 +175,7 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = |f: &str| linux.join(f).metadata().unwrap().permissions().mode() & 0o111;
-            assert!(mode("Assets/7zip/7zz") != 0 && mode("LICENSE") == 0);
+            assert!(mode("Assets/7zip/7zz") != 0 && mode("FlairX.sh") != 0 && mode("LICENSE") == 0);
         }
     }
 }

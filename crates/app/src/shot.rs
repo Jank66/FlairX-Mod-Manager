@@ -55,7 +55,7 @@ fn prepare(engine: Engine, page: &str) -> Shell {
         _ if page.starts_with("found-") => (s.layout, s.search) = (Layout::Table, page[6..].into()),
         "light" => s.engine.edit(|s| s.theme = "Light".into()),
         "welcome" => s.engine.set_game(None),
-        "detail" | "confirm" => {
+        "detail" | "detail-add" | "confirm" => {
             if let Some(p) = first {
                 s.open_mod(&p, rust_glass::Rect::NOTHING);
             }
@@ -88,7 +88,20 @@ fn prepare(engine: Engine, page: &str) -> Shell {
                 s.install_dialog(false);
             }
         }
+        "trail-Lcd" | "trail-Heat" | "trail-Wind" => s.engine.edit(|s| s.cursor_trail = page[6..].into()),
+        "pad" => {
+            s.page = Page::Settings;
+            s.settings_page.tab = Tab::Overlay;
+            let all = "XB LS+XB L↑+XB R←+XB ↑+XB →+XB Start+XB Back";
+            s.engine.edit(|s| (s.gamepad_enabled, s.gamepad_toggle_overlay_combo) = (true, all.into()));
+        }
         "about" => s.ask(crate::dialogs::Dialog::About),
+        "import" => s.ask(crate::dialogs::Dialog::Import),
+        "pack" => {
+            let have = s.library.mods.iter().take(5).map(|m| m.name.clone()).collect();
+            let found = flairx_core::engine::Found { game: flairx_core::Game::Wuthering, count: 8, have };
+            s.ask_packs(vec![("pack.7z".into(), found)], s.engine.game());
+        }
         "password" => {
             let question = PasswordQuestion { id: 1, file: "harbor_coat_v21.rar".into(), again: true };
             s.engine.queue().push("Harbor Coat", "t", move |ctx| ctx.ask_password(&question.file, question.again).map(drop));
@@ -126,6 +139,9 @@ pub fn take(engine: Engine, page: &str, file: &str) -> Result<(), String> {
     let mut h = Headless::see_through(SIZE.0, SIZE.1, 1.0)?;
     if let Some(part) = page.strip_prefix("overlay") {
         let mut o = Overlay::new(engine);
+        if part == "-presets" {
+            o.pretend_presets();
+        }
         if part == "-ask" {
             o.pretend_to_ask();
         }
@@ -138,6 +154,25 @@ pub fn take(engine: Engine, page: &str, file: &str) -> Result<(), String> {
         let label = engine.lang().get("common.options").to_owned();
         let mut app = Ready(prepare(engine, page), false);
         render(&mut h, &mut app, at, menu);
+        if page == "detail-add" {
+            h.ctx.set(rust_glass::Id::new(crate::detail::ADD_PICTURES), true);
+            h.settle(&mut app, 1.0);
+        }
+        if page == "down" {
+            // The tab bar is out of the way then.
+            for by in [-260.0, 0.0] {
+                h.step(&mut app, 1.0 / 60.0, &[rust_glass::input::Event::Scroll(vec2(0.0, by))]);
+            }
+            h.settle(&mut app, 1.0);
+        }
+        if page.starts_with("trail-") {
+            // Over tiles and their names, at the speed of a hand.
+            for i in 0..45 {
+                let t = i as f32 / 44.0;
+                let at = vec2(420.0 + 700.0 * t, 390.0 + 150.0 * (t * 7.0).sin());
+                h.step(&mut app, 1.0 / 60.0, &[rust_glass::input::Event::PointerMoved(at)]);
+            }
+        }
         if open {
             open_options(&mut h, &mut app, &label);
         }

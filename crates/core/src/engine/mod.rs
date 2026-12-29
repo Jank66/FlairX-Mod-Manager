@@ -63,25 +63,29 @@ pub struct Library {
 }
 
 impl Library {
-    /// The categories as the rail has them: in its order, without hidden
-    /// ones, and each with the count of what it shows.
+    /// All categories, each with the numbers of what it shows: mods that are
+    /// hidden count neither as there nor as switched on.
+    pub fn counted_categories(&self, s: &Settings) -> Vec<Category> {
+        let mut hidden: HashMap<&str, (usize, usize)> = HashMap::new();
+        for m in self.mods.iter().filter(|m| s.hide_nsfw_mods && m.nsfw || s.hide_broken_mods && m.broken) {
+            let (all, active) = hidden.entry(&m.category).or_default();
+            *all += 1;
+            *active += usize::from(m.active);
+        }
+        let count = |c: &Category| {
+            let (all, active) = hidden.get(&*c.name).copied().unwrap_or_default();
+            Category { count: c.count.saturating_sub(all), active: c.active.saturating_sub(active), ..c.clone() }
+        };
+        self.categories.iter().map(count).collect()
+    }
+
+    /// The categories as the rail has them: in its order and without hidden
+    /// ones.
     pub fn visible_categories(&self, s: &Settings) -> Vec<Category> {
         let list = |which| s.game().map_or(&[][..], |g| s.list(which, g));
         let (pinned, hidden) = (list(CategoryList::Pinned), list(CategoryList::Hidden));
-        let hides = |m: &Mod| s.hide_nsfw_mods && m.nsfw || s.hide_broken_mods && m.broken;
-        let mut hidden_mods: HashMap<&str, usize> = HashMap::new();
-        for m in self.mods.iter().filter(|m| hides(m)) {
-            *hidden_mods.entry(&m.category).or_default() += 1;
-        }
-        let mut all: Vec<Category> = self
-            .categories
-            .iter()
-            .map(|c| {
-                let count = c.count.saturating_sub(hidden_mods.get(&*c.name).copied().unwrap_or(0));
-                Category { count, ..c.clone() }
-            })
-            .filter(|c| !fsx::contains_ci(hidden, &c.name) && (!s.hide_empty_categories || c.count > 0))
-            .collect();
+        let mut all = self.counted_categories(s);
+        all.retain(|c| !fsx::contains_ci(hidden, &c.name) && (!s.hide_empty_categories || c.count > 0));
         all.sort_by_cached_key(|c| (!fsx::contains_ci(pinned, &c.name), !c.favorite, c.name.to_lowercase()));
         all
     }
@@ -639,6 +643,9 @@ fn read_settings(paths: &Paths) -> (Settings, Favorites) {
         }
     }
     s.take_old_logging();
+    s.move_old_hotkeys();
+    // Lists are filtered while one types, always.
+    s.other.shift_remove("DynamicModSearchEnabled");
     s.language_file = Some(Lang::choose(&paths.language(), s.language_file.as_deref()));
     (s, favorites)
 }
@@ -660,6 +667,20 @@ mod tests {
 
     fn path(e: &Engine, name: &str) -> PathBuf {
         e.library().mods.iter().find(|m| m.name == name).unwrap().path.clone()
+    }
+
+    #[test]
+    fn hidden_mods_count_nowhere() {
+        let m = |active, nsfw, broken| Mod { category: "Other".into(), active, nsfw, broken, ..Default::default() };
+        let mods = vec![m(true, false, false), m(true, true, false), m(true, true, true), m(false, false, true)];
+        let categories = vec![Category { name: "Other".into(), count: 4, active: 3, ..Default::default() }];
+        let lib = Library { mods, categories, ..Default::default() };
+        let of = |hide_nsfw_mods, hide_broken_mods| {
+            let s = Settings { hide_nsfw_mods, hide_broken_mods, ..Default::default() };
+            let c = &lib.visible_categories(&s)[0];
+            (c.count, c.active)
+        };
+        assert_eq!((of(false, false), of(true, false), of(true, true)), ((4, 3), (2, 1), (1, 1)));
     }
 
     #[test]

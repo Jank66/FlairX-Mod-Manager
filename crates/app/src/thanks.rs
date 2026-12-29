@@ -12,7 +12,7 @@ use crate::shell::Shell;
 const HEIGHT: f32 = 152.0;
 const PILL: f32 = 34.0;
 const GAP: f32 = 10.0;
-const MOST: usize = 8;
+const MOST: usize = 9;
 /// Seconds as one drop, and until they are one again.
 const ONE: f32 = 0.7;
 const MANY: f32 = 7.0;
@@ -24,7 +24,7 @@ const GROUPS: [(&str, &[&str]); 2] = [
         "about.thanks_users",
         &["about.thanks_using", "about.thanks_bugs", "about.thanks_mods", "about.thanks_ideas", "about.thanks_patience"],
     ),
-    ("about.thanks_projects", &["XXMI", "GameBanana", "7-Zip", "Rust", "wgpu", "rust-glass", "gilrs", "Noto Fonts"]),
+    ("about.thanks_projects", &["XXMI", "GameBanana", "rust-glass", "Noto Fonts", "7-Zip", "Rust", "wgpu", "gilrs", "Kenney"]),
 ];
 const COLORS: [Color; 5] = [design::GO, design::GET, design::NEW, design::OPEN, design::GOOD];
 

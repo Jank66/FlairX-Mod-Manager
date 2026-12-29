@@ -67,7 +67,8 @@ Already have an XXMI folder? Choose it in **Settings → Library**.
 ## Features
 
 **Library.** Tiles, wide tiles or a table, with search, tags, notes and favorites. Select many mods
-at once to switch, move, tag or update them. Finds duplicates, outdated and broken mods, and switches
+at once to switch, move, tag or update them. Finds duplicates, outdated and broken mods, and those
+that are gone from GameBanana, and switches
 off the other mods of a character when you switch one on.
 
 **GameBanana.** Search, authors, comments and installs without leaving the window. Follow authors,
@@ -77,7 +78,7 @@ after a restart.
 **Presets.** Save which mods are on and change the whole set with a click. Export one as a file, and
 whoever opens it gets the mods that are missing.
 
-**Overlay.** Switch mods over the game, with the mouse, the keyboard or an Xbox controller.
+**Overlay.** Switch mods and whole presets over the game, with the mouse, the keyboard or an Xbox controller.
 
 **Phone.** Open the panel in a browser on your phone to switch mods, press their hotkeys and install
 new ones. Only in your local network, always encrypted, off until you want it.
@@ -102,8 +103,8 @@ such a pack into their categories, and into the right game.
 | `Ctrl+wheel` | Size of the tiles |
 | `Page Up`, `Page Down` | Previous and next mod |
 | `Ctrl+R` | Read the mods again |
-| `Ctrl+S` | One random mod for every character |
-| `Ctrl+D` | Switch all mods off |
+| `Ctrl+Shift+M` | One random mod for every character |
+| `Ctrl+Shift+D` | Switch all mods off |
 | `Alt+W` | Overlay |
 
 <details>
@@ -117,7 +118,7 @@ such a pack into their categories, and into the right game.
 | A | Switch it |
 | B | Back, close |
 | LB, RB | Previous and next category |
-| LT, RT | All, active, favorites |
+| LT, RT | All, active, favorites, presets |
 | X, Y | Favorite category, favorite mod |
 
 Turn the controller on in **Settings → Overlay**.
@@ -139,6 +140,8 @@ the old launcher. From then on you start `FlairX-Mod-Manager.exe`.
 FlairX is a native program there, too. XXMI runs in the Wine prefix of the game, which FlairX looks for
 in Steam, Heroic, Lutris, Bottles, umu, Twintail and the launchers of An Anime Team.
 
+- **To start it:** run `FlairX.sh` once, in GNOME with a right-click and *Run as a Program*. It also puts
+  FlairX into the menu of applications; `./FlairX.sh --remove` takes it out again.
 - **Outside of Steam:** the XXMI button starts it with umu or Wine.
 - **From Steam:** paste the line that FlairX gives you into the launch options of the game.
 - **Overlay:** give `FlairX-Mod-Manager --toggle-overlay` a key in the settings of your desktop.
@@ -168,7 +171,8 @@ To everyone who uses FlairX, reports bugs and makes mods, to
 projects it stands on: XXMI, GameBanana, [7-Zip](https://www.7-zip.org/),
 [Rust](https://www.rust-lang.org/), [wgpu](https://wgpu.rs/),
 [rust-glass](https://github.com/MasterKPG/rust-glass),
-[gilrs](https://gitlab.com/gilrs-project/gilrs) and [Noto Fonts](https://notofonts.github.io/).
+[gilrs](https://gitlab.com/gilrs-project/gilrs), [Noto Fonts](https://notofonts.github.io/) and
+[Input Prompts](https://kenney.nl/assets/input-prompts) by Kenney (CC0).
 
 ---
 

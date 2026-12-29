@@ -8,10 +8,12 @@
 
 mod api;
 mod cert;
+mod change;
 mod doors;
 mod gb;
 mod http;
 mod lan;
+mod options;
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4, TcpListener, TcpStream};
@@ -526,7 +528,7 @@ mod tests {
 
         // Without a code there is the page and nothing else.
         for (path, status) in [("/", 200), ("/app.js", 200), ("/texts", 200), ("/FlairX-CA.crt", 200), ("/api/state", 401),
-            ("/api/news", 401), ("/picture?id=Amber%7COne", 401), ("/Settings/Web/private/ca.key", 401), ("/../Cargo.toml", 401)] {
+            ("/api/news", 401), ("/api/crop?id=1", 401), ("/api/settings", 401), ("/crop/picture?id=1&n=0", 401), ("/picture?id=Amber%7COne", 401), ("/Settings/Web/private/ca.key", 401), ("/../Cargo.toml", 401)] {
             assert_eq!(phone.ask("GET", path, "").0, status, "{path}");
         }
         assert_eq!(phone.post("/api/pair", &json!({ "code": panel.code().digits })).0, 403, "a page elsewhere asks");
@@ -587,6 +589,8 @@ mod tests {
         phone.post("/api/toggle", &two);
         assert!(e.library().mods.iter().find(|m| m.name == "Two").unwrap().active);
 
+        what_it_changes(e, &phone);
+
         // Other names, other origins, and no TLS.
         phone.host = format!("evil.example:{port}");
         assert_eq!(phone.get("/api/state").0, 421);
@@ -605,6 +609,97 @@ mod tests {
         assert_eq!((phone.get("/api/state").0, panel.devices().len()), (401, 0));
         drop(server);
         assert!(TcpStream::connect(("127.0.0.1", port)).is_err(), "it is off");
+    }
+
+    /// Tiles, tags, presets and the queue, as the page asks for them.
+    fn what_it_changes(e: &Engine, phone: &Phone) {
+        let dir = e.library().mods.iter().find(|m| m.name == "One").unwrap().path.clone();
+        for n in 1..3 {
+            image::RgbImage::from_pixel(400, 300, image::Rgb([9, 99, 60 * n])).save(dir.join(format!("preview{n:03}.png"))).unwrap();
+        }
+        let begin = || {
+            assert_eq!(phone.post("/api/pictures", &json!({ "id": "Amber|One", "act": "tiles" })).0, 200);
+            let start = Instant::now();
+            loop {
+                let q = phone.get("/api/news?revision=0&jobs=").1["crop"].clone();
+                if !q.is_null() {
+                    return q["id"].as_u64().unwrap();
+                }
+                assert!(start.elapsed() < Duration::from_secs(10));
+            }
+        };
+        let idle = || {
+            let start = Instant::now();
+            while e.queue().jobs().iter().any(|j| e.queue().is_open(j.id)) {
+                assert!(start.elapsed() < Duration::from_secs(20));
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        let id = begin();
+        let (_, q) = phone.get(&format!("/api/crop?id={id}"));
+        assert_eq!((&q["name"], q["sources"].as_array().unwrap().len(), &q["sources"][0][0]), (&json!("One"), 2, &json!(400)));
+        assert!(phone.ask("GET", &format!("/crop/picture?id={id}&n=1"), "").2.starts_with(b"\x89PNG"));
+        for path in [format!("/crop/picture?id={id}&n=2"), format!("/crop/picture?id={}&n=0", id + 1), format!("/api/crop?id={}", id + 1)] {
+            assert_eq!(phone.get(&path).0, 404, "{path}");
+        }
+        assert_eq!(phone.get(&format!("/api/crop?id={id}&n=1&tile=1")).1.as_array().unwrap().len(), 4);
+        let answer = |tall: Value, wide: Value| {
+            phone.post("/api/crop", &json!({ "id": id, "act": "use", "tiles": [{ "n": 1, "part": tall }, { "n": 0, "part": wide }] })).0
+        };
+        // Beyond the picture, another shape, no picture.
+        for (tall, wide) in [(json!([300, 0, 249, 300]), json!([0, 0, 400, 225])), (json!([0, 0, 400, 300]), json!([0, 0, 400, 225])), (json!([0, 0, 249, 300]), json!(null))] {
+            assert_eq!(answer(tall, wide), 400);
+        }
+        assert_eq!(answer(json!([100, 0, 249, 300]), json!([0, 40, 400, 225])), 200);
+        assert_eq!(answer(json!([100, 0, 249, 300]), json!([0, 40, 400, 225])), 404, "it is answered");
+        idle();
+        let id = begin();
+        assert_eq!(phone.post("/api/crop", &json!({ "id": id, "act": "skip" })).0, 200);
+        idle();
+
+        assert!(!e.queue().jobs().is_empty());
+        assert_eq!(phone.post("/api/queue", &json!({ "act": "clear" })).0, 200);
+        assert!(e.queue().jobs().is_empty());
+
+        // A name is a name of a folder, and a category one that is there.
+        let edit = |more: Value| {
+            let mut body = json!({ "id": "Amber|One" });
+            body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            phone.post("/api/edit", &body)
+        };
+        for bad in [json!({ "name": "../x" }), json!({ "name": "" }), json!({ "category": "../.." }), json!({ "category": "Nowhere" })] {
+            assert_eq!(edit(bad).0, 400);
+        }
+        let (status, now) = edit(json!({ "name": "Uno", "note": " a hat ", "tags": ["#blue", "blue", "a tag"] }));
+        assert_eq!((status, &now["id"]), (200, &json!("Amber|Uno")));
+        let m = e.library().mods.iter().find(|m| m.name == "Uno").cloned().unwrap();
+        assert_eq!((&*m.note, m.tags.len()), ("a hat", 2));
+        assert_eq!(phone.post("/api/edit", &json!({ "id": "Amber|Uno", "name": "One", "tags": [] })).0, 200);
+        assert!(e.library().mods.iter().any(|m| m.name == "One" && m.tags.is_empty() && m.note == "a hat"));
+        assert_eq!(phone.post("/api/edit", &json!({ "id": "Briar|Secret", "note": "x" })).0, 404, "hidden");
+
+        // Settings of the list, with values they can have.
+        let set = |id: &str, value: Value| phone.post("/api/setting", &json!({ "id": id, "value": value })).0;
+        for (id, value) in [("settings.theme", json!("Pink")), ("settings_gamebanana.max_jobs", json!(99)), ("library.hide_broken", json!("yes"))] {
+            assert_eq!(set(id, value), 400, "{id}");
+        }
+        for id in ["panel.on", "settings.as_admin", "settings_library.xxmi_root", "hide_nsfw_mods", ""] {
+            assert_eq!(set(id, json!(false)), 404, "{id}");
+        }
+        assert_eq!([set("settings.theme", json!("Light")), set("settings_gamebanana.max_jobs", json!(5))], [200, 200]);
+        assert_eq!(set("settings_library.auto_deactivate_conflicting_mods", json!(false)), 200);
+        assert_eq!(set("settings_library.ask_conflict", json!(false)), 200);
+        let names = || phone.get("/api/state").1["mods"].as_array().unwrap().len();
+        assert_eq!((names(), set("settings.hide_nsfw", json!(false)), names()), (2, 200, 3));
+        assert_eq!((set("settings.hide_nsfw", json!(true)), names()), (200, 2));
+        let s = e.settings();
+        assert!(s.theme == "Light" && s.max_download_jobs == 5 && s.dont_ask_category_conflict_again);
+        assert!(phone.get("/api/settings").1.to_string().contains("ask_conflict"));
+        assert_eq!(set("settings_library.ask_conflict", json!(true)), 200);
+
+        let save = |name: &str, over: bool| phone.post("/api/preset/save", &json!({ "name": name, "over": over })).0;
+        assert_eq!([save("Mine", false), save("mine", false), save("mine", true), save("../Mine", true), save("", true)], [200, 409, 200, 400, 400]);
+        assert_eq!(e.presets(), ["Mine"]);
     }
 
     /// To look at the page: the address goes into `FLAIRX_TEST_SERVER` of `examples/panel.rs`.
@@ -755,8 +850,8 @@ mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Language");
         for code in ["en", "pl"] {
             let l = flairx_core::lang::Lang::load(&dir, code);
-            for key in api::text_keys() {
-                assert!(!l.english(key).is_empty() && !l.get(key).is_empty(), "{key}");
+            for key in api::text_keys().map(str::to_owned).chain(options::text_keys()) {
+                assert!(!l.english(&key).is_empty() && !l.get(&key).is_empty(), "{key}");
             }
         }
         // Its fonts are there too.

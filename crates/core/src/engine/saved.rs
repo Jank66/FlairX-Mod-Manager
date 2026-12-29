@@ -21,7 +21,13 @@ pub(super) enum Task {
     Install(Box<Request>),
     InstallAll { requests: Vec<Request>, preset: Option<Shared> },
     Preset(Shared),
-    Local { source: PathBuf, category: String },
+    Local {
+        source: PathBuf,
+        category: String,
+        /// Only for a pack.
+        #[serde(default)]
+        replace: bool,
+    },
     Previews { dir: PathBuf, replace: bool },
     AllPreviews { only_missing: bool, replace: bool },
     Metadata,
@@ -161,7 +167,7 @@ impl Engine {
             Task::Install(r) => self.install(*r),
             Task::InstallAll { requests, preset } => self.install_all(requests, preset),
             Task::Preset(shared) => self.take_shared(shared),
-            Task::Local { source, category } => self.install_local(&source, &category),
+            Task::Local { source, category, replace } => self.install_local_in(self.place(), &source, &category, replace),
             Task::Previews { dir, replace } => self.refetch_previews(&dir, replace),
             Task::AllPreviews { only_missing, replace } => self.fetch_all_previews(only_missing, replace),
             Task::Metadata => self.fetch_metadata(),

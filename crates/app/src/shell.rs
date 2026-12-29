@@ -26,8 +26,9 @@ use crate::detail::Detail;
 use crate::crop::CropEdit;
 use crate::dialogs::Dialog;
 use crate::drop::Drops;
+use crate::import_dialog::Importer;
 use crate::later::Later;
-use crate::library_page::Layout;
+use crate::library_page::{ADD_BUTTON, Layout};
 use crate::overlay_host;
 use crate::pictures::Pictures;
 use crate::presets_page::Preset;
@@ -84,6 +85,7 @@ pub struct Shell {
     pub selection: Selection,
     /// Lists of mods that were asked for so far.
     pub batches: u64,
+    dock: Dock,
     pub detail: Option<Detail>,
     /// The tile the open page grew out of.
     pub origin: Rect,
@@ -100,6 +102,7 @@ pub struct Shell {
     /// What a question grows out of.
     pub dialog_from: Option<Rect>,
     pub crop: CropEdit,
+    pub importer: Importer,
     pub queue_open: bool,
     /// For the clipboard in the next frame.
     to_copy: Option<String>,
@@ -133,6 +136,33 @@ pub const PAGES: [(Page, Icon, &str); 4] = [
 
 /// Diameter of the plus beside the tab bar.
 const PLUS: f32 = 50.0;
+
+/// How much of the tab bar can be seen while it is out of the way.
+const PEEK: f32 = 11.0;
+/// How far a page scrolls before the bar goes or comes, and how near the
+/// pointer has to be for it to come.
+const FAR: f32 = 28.0;
+const NEAR: f32 = 44.0;
+
+/// The tab bar goes down while a page scrolls down, so it covers nothing.
+#[derive(Default)]
+pub struct Dock {
+    away: bool,
+    /// How far the page went in one direction.
+    way: f32,
+    /// What it was over: another page brings it back.
+    over: Option<(Page, bool)>,
+}
+
+impl Dock {
+    /// `by`: how far the page went down in this frame.
+    fn scrolled(&mut self, by: f32) {
+        self.way = if self.way * by < 0.0 { by } else { self.way + by };
+        if self.way.abs() > FAR {
+            self.away = self.way > 0.0;
+        }
+    }
+}
 
 impl Shell {
     pub fn new(engine: Engine, system: System) -> Self {
@@ -171,6 +201,7 @@ impl Shell {
             disk: Later::default(),
             selection: Selection::default(),
             batches: 0,
+            dock: Dock::default(),
             detail: None,
             origin: Rect::NOTHING,
             browser: Browser::default(),
@@ -181,6 +212,7 @@ impl Shell {
             notes: Default::default(),
             dates: DateStyle::DEFAULT,
             dialog_from: None,
+            importer: Importer::default(),
             crop: CropEdit::default(),
             queue_open: false,
             to_copy: None,
@@ -289,10 +321,12 @@ impl Shell {
         // Some languages have long names for them.
         let pitch = TabBar::pitch_of(ctx, &tabs);
         let bar = TabBar::size_with(tabs.len(), pitch);
-        let center = vec2(area.center().x, area.max.y - GAP - bar.y * 0.5);
+        let rest = vec2(area.center().x, area.max.y - GAP - bar.y * 0.5);
+        let adds = self.page == Page::Library && self.detail.is_none();
+        let shown = self.dock_shown(ctx, area, Rect::from_center_size(rest, bar), adds);
+        let center = rest + vec2(0.0, (1.0 - shown) * (bar.y + GAP - PEEK));
         // In the library a drop parts from the bar and becomes the plus.
         let plus = Rect::from_center_size(center + vec2((bar.x + PLUS) * 0.5 + GAP, 0.0), Vec2::splat(PLUS));
-        let adds = self.page == Page::Library && self.detail.is_none();
         let tuning = if adds { Tuning::new(0.46, 0.70) } else { Tuning::new(0.28, 1.0) };
         let t = ctx.animate_bool(Id::new("plus"), adds, tuning);
         let mut again = false;
@@ -300,6 +334,14 @@ impl Shell {
         let changed = tab.show_at(ctx, Id::new("sections"), center);
         if adds && (t - 1.0).abs() <= 0.002 {
             self.add_button(ctx, plus);
+        }
+        let away = 1.0 - shown.clamp(0.0, 1.0);
+        if away > 0.01 {
+            // Something to reach for.
+            let layer = ctx.layer(Id::new("sections"), Order::Dock);
+            let grip = Rect::from_center_size(vec2(center.x, center.y - bar.y * 0.5 + PEEK * 0.5), vec2(44.0, 4.0));
+            let color = if ctx.theme.dark { Color::white(0.75) } else { Color::black(0.55) };
+            ctx.painter(layer, Rect::EVERYTHING).fill(grip, Corner::Capsule, color.fade(away));
         }
         if changed {
             self.close_detail();
@@ -312,6 +354,34 @@ impl Shell {
                 self.browser.close();
             }
         }
+    }
+
+    /// How much of the tab bar is there, from 0 to 1. It leaves its place, at
+    /// `bar`, to a page that scrolls down, and comes back when that scrolls up
+    /// or the pointer is near.
+    fn dock_shown(&mut self, ctx: &mut Context, area: Rect, bar: Rect, adds: bool) -> f32 {
+        let over = Some((self.page, self.detail.is_some()));
+        if self.dock.over != over {
+            self.dock = Dock { over, ..Default::default() };
+        } else if let Some((view, by)) = ctx.scrolled
+            // A page, and no list or menu on it.
+            && view.min.x >= area.min.x - 1.0
+            && view.height() > ctx.screen.height() * 0.5
+        {
+            self.dock.scrolled(by);
+        }
+        let id = Id::new("dock");
+        let was: bool = ctx.get(id.with("near"));
+        let reach = if was { NEAR + 16.0 } else { NEAR };
+        let zone = Rect {
+            min: bar.min - Vec2::splat(reach),
+            max: vec2(bar.max.x + reach + if adds { PLUS + GAP } else { 0.0 }, area.max.y + 1.0),
+        };
+        let near = ctx.input.pointer.is_some_and(|p| zone.contains(p));
+        ctx.set(id.with("near"), near);
+        let open = adds && SplitButton::is_open(ctx, Id::new(ADD_BUTTON));
+        let there = !self.dock.away || near || open;
+        ctx.animate_bool(id, there, if there { Tuning::new(0.36, 0.78) } else { Tuning::new(0.34, 1.0) })
     }
 
     /// The mods on the page that is open, in order.
@@ -751,6 +821,7 @@ impl App for Shell {
         self.keep_panel(ctx);
         let dark = design::is_dark(&self.settings.theme, ctx.window.system_dark);
         design::apply(ctx, &self.settings, dark);
+        ctx.theme.trail = design::trail(&self.settings.cursor_trail);
         ctx.theme.dates = self.dates;
         // Everything in the program is about a game, so without one there is
         // only the choice.
@@ -799,6 +870,18 @@ impl App for Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tab_bar_follows_the_page() {
+        let mut d = Dock::default();
+        let mut go = |by: &[f32]| {
+            by.iter().for_each(|b| d.scrolled(*b));
+            d.away
+        };
+        assert!(!go(&[10.0, 10.0]) && go(&[10.0]), "down far enough");
+        assert!(go(&[-20.0, 5.0, -20.0]), "a little up and down");
+        assert!(!go(&[-15.0]));
+    }
 
     #[test]
     fn shortcuts_are_keys_and_not_signs() {

@@ -10,6 +10,8 @@ use flairx_core::install::starter_pack_key;
 use flairx_core::{Game, archive};
 use serde_json::{Value, json};
 
+/// The number of a mod that was removed.
+pub const REMOVED: u64 = 900;
 pub const MODS: u64 = 120;
 pub const AUTHOR: u64 = 77;
 pub const BIG: usize = 9 << 20;
@@ -209,6 +211,11 @@ fn answer(path: &str, q: &HashMap<String, String>) -> Answer {
         }
         ["gamebanana.com", "apiv11", "Mod", id] => {
             let id: u64 = id.parse().unwrap();
+            if id % 1000 == REMOVED {
+                // As the service answers for a mod that was removed.
+                return json_answer(&json!({"_bIsPrivate": false, "_tsDateUpdated": null, "_tsDateAdded": null, "_bIsWithheld": false,
+                    "_sVersion": null, "_bIsTrashed": true, "_aSubmitter": null}));
+            }
             let (g, n) = (Game::from_index((id / 1000) as usize), id % 1000);
             let Some(g) = g.filter(|_| (1..=MODS).contains(&n)) else {
                 return Answer { status: 404, ..json_answer(&json!({"_sErrorCode": "RECORD_DOESNT_EXIST"})) };

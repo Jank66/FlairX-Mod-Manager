@@ -1,5 +1,5 @@
-//! What the panel can ask for. It sees, switches and installs; nothing here deletes
-//! mods, takes a path of a file, or takes keys: a shortcut is asked for by
+//! What the panel can ask for. It sees, switches, installs and edits (`change.rs`);
+//! nothing here deletes mods, takes a path of a file, or takes keys: a shortcut is asked for by
 //! its place in a mod, and what is pressed is read there.
 
 use std::net::Ipv4Addr;
@@ -26,6 +26,7 @@ const WAIT: Duration = Duration::from_secs(25);
 const PAGE: &str = include_str!("../www/index.html");
 const SCRIPT: &str = include_str!("../www/app.js");
 const SCRIPT_GB: &str = include_str!("../www/gb.js");
+const SCRIPT_EDIT: &str = include_str!("../www/edit.js");
 const STYLE: &str = include_str!("../www/app.css");
 
 /// The texts of the page.
@@ -155,6 +156,31 @@ const TEXTS: &[(&str, &str)] = &[
     ("password", "errors.password_title"),
     ("password_ask", "errors.password_ask"),
     ("password_wrong", "errors.password_wrong"),
+    ("settings", "common.settings"),
+    ("clear_done", "queue.clear"),
+    ("now", "queue.start"),
+    ("first", "queue.top"),
+    ("asks", "queue.asks"),
+    ("crop_hint", "crop.hint"),
+    ("crop_hint_free", "crop.hint_free"),
+    ("crop_tall", "crop.tall"),
+    ("crop_wide", "crop.wide"),
+    ("crop_reset", "crop.reset"),
+    ("crop_remove", "crop.remove"),
+    ("crop_keep", "crop.keep"),
+    ("crop_go_on", "crop.go_on"),
+    ("crop_skip_about", "crop.skip_about"),
+    ("crop_stop_about", "crop.stop_about"),
+    ("skip", "common.skip"),
+    ("tiles_again", "categories.regenerate_thumbnails"),
+    ("pictures_there", "browse.pictures_there"),
+    ("edit", "phone.edit"),
+    ("save", "phone.save"),
+    ("new_tag", "library.new_tag"),
+    ("save_preset", "presets.save_preset"),
+    ("new_preset", "presets.new_preset"),
+    ("preset_over", "presets.overwrite"),
+    ("overwrite", "common.overwrite"),
     ("previous", "phone.previous"),
     ("next", "phone.next"),
 ];
@@ -192,6 +218,7 @@ impl Api<'_> {
             "/" => return page("text/html; charset=utf-8", PAGE),
             "/app.js" => return page("text/javascript; charset=utf-8", SCRIPT),
             "/gb.js" => return page("text/javascript; charset=utf-8", SCRIPT_GB),
+            "/edit.js" => return page("text/javascript; charset=utf-8", SCRIPT_EDIT),
             "/app.css" => return page("text/css; charset=utf-8", STYLE),
             "/manifest.webmanifest" => return page("application/manifest+json", &self.manifest()),
             "/icon.png" => {
@@ -213,6 +240,9 @@ impl Api<'_> {
             "/api/known" => json!({}),
             "/api/state" => self.state(),
             "/api/news" => self.news(r),
+            "/api/crop" => self.crop_get(r)?,
+            "/api/settings" => self.options(),
+            "/crop/picture" => return self.crop_picture(r),
             "/api/mod" => self.details(&self.find(r.query("id"))?),
             "/picture" => return self.picture(r),
             "/gb/picture" => return self.gb_picture(r),
@@ -286,15 +316,12 @@ impl Api<'_> {
                 let game = Game::ALL.into_iter().find(|g| Some(g.tag()) == body["game"].as_str());
                 e.set_game(Some(game.ok_or_else(|| refuse(404, ""))?));
             }
-            "/api/queue" => {
-                let id = body["id"].as_u64().ok_or_else(|| refuse(400, ""))?;
-                match text("act").as_deref() {
-                    Some("stop") => e.queue().cancel(id),
-                    Some("retry") => e.queue().retry(id),
-                    Some("remove") => e.queue().remove(id),
-                    _ => return Err(refuse(400, "")),
-                }
-            }
+            "/api/queue" => self.change_queue(&body)?,
+            "/api/crop" => self.crop_answer(&body)?,
+            "/api/pictures" => self.renew_pictures(&body)?,
+            "/api/setting" => self.set_option(&body)?,
+            "/api/edit" => out = self.edit_mod(&body)?,
+            "/api/preset/save" => self.save_preset(&body)?,
             "/api/gb/install" => out = self.gb_install(&body)?,
             "/api/gb/follow" => out = self.gb_follow(&body)?,
             "/api/password" => {
@@ -329,7 +356,7 @@ impl Api<'_> {
         })
     }
 
-    fn find(&self, id: Option<String>) -> Result<Mod> {
+    pub fn find(&self, id: Option<String>) -> Result<Mod> {
         let id = id.unwrap_or_default();
         let found = self.engine.library().mods.iter().find(|m| m.key() == id).cloned();
         // What the settings hide is not here either.
@@ -405,9 +432,10 @@ impl Api<'_> {
             let (now, list) = (self.engine.revision(), queue(&self.engine.queue().jobs()));
             let question = self.engine.queue().password_question();
             let question = question.map(|q| json!({ "id": q.id, "file": q.file, "again": q.again }));
-            let mark: String = Sha256::digest(json!([list, question]).to_string()).iter().take(6).map(|b| format!("{b:02x}")).collect();
+            let crop = self.crop_news();
+            let mark: String = Sha256::digest(json!([list, question, crop]).to_string()).iter().take(6).map(|b| format!("{b:02x}")).collect();
             if now != known || mark != jobs || start.elapsed() > WAIT || (self.ends)() {
-                return json!({ "revision": now, "jobs": mark, "queue": list, "question": question });
+                return json!({ "revision": now, "jobs": mark, "queue": list, "question": question, "crop": crop });
             }
             std::thread::sleep(Duration::from_millis(250));
         }
@@ -444,21 +472,25 @@ impl Api<'_> {
             }
         };
         let file = file.ok_or_else(|| refuse(404, ""))?;
-        let kind = match &*fsx::ext_lower(&file) {
-            "png" => "image/png",
-            "webp" => "image/webp",
-            "gif" => "image/gif",
-            "bmp" => "image/bmp",
-            _ => "image/jpeg",
-        };
-        let data = std::fs::read(&file).map_err(|_| refuse(404, ""))?;
-        // Its address changes with it.
-        Ok(Answer::new(200, kind, data).with("Cache-Control", "private, max-age=31536000, immutable"))
+        send_picture(&file)
     }
 }
 
+pub fn send_picture(file: &Path) -> Result<Answer> {
+    let kind = match &*fsx::ext_lower(file) {
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        _ => "image/jpeg",
+    };
+    let data = std::fs::read(file).map_err(|_| refuse(404, ""))?;
+    // Its address changes with it.
+    Ok(Answer::new(200, kind, data).with("Cache-Control", "private, max-age=31536000, immutable"))
+}
+
 /// When a picture was made. It is in its address, so browsers can keep it.
-fn stamp(file: &Path) -> Option<u64> {
+pub fn stamp(file: &Path) -> Option<u64> {
     let time = file.metadata().ok()?.modified().ok()?;
     Some(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64)
 }
@@ -474,7 +506,7 @@ fn queue(jobs: &[Job]) -> Value {
         };
         json!({
             "id": j.id, "title": j.title, "detail": j.detail, "state": state, "error": error,
-            "progress": j.progress.map(|p| (p * 100.0).round()), "stops": j.can_cancel && !j.stopping,
+            "progress": j.progress.map(|p| (p * 100.0).round()), "stops": j.can_cancel && !j.stopping, "joins": j.can_join,
         })
     };
     jobs.iter().map(one).collect::<Vec<_>>().into()

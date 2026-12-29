@@ -35,7 +35,7 @@ pub struct Place {
 
 /// Titles and descriptions of the settings, as their pages show them. The
 /// robot in `robot.rs` fails when one of a page is not here.
-const SETTINGS: [(Tab, &[(&str, &str)]); 12] = [
+const SETTINGS: [(Tab, &[(&str, &str)]); 11] = [
     (Tab::General, &[
         ("settings.language", ""),
         ("settings.theme", ""),
@@ -44,11 +44,12 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 12] = [
         ("settings.clarity", "settings.clarity_about"),
         ("settings.strong_graphics", "settings.strong_graphics_about"),
         ("settings.reduce_motion", "settings.reduce_motion_about"),
+        ("settings.trail", ""),
+        ("settings.hand_cursor", "settings.hand_cursor_about"),
         ("settings.more_contrast", "settings.more_contrast_about"),
         ("settings.hide_nsfw", "settings.hide_nsfw_about"),
         ("settings.cover_nsfw", "settings.cover_nsfw_about"),
         ("settings.remember_place", "settings.remember_place_about"),
-        ("settings.dynamic_mod_search", "settings.dynamic_mod_search_about"),
         ("settings.minimize_to_tray", "settings.minimize_to_tray_about"),
         ("settings.as_admin", "settings.as_admin_about"),
         ("settings.skip_xxmi_launcher", "settings.skip_xxmi_launcher_about"),
@@ -148,12 +149,6 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 12] = [
         ("status_keeper.restore_backup", "status_keeper.restore_backup_about"),
     ]),
     (Tab::Backups, &[("backups.create", "backups.create_about")]),
-    (Tab::Import, &[
-        ("import.create_categories", ""),
-        ("import.source_folder", "import.about"),
-        ("import.nested_structure", "import.nested_structure_about"),
-        ("import.aliases", "import.aliases_about"),
-    ]),
     (Tab::Log, &[
         ("log.level", ""),
         ("log.anonymize_logs", "log.anonymize_logs_about"),
@@ -174,6 +169,7 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 12] = [
 /// Some settings are only on their page where they make sense.
 fn is_shown(title: &str, s: &Settings) -> bool {
     match title {
+        "settings.trail" => !s.reduce_motion,
         "settings.cover_nsfw" => !s.hide_nsfw_mods,
         "settings_library.ask_conflict" => !s.auto_deactivate_conflicting_mods,
         "settings.minimize_to_tray" => platform::HAS_TRAY,

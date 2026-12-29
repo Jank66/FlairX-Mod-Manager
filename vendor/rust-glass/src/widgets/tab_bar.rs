@@ -324,7 +324,7 @@ impl<'a> TabBar<'a> {
         self.minimized |= s.open;
         // The tabs shrink towards their button and are gone once the field
         // is over them.
-        let layer = ctx.layer(id, Order::Bar);
+        let layer = ctx.layer(id, Order::Dock);
         let cy = row.center().y;
         let from_right = |inset: f32, size: f32| {
             Rect::from_center_size(vec2(row.max.x - inset - size * 0.5, cy), Vec2::splat(size))
@@ -499,7 +499,7 @@ impl<'a> TabBar<'a> {
         let size = bar.size();
         let blob = pill + vec2(21.8, 16.1);
         let center = bar.center();
-        let layer = ctx.layer(id, Order::Bar);
+        let layer = ctx.layer(id, Order::Dock);
 
         // Minimizing: by scrolling, or as asked.
         let mut mn: Minimize = ctx.get(id.with("minimize"));

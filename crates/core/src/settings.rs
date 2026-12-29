@@ -31,7 +31,6 @@ pub struct Settings {
     pub linux_steam_ready: Vec<String>,
     pub theme: String,
     pub backdrop_effect: String,
-    pub dynamic_mod_search_enabled: bool,
     /// The panel in the browser, for the local network.
     pub web_panel_enabled: bool,
     pub web_panel_port: i32,
@@ -61,6 +60,10 @@ pub struct Settings {
     pub reload_manager_hotkey: String,
     pub shuffle_active_mods_hotkey: String,
     pub deactivate_all_mods_hotkey: String,
+    /// The two above are no longer the ones of versions before 5.0.2. Off in
+    /// a file that does not say so.
+    #[serde(default)]
+    pub library_hotkeys_moved: bool,
     pub toggle_overlay_hotkey: String,
     pub overlay_theme: String,
     pub overlay_backdrop: String,
@@ -137,7 +140,7 @@ pub struct Settings {
     pub shuffle_excluded_categories: PerGame,
     pub conflict_excluded_categories: PerGame,
     /// Shuffle, deactivate and reload also work outside the window. Off by
-    /// default: Ctrl+S means something else in most programs.
+    /// default: other programs would not get them any more.
     pub library_hotkeys_global: bool,
     /// Folders of an import source are categories.
     pub import_nested: bool,
@@ -146,6 +149,10 @@ pub struct Settings {
     /// How much of what is behind the window shows, 0 to 100.
     pub glass_clarity: i32,
     pub reduce_motion: bool,
+    /// What the pointer leaves behind: `Off`, `Lcd`, `Heat` or `Wind`.
+    pub cursor_trail: String,
+    /// Hands drawn by Kenney as the mouse pointer.
+    pub hand_cursor: bool,
     pub increase_contrast: bool,
     /// Width of a tile in points.
     pub tile_size: i32,
@@ -169,7 +176,6 @@ impl Default for Settings {
             linux_steam_ready: Default::default(),
             theme: "Auto".into(),
             backdrop_effect: "Mica".into(),
-            dynamic_mod_search_enabled: true,
             web_panel_enabled: false,
             web_panel_port: 8473,
             web_panel_address: String::new(),
@@ -193,8 +199,9 @@ impl Default for Settings {
             skip_xxmi_launcher_enabled: false,
             view_mode: "Mods".into(),
             reload_manager_hotkey: "Ctrl+R".into(),
-            shuffle_active_mods_hotkey: "Ctrl+S".into(),
-            deactivate_all_mods_hotkey: "Ctrl+D".into(),
+            shuffle_active_mods_hotkey: "Ctrl+Shift+M".into(),
+            deactivate_all_mods_hotkey: "Ctrl+Shift+D".into(),
+            library_hotkeys_moved: true,
             toggle_overlay_hotkey: "Alt+W".into(),
             overlay_theme: "Auto".into(),
             overlay_backdrop: "AcrylicThin".into(),
@@ -266,6 +273,8 @@ impl Default for Settings {
             window_material: "Glass".into(),
             glass_clarity: 45,
             reduce_motion: false,
+            cursor_trail: "Off".into(),
+            hand_cursor: false,
             increase_contrast: false,
             tile_size: 186,
             browse_tile_size: 250,
@@ -341,6 +350,23 @@ impl Settings {
         match serde_json::from_value(now) {
             Ok(s) => *self = s,
             Err(e) => log::error!("settings: {e}"),
+        }
+    }
+
+    /// Ctrl+S and Ctrl+D did their work at once, where every other program
+    /// saves or makes a bookmark. Once: who wants them can choose them again.
+    pub fn move_old_hotkeys(&mut self) {
+        if std::mem::replace(&mut self.library_hotkeys_moved, true) {
+            return;
+        }
+        let new = Self::default();
+        for (key, old, new) in [
+            (&mut self.shuffle_active_mods_hotkey, "Ctrl+S", new.shuffle_active_mods_hotkey),
+            (&mut self.deactivate_all_mods_hotkey, "Ctrl+D", new.deactivate_all_mods_hotkey),
+        ] {
+            if key.eq_ignore_ascii_case(old) {
+                *key = new;
+            }
         }
     }
 
@@ -613,6 +639,21 @@ mod tests {
         assert_eq!(read(r#"{"ErrorOnlyLogging":true,"GridLoggingEnabled":true}"#), "Errors");
         assert_eq!(read(r#"{"ErrorOnlyLogging":false,"GridLoggingEnabled":true}"#), "Detailed");
         assert_eq!(read(r#"{"ErrorOnlyLogging":false,"GridLoggingEnabled":false}"#), "Normal");
+    }
+
+    #[test]
+    fn old_hotkeys_move_once() {
+        let read = |text: &str| {
+            let mut s: Settings = serde_json::from_str(text).unwrap();
+            s.move_old_hotkeys();
+            (s.shuffle_active_mods_hotkey.clone(), s.deactivate_all_mods_hotkey.clone(), s)
+        };
+        let (shuffle, off, s) = read(r#"{"ShuffleActiveModsHotkey":"ctrl+s","DeactivateAllModsHotkey":"Alt+K"}"#);
+        assert_eq!((&*shuffle, &*off), ("Ctrl+Shift+M", "Alt+K"), "what the user chose stays");
+        // Chosen again, it stays.
+        let again = Settings { shuffle_active_mods_hotkey: "Ctrl+S".into(), ..s };
+        assert_eq!(read(&serde_json::to_string(&again).unwrap()).0, "Ctrl+S");
+        assert!(Settings::default().library_hotkeys_moved);
     }
 
     #[test]

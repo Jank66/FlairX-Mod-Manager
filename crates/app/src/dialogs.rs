@@ -19,7 +19,7 @@ type Action = Option<Box<dyn FnOnce(&mut Shell)>>;
 type TextAction = Option<Box<dyn FnOnce(&mut Shell, String)>>;
 
 /// `true` puts the new pictures in place of the old ones.
-type PictureAction = Option<Box<dyn FnOnce(&mut Shell, bool)>>;
+type ReplaceAction = Option<Box<dyn FnOnce(&mut Shell, bool)>>;
 
 pub enum Dialog {
     Confirm { title: String, text: String, button: String, action: Action },
@@ -30,13 +30,15 @@ pub enum Dialog {
     Move { paths: Vec<PathBuf>, name: String, from: String, filter: String },
     Tags { paths: Vec<PathBuf>, value: String },
     Batch(Box<Batch>),
+    /// Mods from a folder of somewhere else.
+    Import,
     /// Which character of GameBanana has the picture for a category.
     Character(Box<CharacterChoice>),
     /// Before that, while GameBanana says what there is.
     Fetching { id: u64, name: String },
     Install(Box<InstallForm>),
-    /// New pictures for a mod that has some already.
-    Pictures { title: String, action: PictureAction },
+    /// Something new, where there is something already: keep that, or replace it.
+    There { title: String, text: String, keep: &'static str, replace: &'static str, action: ReplaceAction },
     /// A job needs the password of an archive.
     Password { question: PasswordQuestion, value: String },
     StarterPack { never_again: bool },
@@ -60,7 +62,13 @@ pub fn buttons(ui: &mut Ui, cancel: &str, go: &str, bad: bool) -> Option<bool> {
 impl Shell {
     /// Asks before pictures are downloaded for a mod that has some.
     pub fn ask_pictures(&mut self, title: &str, action: impl FnOnce(&mut Shell, bool) + 'static) {
-        self.ask(Dialog::Pictures { title: title.into(), action: Some(Box::new(action)) });
+        self.ask(Dialog::There {
+            title: title.into(),
+            text: self.lang.get("browse.pictures_there").into(),
+            keep: "browse.pictures_add",
+            replace: "browse.pictures_replace",
+            action: Some(Box::new(action)),
+        });
     }
 
     /// Downloads the pictures of a mod from its page.
@@ -82,8 +90,8 @@ impl Shell {
         let mut open = was_open;
         let wide = match &d {
             Dialog::Batch(_) => 720.0,
-            Dialog::Install(_) | Dialog::Fetching { .. } => 640.0,
-            Dialog::Pictures { .. } | Dialog::About => 460.0,
+            Dialog::Install(_) | Dialog::Fetching { .. } | Dialog::Import => 640.0,
+            Dialog::There { .. } | Dialog::About => 460.0,
             Dialog::Update => 640.0,
             Dialog::Move { .. } | Dialog::Tags { .. } | Dialog::Character(_) => 420.0,
             _ => 400.0,
@@ -163,13 +171,14 @@ impl Shell {
             }
             Dialog::Locked { again, .. } => again.take()?(self),
             Dialog::Install(form) => self.engine.install(form.request()),
-            Dialog::Pictures { action, .. } => action.take()?(self, false),
+            Dialog::There { action, .. } => action.take()?(self, false),
             Dialog::Password { question, value } => {
                 self.engine.queue().answer_password(question.id, Some(std::mem::take(value)));
             }
             Dialog::StarterPack { .. } => self.engine.install_starter_pack(),
             Dialog::Update => self.apply_release(),
             Dialog::Batch(b) => self.start_batch(b),
+            Dialog::Import => self.engine.import_run(),
             Dialog::Move { .. } | Dialog::Tags { .. } | Dialog::Character(_) | Dialog::Fetching { .. } | Dialog::About => {}
         }
         Some(())
@@ -213,6 +222,7 @@ impl Shell {
             }
             Dialog::Tags { paths, value } => self.tags_dialog(ui, paths, value),
             Dialog::Batch(b) => self.batch_dialog(ui, b),
+            Dialog::Import => self.import_dialog(ui),
             Dialog::Move { paths, name, from, filter } => {
                 ui.subheading(lang.get("library.move"));
                 ui.secondary(&lang.format("library.move_to", &[name]));
@@ -247,16 +257,16 @@ impl Shell {
             Dialog::Character(choice) => self.choose_character(ui, choice),
             Dialog::Fetching { name, .. } => self.fetching(ui, name),
             Dialog::Install(form) => self.install_form(ui, form),
-            Dialog::Pictures { title, action } => {
+            Dialog::There { title, text, keep, replace: over, action } => {
                 ui.subheading(title);
-                ui.secondary(lang.get("browse.pictures_there"));
+                ui.secondary(text);
                 ui.space(8.0);
                 let w = (ui.available_width() - 10.0) * 0.5;
                 let (mut add, mut replace) = (false, false);
                 ui.horizontal(|ui| {
                     ui.spacing = 10.0;
-                    replace = ui.add(Button::new(lang.get("browse.pictures_replace")).width(w)).clicked();
-                    add = ui.add(Button::new(lang.get("browse.pictures_add")).width(w).prominent()).clicked();
+                    replace = ui.add(Button::new(lang.get(over)).width(w)).clicked();
+                    add = ui.add(Button::new(lang.get(keep)).width(w).prominent()).clicked();
                 });
                 if replace && let Some(action) = action.take() {
                     action(self, true);

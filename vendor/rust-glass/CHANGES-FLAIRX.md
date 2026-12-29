@@ -30,7 +30,8 @@ Vendored from https://github.com/MasterKPG/rust-glass (MIT OR Apache-2.0).
 - `ScrollArea::row_gap`; `bar_inset` below 0 puts the bars beside the content.
 - `PageDots::height`; its glass is a drop.
 - `SplitButton::leftward`, `id` and `is_open`.
-- `Theme::toast_top`. Long toasts wrap and stay longer.
+- `Theme::toast_top`. Long toasts wrap and stay longer, 12 seconds at most. A click puts a toast away,
+  and it stays while the pointer is on it.
 - `Corner::drop`: fully round whatever `max_corner` says. Thumbs, lenses, the lifted tab bar
   selection and the drops of `SplitButton` use it.
 - `popup_break` parts a popup into panes. They form as one drop and come apart; a context
@@ -51,7 +52,12 @@ Vendored from https://github.com/MasterKPG/rust-glass (MIT OR Apache-2.0).
 - The icons of `TabBar` are as light as the other icons, and all keep the lines of 0.5.0.
 - `TextEdit::grab` for the first field of a dialog.
 - A click raises only layers of `Order::Window`; pages, bars and menus keep their order.
-- `scroll_by` moves a scroll area as the wheel does.
+- `scroll_by` moves a scroll area as the wheel does. `Context::scrolled` says which one moved and how far.
+
+- `Ui::lift` draws a widget on another layer while its input stays where it was.
+- `Theme::trail`: the finished picture bends where the pointer went, as a soft LCD (`Trail::Lcd`) or as hot
+  air (`Trail::Heat`). `trail.rs` keeps the way, `warp.wgsl` draws over the present copy only around it, so
+  nothing of the scene is drawn again.
 
 ## Speed
 
@@ -94,8 +100,11 @@ Vendored from https://github.com/MasterKPG/rust-glass (MIT OR Apache-2.0).
   such a card, and come nearer than it.
 - The edge of such an image lights up near the pointer and shines a little past it.
 - `Painter::edge_light`: the same light on the edge of any shape.
+- `Tilt::seen`: where a part of a leaning card is on the screen, for clicks.
 - `TabBar::pitch`, `pitch_of`, `size_with`: tabs stand further apart when their names are long.
 - More icons, at the top of `icon.rs`.
+- `Theme::hands`: hands as the mouse pointer, sharp at the scale of the screen. They, the keys and the
+  buttons of a controller in `icon.rs` are from Input Prompts by Kenney (kenney.nl, CC0).
 - `TextEngine::use_fonts`: the app names its fonts and each is read when a letter needs it. Fonts of
   the system are not used at all.
 - Text read from the right (Arabic, Hebrew) starts at the left of its box like every other label,

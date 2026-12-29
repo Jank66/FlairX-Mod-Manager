@@ -28,6 +28,7 @@ mod detail;
 mod dialogs;
 mod drop;
 mod fonts;
+mod import_dialog;
 mod install_dialog;
 mod later;
 mod library_page;
@@ -38,6 +39,7 @@ mod panels;
 mod pictures;
 mod places;
 mod presets_page;
+mod prompts;
 mod rail;
 #[cfg(test)]
 mod robot;

@@ -43,6 +43,7 @@ pub mod context;
 pub mod geometry;
 pub(crate) mod gpu;
 pub mod headless;
+mod hands;
 pub mod icon;
 pub mod input;
 pub mod material;
@@ -51,6 +52,7 @@ pub mod platform;
 mod start;
 pub mod text;
 pub mod theme;
+mod trail;
 pub mod ui;
 pub mod widgets;
 
@@ -69,6 +71,7 @@ pub use paint::{ImageId, Painter, Pixels};
 pub use platform::{ButtonOrder, Idiom, Platform};
 pub use start::Graphics;
 pub use theme::{Surface, Theme, Typography};
+pub use trail::Trail;
 pub use ui::{Ui, Widget};
 /// The windowing library rust-glass runs on, for [`App::window_created`].
 pub use winit;

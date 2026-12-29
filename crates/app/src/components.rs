@@ -1,14 +1,16 @@
 //! Building blocks of the pages, made from rust-glass widgets and painting.
 
+use flairx_core::lang::Lang;
 use rust_glass::accessibility::Role;
-use rust_glass::context::{Cursor, HostCommand};
+use rust_glass::context::{Cursor, HostCommand, Order};
 use rust_glass::paint::Tilt;
 use rust_glass::prelude::*;
 use rust_glass::widgets::popup::tooltip;
 use rust_glass::widgets::press::PressEffect;
 
 use crate::arrive;
-use crate::design::{self, CORNER, GAP, GOOD};
+use crate::design::{self, BAR, CORNER, GAP, GOOD, TABS};
+use crate::prompts;
 use crate::places;
 
 pub type Picture = Option<(ImageId, Vec2)>;
@@ -190,6 +192,7 @@ pub struct Row<'a> {
     lead: Lead,
     label: &'a str,
     count: Option<usize>,
+    active: usize,
     note: &'a str,
     selected: bool,
     star: Option<bool>,
@@ -205,6 +208,7 @@ impl<'a> Row<'a> {
             lead,
             label,
             count: None,
+            active: 0,
             note: "",
             selected: false,
             star: None,
@@ -216,6 +220,12 @@ impl<'a> Row<'a> {
     }
     pub fn count(mut self, n: usize) -> Self {
         self.count = Some(n);
+        self
+    }
+    /// How many of these are on: a light before the count, with a number in it
+    /// if there is more than one.
+    pub fn active(mut self, n: usize) -> Self {
+        self.active = n;
         self
     }
     /// Small text at the end.
@@ -283,7 +293,12 @@ impl<'a> Row<'a> {
             let l = ui.layout_text(&n.to_string(), &s);
             right -= l.size.x;
             ui.painter().text(vec2(right, body.center().y - l.size.y * 0.5), &l, dim);
-            right -= 6.0;
+            // The lights are in one column whatever the numbers are.
+            right = right.min(body.max.x - 24.0) - 6.0;
+            let on = ui.ctx.animate_bool(r.id.with("active"), self.active > 0, Tuning::SNAP).clamp(0.0, 1.0);
+            if on > 0.01 {
+                right = active_light(ui, vec2(right, body.center().y), self.active, accent, on) - 6.0;
+            }
         }
         if !self.note.is_empty() {
             let s = TextStyle::new(11.5);
@@ -384,8 +399,9 @@ pub struct TileView<'a> {
     pub title: &'a str,
     pub note: &'a str,
     pub active: bool,
-    /// `None` where there are no favorites.
-    pub favorite: Option<bool>,
+    /// Whether it is a favorite, and what a click on the star does. `None`
+    /// where there are no favorites.
+    pub favorite: Option<(bool, &'a str)>,
     /// Small marks at the top: icon and color.
     pub marks: Vec<(Icon, Color)>,
     pub selected: bool,
@@ -407,6 +423,26 @@ pub struct TileClicks {
     pub star: bool,
     /// The drop that was clicked.
     pub drop: Option<usize>,
+}
+
+/// The light of a row with something that is on, which ends at `end`: a dot, or
+/// a pill with how many there are if it is more than one. Returns its left end.
+fn active_light(ui: &mut Ui, end: Vec2, n: usize, color: Color, on: f32) -> f32 {
+    const DOT: f32 = 7.0;
+    const PILL: f32 = 16.0;
+    let label = (n > 1).then(|| ui.layout_text(&n.to_string(), &TextStyle::new(10.5).weight(Weight::Bold)));
+    let size = label.as_ref().map_or(Vec2::splat(DOT), |l| vec2((l.size.x + 9.0).max(PILL), PILL));
+    // Both have their middle in the same place.
+    let middle = vec2(end.x - (PILL.max(size.x)) * 0.5, end.y);
+    let r = Rect::from_center_size(middle, size * (0.5 + 0.5 * on));
+    let ink = if ui.ctx.theme.dark { Color::hex(0x10151A) } else { Color::WHITE };
+    let mut p = ui.painter();
+    p.shadow(r, Corner::Circular(size.y * 0.5), 5.0, color.fade(0.55 * on));
+    p.fill(r, Corner::Circular(size.y * 0.5), color.fade(on));
+    if let Some(l) = label {
+        p.text_centered(r, &l, ink.fade(on), 1.0);
+    }
+    middle.x - PILL.max(size.x) * 0.5
 }
 
 /// The pointer is on `r` or something in it, and nothing lies above.
@@ -459,19 +495,59 @@ fn zoomed(r: Rect, middle: Vec2, by: f32) -> Rect {
 /// A picture with its name on a strip of glass. The picture opens the mod,
 /// the strip switches it. Its shadow comes from [`before_tiles`].
 pub fn tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClicks) {
-    arrive::piece(ui, r, |ui| draw_tile(ui, id, r, t))
+    arrive::piece(ui, r, |ui| {
+        let mask = ui.mask;
+        ui.lift = lifted(ui, id, r, t);
+        if ui.lift.is_some() {
+            // It would fade at the edge of the page.
+            ui.mask = 0;
+        }
+        let out = draw_tile(ui, id, r, t);
+        (ui.lift, ui.mask) = (None, mask);
+        out
+    })
+}
+
+/// A tile that gets larger where the bars or the side cover it comes out over
+/// them, and slips back under their edge afterwards. The bars keep their
+/// clicks, and the one at the bottom stays on top. Returns where it is drawn then.
+fn lifted(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> Option<(usize, Rect)> {
+    let near = is_hot(ui, r);
+    let out = ui.ctx.animate_bool(id.with("out"), near, Tuning::new(if near { 0.20 } else { 0.28 }, 1.0)).clamp(0.0, 1.0);
+    if out < 0.01 {
+        return None;
+    }
+    let screen = ui.ctx.screen;
+    // With its light and shadow.
+    let seen = zoomed(r, r.center(), 1.0 + if t.framed { ZOOM_FRAMED } else { ZOOM }).expand(34.0);
+    let top = ui.clip.min.y.max(screen.min.y + GAP + BAR);
+    let (left, right) = (ui.clip.min.x, ui.clip.max.x);
+    let free = seen.min.x >= left && seen.min.y >= top && seen.max.x <= right && seen.max.y <= screen.max.y - TABS - GAP;
+    if free {
+        return None;
+    }
+    // From the edge it is under to its own.
+    let clip = Rect {
+        min: vec2(left + (seen.min.x - left).min(0.0) * out, top + (seen.min.y - top).min(0.0) * out),
+        max: vec2(right + (seen.max.x - right).max(0.0) * out, screen.max.y),
+    };
+    Some((ui.ctx.layer(Id::new("lifted tile"), Order::Raised), clip))
+}
+
+/// It is the one under the pointer, see [`before_tiles`].
+fn is_hot(ui: &mut Ui, r: Rect) -> bool {
+    ui.ctx.try_get(Id::new("hot tile")).is_some_and(|h: Hot| h.2 == Some(r))
 }
 
 fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClicks) {
-    let near = ui.ctx.try_get(Id::new("hot tile")).is_some_and(|h: Hot| h.2 == Some(r));
+    let near = is_hot(ui, r);
     // It jumps at the pointer and swings a little, and goes back calmly.
     let spring = if near { Tuning::new(0.42, 0.48) } else { Tuning::new(0.36, 0.72) };
     let grown = ui.ctx.animate_bool(id.with("zoom"), near, spring);
     let zoom = 1.0 + grown * if t.framed { ZOOM_FRAMED } else { ZOOM };
     // All of the tile is laid out in `place` and seen `zoom` times as large.
     let place = r;
-    let seen = |r: Rect| zoomed(r, place.center(), zoom);
-    let r = seen(place);
+    let r = zoomed(place, place.center(), zoom);
     let body = Response { rect: place, ..ui.interact(id, r, Sense::Click) };
     let mut clicks = TileClicks { open: body.clicked, ..Default::default() };
     if body.hovered {
@@ -487,6 +563,9 @@ fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClick
     }
     // In a frame it stays straight.
     let tilt = lean(ui, id, r, near && !t.selected && !t.framed, hover);
+    // What lies on it is clicked where it is seen: at a corner under the
+    // pointer that is well away from where it would be without the lean.
+    let seen = |r: Rect| tilt.seen(place, zoom, r);
     let corner = CORNER * zoom;
     let lively = hover > 0.004 || (zoom - 1.0).abs() > 0.001;
     // The menu of the tile shows the picture meanwhile.
@@ -623,17 +702,37 @@ fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClick
         p.icon(b.center(), 14.0, *icon, Color::WHITE);
         x += 28.0;
     }
-    if let Some(favorite) = t.favorite.filter(|on| *on || near) {
-        let b = rect(place.max.x - 32.0, place.min.y + 8.0, 24.0, 24.0);
-        let s = ui.interact(id.with("star"), seen(b), Sense::Click);
+    if let Some((favorite, label)) = t.favorite.filter(|f| f.0 || near) {
+        let b = rect(place.max.x - 8.0 - STAR, place.min.y + 8.0, STAR, STAR);
+        // The whole corner belongs to it, so a click beside it does not open
+        // the mod. A drop that is close below keeps its own.
+        let low = (b.max.y + 11.0).min(strip.min.y - 44.0).max(b.max.y);
+        let mut hit = seen(Rect { min: vec2(b.min.x - 11.0, place.min.y), max: vec2(place.max.x, low) });
+        // Also where the corner has leaned away from.
+        (hit.min.y, hit.max.x) = (hit.min.y.min(r.min.y), hit.max.x.max(r.max.x));
+        let s = Response { rect: seen(b), ..ui.interact(id.with("star"), hit, Sense::Click) };
         clicks.star = s.clicked;
-        let color = if favorite { Color::hex(0xF2C14E) } else { Color::white(if s.hovered { 1.0 } else { 0.7 }) };
+        if s.hovered {
+            ui.ctx.cursor = Cursor::Pointer;
+        }
+        let lit = ui.ctx.animate_bool(s.id.with("lit"), s.hovered, Tuning::SNAP).clamp(0.0, 1.0);
+        // It jumps at the pointer as the tile does, and gives way when pressed.
+        let spring = if s.hovered { Tuning::new(0.32, 0.55) } else { Tuning::new(0.28, 0.9) };
+        let grown = ui.ctx.animate_bool(s.id.with("grown"), s.hovered && !s.held, spring);
+        // Into the tile: its own corner stays where it is.
+        let size = STAR * (1.0 + STAR_ZOOM * grown);
+        let b = rect(b.max.x - size, b.min.y, size, size);
+        let color = if favorite { Color::hex(0xF2C14E) } else { Color::white(0.75 + 0.25 * lit) };
         let mut p = ui.painter();
-        p.fill(b, 5.0, Color::black(0.42));
+        p.fill(b, 5.0, Color::black(0.42 + 0.26 * lit));
         if lively {
             p.edge_light(b, 5.0, lamp, 3.0, Color::white(hover));
         }
-        p.icon(b.center(), 14.0, Icon::Star, color);
+        p.icon(b.center(), b.width() * 0.6, Icon::Star, color);
+        if let Some(n) = ui.access(s.id, Role::Button, s.rect) {
+            n.label(label);
+        }
+        s.on_hover_text(ui, label);
     }
     ui.mask = flat;
     if t.selected || t.framed {
@@ -655,7 +754,18 @@ fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClick
     (Response { held: body.held || foot.held, secondary_clicked, ..body }, clicks)
 }
 
+/// What a click on the star of a favorite, or of what is none, does.
+pub fn star_label(lang: &Lang, on: bool) -> &str {
+    lang.get(if on { "mod.unfavorite_hotkey" } else { "mod.favorite_hotkey" })
+}
+
 const STRIP_CORNER: f32 = 8.0;
+
+/// Size of the star on a tile.
+const STAR: f32 = 24.0;
+
+/// How much larger the star gets with the pointer in its corner.
+const STAR_ZOOM: f32 = 0.25;
 
 /// Height of a line of the name on a tile.
 const LINE: f32 = 17.0;
@@ -1086,10 +1196,36 @@ pub fn key_button(ui: &mut Ui, text: &str) -> Response {
 }
 
 pub fn keycap_width(ui: &mut Ui, text: &str) -> f32 {
+    if let Some(names) = prompts::parse(text) {
+        return prompts::width(ui, &names, KEYCAP);
+    }
     (ui.layout_text(text, &TextStyle::new(12.0).weight(Weight::Semibold)).size.x + 14.0).max(26.0)
 }
 
+/// Height of a key.
+const KEYCAP: f32 = 24.0;
+
+/// Keys and buttons look like they do on the keyboard and the controller.
+fn draw_prompts(ui: &mut Ui, names: &[String], sense: Sense) -> Response {
+    // Where they can be clicked there is more room, and they show it.
+    let click = sense == Sense::Click;
+    let (h, pad) = if click { (30.0, 6.0) } else { (KEYCAP, 0.0) };
+    let w = prompts::width(ui, names, h) + 2.0 * pad;
+    let r = ui.allocate_response(vec2(w, h + pad), sense);
+    let hover = ui.ctx.animate_bool(r.id.with("hover"), r.hovered && click, Tuning::SNAP);
+    if hover > 0.5 {
+        ui.ctx.cursor = Cursor::Pointer;
+    }
+    let fill = ui.surface.strong_fill_color().fade(hover);
+    ui.painter().fill(r.rect, 8.0, fill);
+    prompts::draw(ui, r.rect.shrink(pad * 0.5).translate(vec2(pad * 0.5, 0.0)), names, hover);
+    r
+}
+
 fn draw_key(ui: &mut Ui, text: &str, sense: Sense) -> Response {
+    if let Some(names) = prompts::parse(text) {
+        return draw_prompts(ui, &names, sense);
+    }
     let l = ui.layout_text(text, &TextStyle::new(12.0).weight(Weight::Semibold));
     let w = keycap_width(ui, text);
     let r = ui.allocate_response(vec2(w, 24.0), sense);

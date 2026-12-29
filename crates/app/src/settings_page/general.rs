@@ -34,6 +34,11 @@ impl Shell {
             });
             switch(ui, l.get("settings.strong_graphics"), l.get("settings.strong_graphics_about"), &mut s.strong_graphics);
             switch(ui, l.get("settings.reduce_motion"), l.get("settings.reduce_motion_about"), &mut s.reduce_motion);
+            if !s.reduce_motion {
+                let kinds = ["Off", "Lcd", "Heat", "Wind"];
+                segments(ui, l, "settings.trail", kinds, "settings.trail_", &mut s.cursor_trail);
+            }
+            switch(ui, l.get("settings.hand_cursor"), l.get("settings.hand_cursor_about"), &mut s.hand_cursor);
             switch(ui, l.get("settings.more_contrast"), l.get("settings.more_contrast_about"), &mut s.increase_contrast);
         });
         block(ui, l.get("common.nsfw"), |ui| {
@@ -46,8 +51,6 @@ impl Shell {
         });
         block(ui, l.get("settings.behavior"), |ui| {
             switch(ui, l.get("settings.remember_place"), l.get("settings.remember_place_about"), &mut s.remember_last_position);
-            let live = &mut s.dynamic_mod_search_enabled;
-            switch(ui, l.get("settings.dynamic_mod_search"), l.get("settings.dynamic_mod_search_about"), live);
             if platform::HAS_TRAY {
                 let tray = &mut s.minimize_to_tray_enabled;
                 switch(ui, l.get("settings.minimize_to_tray"), l.get("settings.minimize_to_tray_about"), tray);

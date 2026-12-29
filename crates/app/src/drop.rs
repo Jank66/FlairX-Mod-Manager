@@ -4,12 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use flairx_core::engine::Found;
+use flairx_core::lang::few;
 use flairx_core::library::{Mod, View};
 use flairx_core::{Game, NoticeKind, archive, fsx, images, presets};
 use rust_glass::prelude::*;
 
 use crate::components as c;
 use crate::design::CORNER;
+use crate::dialogs::Dialog;
 use crate::shell::Shell;
 
 /// A mod that is being carried.
@@ -144,39 +146,59 @@ impl Shell {
         }
     }
 
-    /// Mods go into the category beside them; a pack knows better. Packs for
-    /// another game than the chosen one are a question.
+    /// Mods go into the category beside them; a pack knows better. It is a
+    /// question if it is for another game than the chosen one, or has mods
+    /// that are here already.
     fn install_files(&self, files: Vec<(String, PathBuf)>) {
         let of = self.engine.game();
         self.work(
             move |e| files.into_iter().map(|(to, f)| (e.find_pack(&f), to, f)).collect::<Vec<_>>(),
             move |s, files| {
-                let mut foreign = Vec::new();
+                let mut ask = Vec::new();
                 for (found, category, file) in files {
                     match s.engine.report(found) {
                         None => {}
                         Some(None) => s.engine.install_local(&file, &category),
-                        Some(Some(p)) if Some(p.game) == of => s.engine.import_pack(&file, p.game),
-                        Some(Some(p)) => foreign.push((file, p)),
+                        Some(Some(p)) if Some(p.game) == of && p.have.is_empty() => {
+                            s.engine.import_pack(&file, p.game, false);
+                        }
+                        Some(Some(p)) => ask.push((file, p)),
                     }
                 }
-                if !foreign.is_empty() {
-                    s.ask_foreign(foreign, of);
+                if !ask.is_empty() {
+                    s.ask_packs(ask, of);
                 }
             },
         );
     }
 
-    fn ask_foreign(&mut self, packs: Vec<(PathBuf, Found)>, chosen: Option<Game>) {
+    pub fn ask_packs(&mut self, packs: Vec<(PathBuf, Found)>, chosen: Option<Game>) {
         let lang = self.lang.clone();
-        let ask = |(_, p): &(PathBuf, Found)| {
+        let mut lines = Vec::new();
+        for (_, p) in packs.iter().filter(|(_, p)| Some(p.game) != chosen) {
             let what = lang.format("packs.other_game", &[&p.game.title(), &chosen.map_or("", Game::title)]);
-            format!("{what} {}", lang.format("packs.ask", &[&p.count, &p.game.title()]))
+            lines.push(format!("{what} {}", lang.format("packs.ask", &[&p.count, &p.game.title()])));
+        }
+        let have: Vec<&str> = packs.iter().flat_map(|(_, p)| &p.have).map(String::as_str).collect();
+        let is_plain = have.is_empty();
+        if !is_plain {
+            lines.push(lang.format("packs.have", &[&few(&have)]));
+        }
+        let (title, text) = (lang.get("packs.title"), lines.join("\n"));
+        let go = move |s: &mut Self, replace| {
+            packs.iter().for_each(|(file, p)| s.engine.import_pack(file, p.game, replace));
         };
-        let text = packs.iter().map(ask).collect::<Vec<_>>().join("\n");
-        self.confirm(lang.get("packs.title"), text, lang.get("packs.import"), move |s| {
-            packs.iter().for_each(|(file, p)| s.engine.import_pack(file, p.game));
-        });
+        if is_plain {
+            self.confirm(title, text, lang.get("packs.import"), move |s| go(s, false));
+        } else {
+            self.ask(Dialog::There {
+                title: title.into(),
+                text,
+                keep: "common.skip",
+                replace: "common.overwrite",
+                action: Some(Box::new(go)),
+            });
+        }
     }
 
     /// Where a mod goes: to what it was dropped on, the category in view, the

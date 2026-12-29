@@ -15,10 +15,10 @@ use crate::fsx;
 pub const FILE: &str = "mod.json";
 
 /// Fields the manager uses. The cleanup tool removes all others.
-pub const KNOWN_FIELDS: [&str; 20] = [
+pub const KNOWN_FIELDS: [&str; 22] = [
     "author", "url", "version", "name", "character", "dateChecked", "dateUpdated", "dateAdded", "gbChangeDate",
     "isNSFW", "modBroken", "statusKeeperSync", "syncMethod", "namespaces", "hotkeys", "defaultHotkeys",
-    "favoriteHotkeys", "tags", "note", "gbFiles",
+    "favoriteHotkeys", "tags", "note", "gbFiles", "gbGone", "dateUsed",
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -90,6 +90,19 @@ impl ModJson {
     /// GameBanana changed the mod after this copy was installed.
     pub fn has_update(&self) -> bool {
         matches!((self.date("gbChangeDate"), self.date("dateUpdated")), (Some(gb), Some(have)) if gb > have)
+    }
+
+    /// Its page on GameBanana was removed or hidden, as the last check found.
+    pub fn is_gone(&self) -> bool {
+        self.flag("gbGone") && crate::gamebanana::parse_url(self.text("url")).is_some()
+    }
+
+    pub fn set_gone(&mut self, gone: bool) {
+        if gone {
+            self.set("gbGone", true);
+        } else {
+            self.map.remove("gbGone");
+        }
     }
 
     /// On unless it was switched off.

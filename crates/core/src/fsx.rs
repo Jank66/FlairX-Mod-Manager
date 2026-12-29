@@ -180,8 +180,17 @@ pub fn move_in(work: &Path, target: &Path) -> Result<()> {
 
 /// Like [`swap_in`], but the old content goes to the recycle bin.
 pub fn replace_with_copy(source: &Path, target: &Path) -> Result<()> {
+    recycle_and(target, |stage| copy_tree(source, stage))
+}
+
+/// Like [`move_in`], but the old content goes to the recycle bin.
+pub fn replace_with(work: &Path, target: &Path) -> Result<()> {
+    recycle_and(target, |stage| fs::rename(work, stage).or_else(|_| move_tree(work, stage)))
+}
+
+fn recycle_and(target: &Path, fill: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     let stage = aside(target, "stage")?;
-    let result = copy_tree(source, &stage).and_then(|()| {
+    let result = fill(&stage).and_then(|()| {
         if target.is_dir() {
             crate::platform::trash(target)?;
         }

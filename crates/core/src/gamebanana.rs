@@ -155,6 +155,12 @@ pub struct Entry {
     pub files: Option<Vec<File>>,
     #[serde(rename = "_aPreviewMedia")]
     media: Value,
+    #[serde(rename = "_bIsTrashed", deserialize_with = "or_default")]
+    trashed: bool,
+    #[serde(rename = "_bIsWithheld", deserialize_with = "or_default")]
+    withheld: bool,
+    #[serde(rename = "_bIsPrivate", deserialize_with = "or_default")]
+    private: bool,
     #[serde(rename = "_bIsNsfw", deserialize_with = "or_default")]
     nsfw: bool,
     #[serde(rename = "_bHasContentRatings", deserialize_with = "or_default")]
@@ -640,10 +646,17 @@ pub fn parse_url(url: &str) -> Option<(String, u64)> {
     Some((format!("{first}{}", kind.get(1..)?), id))
 }
 
-/// Author, version and dates, for the check of installed mods.
-pub fn metadata(url: &str) -> Result<Entry> {
+/// Author, version and dates, for the check of installed mods. `None` if the
+/// page is there for nobody else any more: the service answers for a mod that
+/// was removed as for any other, only with nothing in it.
+pub fn metadata(url: &str) -> Result<Option<Entry>> {
     let (kind, id) = parse_url(url).ok_or_else(|| Error::msg("not a GameBanana address"))?;
-    net::json(&format!("{API}/{kind}/{id}?_csvProperties=_aSubmitter,_sVersion,_tsDateAdded,_tsDateUpdated"))
+    let what = "_aSubmitter,_sVersion,_tsDateAdded,_tsDateUpdated,_bIsTrashed,_bIsWithheld,_bIsPrivate";
+    match net::json::<Entry>(&format!("{API}/{kind}/{id}?_csvProperties={what}")) {
+        Ok(e) => Ok(Some(e).filter(|e| !(e.trashed || e.withheld || e.private))),
+        Err(Error::Gone(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Addresses of the full size screenshots.

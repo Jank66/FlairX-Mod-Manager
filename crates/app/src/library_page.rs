@@ -7,7 +7,6 @@ use flairx_core::library::{Category, Mod, Sort, View};
 use flairx_core::modjson::web_address;
 use flairx_core::settings::CategoryList;
 use rust_glass::accessibility::Role;
-use rust_glass::input::Key;
 use rust_glass::prelude::*;
 use rust_glass::widgets::popup::tooltip;
 
@@ -16,6 +15,7 @@ use crate::bar::BELOW;
 use crate::browse::{Browser, size};
 use crate::components::{self as c, Options, Picture, TileView};
 use crate::design::{self, CORNER, GAP};
+use crate::dialogs::Dialog;
 use crate::drop::{Target, pick_up};
 use crate::rail::PLACES;
 use crate::shell::{Page, Shell, gb_id};
@@ -31,7 +31,7 @@ pub enum Layout {
 /// Smallest and largest width of a tile.
 const SIZES: (i32, i32) = (120, 320);
 
-const SORTS: [(Sort, &str, &str); 11] = [
+const SORTS: [(Sort, &str, &str); 12] = [
     (Sort::NameAz, "library.sort_by_name", "library.sort_az"),
     (Sort::NameZa, "library.sort_by_name", "library.sort_za"),
     (Sort::CategoryAz, "library.sort_by_category", "library.sort_az"),
@@ -41,6 +41,7 @@ const SORTS: [(Sort, &str, &str); 11] = [
     (Sort::UpdatedNewest, "library.sort_by_last_updated", "library.sort_newest"),
     (Sort::UpdatedOldest, "library.sort_by_last_updated", "library.sort_oldest"),
     (Sort::Largest, "library.sort_size", ""),
+    (Sort::LongestUnused, "library.sort_unused", ""),
     (Sort::ActiveFirst, "library.sort_active", ""),
     (Sort::InactiveFirst, "library.sort_inactive", ""),
 ];
@@ -49,13 +50,18 @@ const SORTS: [(Sort, &str, &str); 11] = [
 #[derive(Clone, Copy)]
 enum Add {
     Mod,
+    Import,
     Category,
     Folder,
 }
 
-/// The plus offers the first two; the menu between the tiles has all.
-const ADD: [(Add, Icon, &str, Color); 3] = [
-    (Add::Mod, Icon::Import, "library.add_mod", design::GET),
+/// The id of the plus, to know whether it is split.
+pub const ADD_BUTTON: &str = "the plus";
+
+/// The plus offers the first three; the menu between the tiles has all.
+const ADD: [(Add, Icon, &str, Color); 4] = [
+    (Add::Mod, Icon::Archive, "library.add_mod", design::GET),
+    (Add::Import, Icon::Import, "import.title", design::OPEN),
     (Add::Category, Icon::Layers, "categories.new", design::NEW),
     (Add::Folder, Icon::Folder, "library.open_mods_folder", design::GO),
 ];
@@ -123,10 +129,7 @@ impl Shell {
             let field = TextEdit::new(&mut self.search).hint(lang.get("common.search")).search().width(search);
             let edited = ui.add(field);
             self.find = Some(edited.id);
-            let enter = edited.focused && ui.ctx.input.key(Key::Enter);
-            if self.settings.dynamic_mod_search_enabled || enter || self.search.is_empty() {
-                self.apply_search();
-            }
+            self.apply_search();
             self.options(ui, options);
         });
     }
@@ -279,6 +282,9 @@ impl Shell {
         if m.outdated {
             marks.push((Icon::Download, design::WARN));
         }
+        if m.gone {
+            marks.push((Icon::Globe, Color::hex(0x6B7280)));
+        }
         if m.broken {
             marks.push((Icon::Warning, design::BAD));
         }
@@ -290,12 +296,15 @@ impl Shell {
             (Icon::Folder, lang.get("common.open_folder"), Some(design::OPEN)),
             (Icon::Download, lang.get("library.quick_update"), Some(design::GET)),
         ];
+        // What the order is about.
+        let since = (self.sort == Sort::LongestUnused).then(|| m.touched()).flatten();
+        let since = since.map(|d| d.format("%Y-%m-%d").to_string());
         let view = TileView {
             picture,
             title: &m.name,
-            note: if show_category { &m.category } else { &m.author },
+            note: since.as_deref().unwrap_or(if show_category { &m.category } else { &m.author }),
             active: m.active,
-            favorite: Some(m.favorite),
+            favorite: Some((m.favorite, c::star_label(&lang, m.favorite))),
             selected: self.selection.has(m),
             marks,
             switch: Some(lang.get(if m.active { "common.deactivate" } else { "common.activate" })),
@@ -354,15 +363,16 @@ impl Shell {
     /// something, which rise from it.
     pub fn add_button(&mut self, ctx: &mut Context, r: Rect) {
         let lang = self.lang.clone();
-        let new = [ADD[0], ADD[1]];
+        let new = [ADD[0], ADD[1], ADD[2]];
         let labels = new.map(|(_, _, key, _)| lang.get(key));
         let items = new.map(|(_, icon, _, color)| (icon, color));
         let size = r.width();
         let r = Rect { min: vec2(r.min.x, r.max.y - size * (1.0 + 1.23 * new.len() as f32)), max: r.max };
-        let layer = ctx.layer(Id::new("add"), Order::Bar);
+        let layer = ctx.layer(Id::new("add"), Order::Dock);
         let mut ui = Ui::new(ctx, layer, Id::new("add"), r);
         ui.clip = Rect::EVERYTHING;
-        if let Some(i) = SplitButton::new(Icon::Plus, &items).labels(&labels).size(size).upward().show(&mut ui) {
+        let plus = SplitButton::new(Icon::Plus, &items).labels(&labels).size(size).upward().id(Id::new(ADD_BUTTON));
+        if let Some(i) = plus.show(&mut ui) {
             self.add(new[i].0);
         }
     }
@@ -381,6 +391,7 @@ impl Shell {
         let lang = self.lang.clone();
         match what {
             Add::Mod => self.system.pick(Pick::Mods),
+            Add::Import => self.ask(Dialog::Import),
             Add::Category => self.prompt(lang.get("categories.new"), "", |s, name| {
                 s.engine.report(s.engine.create_category(&name));
             }),
@@ -514,7 +525,7 @@ impl Shell {
                     picture,
                     title: &cat.name,
                     note: &note,
-                    favorite: Some(cat.favorite),
+                    favorite: Some((cat.favorite, c::star_label(&lang, cat.favorite))),
                     marks: if pin { vec![(Icon::Pin, Color::black(0.5))] } else { vec![] },
                     drops: &drops,
                     ..Default::default()

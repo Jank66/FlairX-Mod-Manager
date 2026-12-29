@@ -20,13 +20,14 @@ use crate::drop::{Dragged, Target};
 use crate::shell::{Page, Shell};
 
 /// The places above the categories.
-pub const PLACES: [(View, Icon, &str); 8] = [
+pub const PLACES: [(View, Icon, &str); 9] = [
     (View::All, Icon::Grid, "common.all_mods"),
     (View::Categories, Icon::Layers, "categories.all"),
     (View::Active, Icon::Power, "library.active_mods"),
     (View::Favorites, Icon::Star, "common.favorites"),
     (View::Outdated, Icon::Download, "library.outdated_mods"),
     (View::Broken, Icon::Warning, "library.broken_mods"),
+    (View::Gone, Icon::Globe, "library.gone_mods"),
     (View::NoPreview, Icon::Photo, "library.no_previews"),
     (View::Duplicates, Icon::Copy, "library.duplicates"),
 ];
@@ -270,6 +271,7 @@ impl Shell {
                 let takes = dragged.as_ref().is_some_and(|d| d.category != cat.name) && ui.ctx.drag_over::<Dragged>(place);
                 let (row, star) = Row::new(Lead::Picture(icon), &cat.name)
                     .count(cat.count)
+                    .active(cat.active)
                     .selected(LIST, on)
                     .star(cat.favorite)
                     .takes(lang.get("categories.move_here"), takes)

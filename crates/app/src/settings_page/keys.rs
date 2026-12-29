@@ -1,4 +1,4 @@
-//! Shortcuts, the overlay and the buttons of the controller.
+//! Shortcuts of the library, the overlay and the buttons of the controller.
 
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use rust_glass::prelude::*;
 
 use super::{restore, segments};
 use crate::components::{self as c, block, setting, switch};
+use crate::design;
 use crate::overlay_host::Order;
 use crate::shell::{Shell, pressed};
 use crate::system::PadRecorder;
@@ -99,7 +100,6 @@ impl Shell {
                 }
             });
         });
-        block(ui, l.get("common.overlay"), |ui| self.overlay_keys(ui, s, l));
     }
 
     fn overlay_keys(&mut self, ui: &mut Ui, s: &mut Settings, l: &Lang) {
@@ -156,6 +156,9 @@ impl Shell {
             if on && cfg!(windows) && ui.add(Button::new(l.get("keys.controller_test"))).clicked() {
                 self.system.shake_pad();
             }
+            let r = ui.allocate(Vec2::splat(30.0));
+            let (icon, color) = if on { (Icon::PadOn, design::GOOD) } else { (Icon::PadOff, ui.surface.secondary_color()) };
+            ui.painter().icon(r.center(), r.width(), icon, color);
         });
         // Nothing tells of a controller that comes or goes.
         ui.ctx.request_repaint_after(Duration::from_secs(1));
@@ -247,8 +250,8 @@ mod tests {
     #[test]
     fn finds_what_is_taken() {
         let mut s = Settings::default();
-        assert_eq!(taken(&mut s, Kind::Key, LIBRARY[0].0, "ctrl+s"), Some(LIBRARY[1].0));
-        assert_eq!(taken(&mut s, Kind::Key, LIBRARY[1].0, "Ctrl+S"), None);
+        assert_eq!(taken(&mut s, Kind::Key, LIBRARY[0].0, "ctrl+shift+m"), Some(LIBRARY[1].0));
+        assert_eq!(taken(&mut s, Kind::Key, LIBRARY[1].0, "Ctrl+Shift+M"), None);
         assert_eq!(taken(&mut s, Kind::Pad, COMBO.0, "XB RB"), Some(BUTTONS[4].0));
         assert_eq!(taken(&mut s, Kind::Pad, BUTTONS[0].0, "XB LT"), Some(BUTTONS[3].0));
         assert_eq!(taken(&mut s, Kind::Pad, BUTTONS[0].0, ""), None);

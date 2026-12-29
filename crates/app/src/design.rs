@@ -185,6 +185,17 @@ pub fn is_dark(theme: &str, system_dark: bool) -> bool {
     }
 }
 
+/// What the pointer leaves behind. Not in the overlay, which lies on a game.
+pub fn trail(name: &str) -> rust_glass::Trail {
+    use rust_glass::Trail;
+    match name {
+        "Lcd" => Trail::Lcd,
+        "Heat" => Trail::Heat,
+        "Wind" => Trail::Wind,
+        _ => Trail::None,
+    }
+}
+
 pub fn apply(ctx: &mut Context, s: &Settings, dark: bool) {
     let accent = crate::accent::color(ctx);
     let t = &mut ctx.theme;
@@ -195,6 +206,7 @@ pub fn apply(ctx: &mut Context, s: &Settings, dark: bool) {
     t.adaptive = false;
     t.glass_tint = 0.5;
     t.reduce_motion = s.reduce_motion;
+    t.hands = s.hand_cursor;
     t.increase_contrast = s.increase_contrast;
     t.regular = KEY;
     t.clear = KEY;

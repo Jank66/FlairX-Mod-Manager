@@ -1,5 +1,6 @@
 //! Appearance and accessibility settings shared by every widget.
 
+use crate::Trail;
 use crate::color::Color;
 use crate::material::Material;
 use crate::platform::{ButtonOrder, Idiom, Platform};
@@ -29,6 +30,11 @@ pub struct Theme {
     pub reduce_transparency: bool,
     /// Nothing moves: all is in its place at once.
     pub reduce_motion: bool,
+    /// The picture bends where the pointer went. Not with `reduce_motion`.
+    pub trail: Trail,
+    /// The mouse pointer is a hand over what can be clicked or dragged, drawn
+    /// by us, and the arrow is one of the same kind.
+    pub hands: bool,
     /// Strengthens outlines and edges.
     pub increase_contrast: bool,
 
@@ -123,6 +129,8 @@ impl Default for Theme {
             max_corner: None,
             reduce_transparency: false,
             reduce_motion: false,
+            trail: Trail::None,
+            hands: false,
             increase_contrast: false,
             platform: Platform::current(),
             idiom: Idiom::current(),

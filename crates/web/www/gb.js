@@ -311,6 +311,7 @@ async function gbForm(from, copy) {
     Object.assign(body, has ? { copy: which.value, clean: clean.input.checked, backup: zip.input.checked } : { name: name.value, category: group.value });
     try {
       await busy(ask("/api/gb/install", body));
+      cropMine = Date.now();
       uncover();
       toast(`${texts.gb_queued}: ${e.name}`);
     } catch (err) {

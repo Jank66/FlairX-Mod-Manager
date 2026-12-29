@@ -119,19 +119,19 @@ impl Engine {
     /// Installs an archive or a folder from this computer, switched off. A
     /// pack has categories of its own.
     pub fn install_local(&self, source: &Path, category: &str) {
-        self.install_local_in(self.place(), source, category);
+        self.install_local_in(self.place(), source, category, false);
     }
 
-    pub(super) fn install_local_in(&self, place: super::Place, source: &Path, category: &str) {
+    pub(super) fn install_local_in(&self, place: super::Place, source: &Path, category: &str, replace: bool) {
         let of = place.as_ref().ok().map(|(game, _)| *game);
         let (source, category) = (source.to_path_buf(), category.to_owned());
-        let task = Task::Local { source: source.clone(), category: category.clone() };
+        let task = Task::Local { source: source.clone(), category: category.clone(), replace };
         let key = format!("local:{}", source.display());
         let id = self.job_in(place, &fsx::name_of(&source), &key, move |e, ctx, game, dir| {
             let new = match install::install_local(&source, &dir.join(&category), &e.0.paths, ctx)? {
                 install::Local::Mod(new) => new,
                 install::Local::Pack { pack, root, _work } => {
-                    return e.take_pack(&pack, &root, _work.is_none(), game, dir, ctx);
+                    return e.take_pack(&pack, &root, (_work.is_none(), replace), game, dir, ctx);
                 }
             };
             e.reload();

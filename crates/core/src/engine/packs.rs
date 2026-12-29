@@ -11,6 +11,8 @@ const PACKS: u64 = u64::MAX - 1;
 pub struct Found {
     pub game: Game,
     pub count: usize,
+    /// The names of those that are here already.
+    pub have: Vec<String>,
 }
 
 impl Engine {
@@ -38,12 +40,24 @@ impl Engine {
     /// cannot be used.
     pub fn find_pack(&self, source: &Path) -> Result<Option<Found>> {
         let Some(pack) = pack::peek(source) else { return Ok(None) };
-        Ok(Some(Found { game: self.game_of(&pack)?, count: pack.mods.len() }))
+        let game = self.game_of(&pack)?;
+        let dir = self.dir_of(game)?.1;
+        let category = self.categories_in(game, &dir);
+        let have = pack.mods.iter().filter(|m| pack::find(&dir.join(category(&m.category)), &m.name, &m.url).is_some());
+        Ok(Some(Found { game, count: pack.mods.len(), have: have.map(|m| m.name.clone()).collect() }))
     }
 
-    /// Imports a pack into the library of its game, chosen or not.
-    pub fn import_pack(&self, source: &Path, game: Game) {
-        self.install_local_in(self.dir_of(game).map_err(|e| self.explain(&e)), source, "");
+    /// Imports a pack into the library of its game, chosen or not. `replace`:
+    /// mods that are there already go to the recycle bin, or else they stay.
+    pub fn import_pack(&self, source: &Path, game: Game, replace: bool) {
+        self.install_local_in(self.dir_of(game).map_err(|e| self.explain(&e)), source, "", replace);
+    }
+
+    /// What a category of a pack is called in the library in `dir`.
+    fn categories_in(&self, game: Game, dir: &Path) -> impl Fn(&str) -> String {
+        let aliases = importer::load_aliases(&self.0.paths, game, dir);
+        let have: Vec<String> = fsx::subdirs(dir).iter().map(|d| fsx::name_of(d)).collect();
+        move |name| importer::named(name, &have, &aliases).unwrap_or_else(|| fsx::sanitize(name, "Other"))
     }
 
     fn game_of(&self, pack: &Pack) -> Result<Game> {
@@ -54,7 +68,7 @@ impl Engine {
         &self,
         pack: &Pack,
         root: &Path,
-        copy: bool,
+        (copy, replace): (bool, bool),
         game: Game,
         dir: &Path,
         ctx: &JobCtx,
@@ -65,30 +79,29 @@ impl Engine {
             // Only behind a password, or the user would have been asked.
             return Err(Error::msg(l.format("packs.other_game", &[&theirs.title(), &game.title()])));
         }
-        let aliases = importer::load_aliases(&self.0.paths, game, dir);
-        let named = |name: &str| {
-            let have: Vec<String> = fsx::subdirs(dir).iter().map(|d| fsx::name_of(d)).collect();
-            importer::named(name, &have, &aliases)
-        };
-        let done = pack::take(pack, root, dir, named, copy, ctx);
+        let done = pack::take(pack, root, dir, self.categories_in(game, dir), copy, replace, ctx);
         // What was done before a cancel is there as well.
         self.reload();
         let done = done?;
         let o = self.image_options();
-        for m in done.new.iter().filter(|m| !library::previews(m).is_empty() && !images::is_mod_done(m, o.format)) {
+        let put: Vec<&PathBuf> = done.new.iter().chain(&done.replaced).collect();
+        for m in put.iter().filter(|m| !library::previews(m).is_empty() && !images::is_mod_done(m, o.format)) {
             // The tiles were made by the one who packed it: nothing to ask.
             if let Err(e) = images::process_mod(m, &o, None) {
                 log::warn!("{}: {e}", m.display());
             }
         }
         self.reload();
-        if !done.had.is_empty() {
-            self.notify(NoticeKind::Info, l.format("packs.had", &[&done.had.join(", ")]));
+        if done.replaced.iter().any(|m| !library::is_disabled(&fsx::name_of(m))) {
+            self.mods_changed();
         }
-        if done.new.is_empty() && done.failed.is_empty() {
+        if !done.had.is_empty() {
+            self.notify(NoticeKind::Info, l.format("packs.had", &[&crate::lang::few(&done.had)]));
+        }
+        if put.is_empty() && done.failed.is_empty() {
             return Ok(String::new());
         }
-        Ok(self.sum_up(ctx, l.format("packs.imported", &[&done.new.len(), &game.title()]), done.failed))
+        Ok(self.sum_up(ctx, l.format("packs.imported", &[&put.len(), &game.title()]), done.failed))
     }
 }
 
@@ -144,18 +157,36 @@ mod tests {
         let left = std::fs::read_dir(t.path()).unwrap().flatten().filter(|f| f.file_name().to_string_lossy().contains("tmp"));
         assert_eq!(left.count() + fsx::subdirs(&t.path().join("Settings/Temp")).len(), 0);
 
+        // Off in the archive, also the one that is on here.
+        let out = t.path().join("by hand");
+        crate::archive::extract(&file, &out, None, &mut |_| Ok(())).unwrap();
+        let mut names: Vec<String> = fsx::mod_dirs(&out).iter().map(|d| fsx::name_of(d)).collect();
+        names.sort();
+        assert_eq!(names, ["DISABLED_Casual", "DISABLED_Leaf @a", "DISABLED_Red"]);
+
         // The same mods are here already.
         let found = e.find_pack(&file).unwrap().unwrap();
         assert_eq!((found.game, found.count), (Game::Genshin, 3));
-        e.import_pack(&file, found.game);
+        e.import_pack(&file, found.game, false);
         let said = end(&e);
         assert!(matches!(&said[..], [(NoticeKind::Info, s)] if s.contains("Casual") && s.contains("Leaf @a")), "{said:?}");
+
+        // Or they give way, and one that is on stays on.
+        assert_eq!((found.have.len(), from.join("Raiden/Red").is_dir()), (3, true));
+        std::fs::write(from.join("Raiden/Red/mine.txt"), "").unwrap();
+        e.import_pack(&file, found.game, true);
+        let said = end(&e);
+        assert!(matches!(&said[..], [(NoticeKind::Success, s)] if s.contains("mods: 3")), "{said:?}");
+        let red = from.join("Raiden/Red");
+        assert!(red.join("mod.json").is_file() && !red.join("mine.txt").exists());
+        assert_eq!(fsx::mod_dirs(&from).len(), 3);
 
         // Another game is shown: they come to theirs, and that one stays.
         std::fs::remove_dir_all(&from).unwrap();
         put(&from.join("Raiden/DISABLED_Casual"), &format!("{PAGE}9"));
+        assert!(e.find_pack(&file).unwrap().unwrap().have.is_empty(), "of that name, but from another page");
         e.set_game(Some(Game::Zzz));
-        e.import_pack(&file, found.game);
+        e.import_pack(&file, found.game, false);
         let said = end(&e);
         assert!(matches!(&said[..], [(NoticeKind::Success, s)] if s.contains("Genshin")), "{said:?}");
         assert_eq!((e.game(), e.library().mods.len()), (Some(Game::Zzz), 0));

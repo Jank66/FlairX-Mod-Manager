@@ -1,5 +1,6 @@
 //! Packs: several mods in one 7z, with a file that says what they are and for
-//! which game. In the archive they are `<category>/<mod>`, whether on or off.
+//! which game. In the archive they are `<category>/DISABLED_<mod>`, whether on
+//! or off: who unpacks it by hand into the mods has nothing switched on.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,9 @@ pub struct Pack {
 pub struct Entry {
     pub category: String,
     pub name: String,
+    /// Its page, to tell it from another one of that name.
+    #[serde(default)]
+    pub url: String,
 }
 
 impl Pack {
@@ -91,17 +95,21 @@ pub fn write(target: &Path, game: Game, mods: &[PathBuf], roots: &[PathBuf], ctx
         let dir = library::locate(dir).ok_or_else(|| Error::msg(format!("\"{}\" is gone", fsx::name_of(dir))))?;
         let category = dir.parent().map(fsx::name_of).unwrap_or_default();
         let name = library::clean_name(&fsx::name_of(&dir)).to_owned();
-        let to = stage.0.join(&category).join(&name);
+        let to = stage.0.join(&category).join(format!("{}{name}", library::DISABLED));
         if to.exists() {
             // On and off under the same name.
             return Err(Error::msg(format!("\"{category} / {name}\" is there twice")));
         }
         link_tree(&dir, &to, ctx)?;
-        pack.mods.push(Entry { category, name });
+        pack.mods.push(Entry { category, name, url: url_of(&dir) });
     }
     fsx::write_atomic(&stage.0.join(FILE), serde_json::to_string_pretty(&pack)?)?;
     archive::pack_folder(target, &OPTIONS, &stage.0, FILE, &mut |p| ctx.step(p))?;
     Ok(pack)
+}
+
+fn url_of(dir: &Path) -> String {
+    ModJson::load(dir).map(|j| j.text("url").to_owned()).unwrap_or_default()
 }
 
 fn link_tree(from: &Path, to: &Path, ctx: &JobCtx) -> Result<()> {
@@ -123,6 +131,7 @@ fn link_tree(from: &Path, to: &Path, ctx: &JobCtx) -> Result<()> {
 #[derive(Debug, Default)]
 pub struct Imported {
     pub new: Vec<PathBuf>,
+    pub replaced: Vec<PathBuf>,
     /// Were here before, and stay as they are.
     pub had: Vec<String>,
     pub failed: Vec<String>,
@@ -130,33 +139,42 @@ pub struct Imported {
 
 /// Puts the mods of a pack, unpacked in `root`, into the library `mods`,
 /// switched off. `category` gives the name a category has here. `copy`: the
-/// folder is of the user and stays.
+/// folder is of the user and stays. `replace`: mods that are here already give
+/// way, or else they are kept.
 pub fn take(
     pack: &Pack,
     root: &Path,
     mods: &Path,
-    category: impl Fn(&str) -> Option<String>,
+    category: impl Fn(&str) -> String,
     copy: bool,
+    replace: bool,
     ctx: &JobCtx,
 ) -> Result<Imported> {
     let mut done = Imported::default();
     for (i, m) in pack.mods.iter().enumerate() {
         ctx.check()?;
         ctx.report(format!("{} / {}", m.category, m.name), Some(0.8 + 0.2 * i as f32 / pack.mods.len() as f32));
-        let from = root.join(&m.category).join(&m.name);
+        let folder = |name: &str| root.join(&m.category).join(name);
+        // Or without the prefix, if somebody changed it.
+        let off = folder(&format!("{}{}", library::DISABLED, m.name));
+        let from = if off.is_dir() { off } else { folder(&m.name) };
         // The file is of somebody else: no way out of its folder.
         let valid = fsx::is_valid_name(&m.category) && fsx::is_valid_name(&m.name) && from.is_dir();
         if !valid {
             done.failed.push(m.name.clone());
             continue;
         }
-        let into = mods.join(category(&m.category).unwrap_or_else(|| fsx::sanitize(&m.category, "Other")));
-        if fsx::subdirs(&into).iter().any(|d| same(d, &from)) {
-            done.had.push(m.name.clone());
-            continue;
-        }
-        match install::put_new(&from, &into, &m.name, copy) {
-            Ok(dir) => done.new.push(dir),
+        let into = mods.join(category(&m.category));
+        let put = match find(&into, &m.name, &url_of(&from)) {
+            Some(_) if !replace => {
+                done.had.push(m.name.clone());
+                continue;
+            }
+            Some(old) => install::put_over(&from, &old, copy).map(|()| done.replaced.push(old)),
+            None => install::put_new(&from, &into, &m.name, copy).map(|dir| done.new.push(dir)),
+        };
+        match put {
+            Ok(()) => {}
             Err(e) => {
                 log::error!("{}: {e}", m.name);
                 done.failed.push(m.name.clone());
@@ -166,10 +184,13 @@ pub fn take(
     Ok(done)
 }
 
-/// The same name, and not from two pages.
-fn same(have: &Path, new: &Path) -> bool {
-    let name = |d: &Path| library::clean_name(&fsx::name_of(d)).to_owned();
-    let page = |d: &Path| gamebanana::parse_url(ModJson::load(d).ok()?.text("url"));
-    let differ = |(a, b)| a != b;
-    fsx::eq_ci(&name(have), &name(new)) && !page(have).zip(page(new)).is_some_and(differ)
+/// The mod in the folder of a category that is the same: it has the name, and
+/// is not from another page than `url`.
+pub fn find(category: &Path, name: &str, url: &str) -> Option<PathBuf> {
+    let page = gamebanana::parse_url(url);
+    fsx::subdirs(category).into_iter().find(|dir| {
+        let theirs = ModJson::load(dir).ok().and_then(|j| gamebanana::parse_url(j.text("url")));
+        let differ = page.as_ref().zip(theirs.as_ref()).is_some_and(|(a, b)| a != b);
+        fsx::eq_ci(library::clean_name(&fsx::name_of(dir)), name) && !differ
+    })
 }

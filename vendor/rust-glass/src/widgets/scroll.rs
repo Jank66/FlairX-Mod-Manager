@@ -302,6 +302,7 @@ impl<'a> ScrollArea<'a> {
         let h = self.height.unwrap_or_else(|| ui.available_height());
         let w = self.width.unwrap_or_else(|| ui.available_width());
         let mut s: State = ui.ctx.get(id);
+        let was = s.axes[1].offset.value;
         // Along a scrolling axis the area needs room for a row; across it,
         // what its content needed in the frame before.
         let row = |size: f32| size.min(44.0);
@@ -459,6 +460,9 @@ impl<'a> ScrollArea<'a> {
             shown[a] = (ax.offset.value * ui.ctx.pixels_per_point).round() / ui.ctx.pixels_per_point;
         }
         let off = [s.axes[0].offset.value, s.axes[1].offset.value];
+        if off[1] != was {
+            ui.ctx.scrolled = Some((view, off[1] - was));
+        }
 
         if self.refresh.is_some() && off[1] < -0.5 {
             self.spinner(ui, &s, view, -off[1] / trigger);

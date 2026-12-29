@@ -263,10 +263,24 @@ pub fn put_new(content: &Path, category: &Path, name: &str, copy: bool) -> Resul
     let target = new_folder(category, library::clean_name(name));
     let put = if copy { fsx::swap_in } else { fsx::move_in };
     put(content, &target)?;
-    if let Err(e) = crate::hotkeys::detect(&target) {
-        log::warn!("hotkeys of {name}: {e}");
-    }
+    find_hotkeys(&target);
     Ok(target)
+}
+
+/// Puts a mod in the place of the one in `target`, which goes to the recycle
+/// bin. It is on if that one was.
+pub fn put_over(content: &Path, target: &Path, copy: bool) -> Result<()> {
+    let _place = PLACE.lock();
+    let put = if copy { fsx::replace_with_copy } else { fsx::replace_with };
+    put(content, target)?;
+    find_hotkeys(target);
+    Ok(())
+}
+
+fn find_hotkeys(dir: &Path) {
+    if let Err(e) = crate::hotkeys::detect(dir) {
+        log::warn!("hotkeys of {}: {e}", fsx::name_of(dir));
+    }
 }
 
 /// What a folder or an archive turned out to be.
@@ -447,6 +461,7 @@ fn describe(r: &Request, work: &Path, old: Option<&Path>, only_pictures: bool) -
         json.set("dateUpdated", modjson::today());
         json.set("gbChangeDate", modjson::unix_date(r.updated).unwrap_or_else(|| "0000-00-00".into()));
         json.set("isNSFW", r.nsfw);
+        json.set_gone(false);
         json.set("gbFiles", r.files.iter().map(|f| f.name.clone()).collect::<Vec<_>>());
     }
     json.save(work)
@@ -498,10 +513,16 @@ pub fn fetch_metadata(mods: &Path, ctx: &JobCtx) -> Result<Summary> {
         }
         // The API is shared and free: stay polite.
         std::thread::sleep(Duration::from_millis(500));
-        let e = gamebanana::metadata(json.text("url"))?;
+        let found = gamebanana::metadata(json.text("url"))?;
         // Read again: the answer took its time.
         let Some(dir) = library::locate(dir) else { return Ok(false) };
         let mut json = ModJson::load(&dir)?;
+        json.set_gone(found.is_none());
+        let Some(e) = found else {
+            // What is known about it stays: nobody can tell us again.
+            json.save(&dir)?;
+            return Ok(true);
+        };
         if !e.author().is_empty() {
             json.set("author", e.author());
         }

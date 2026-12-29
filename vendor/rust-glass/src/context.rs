@@ -51,6 +51,10 @@ pub enum Order {
     Content,
     /// Floating bars: toolbars, tab bars and sidebars.
     Bar,
+    /// Content that comes out over the bars for a moment.
+    Raised,
+    /// Bars such content stays below: the tab bar.
+    Dock,
     /// Floating windows.
     Window,
     /// Alerts and sheets, which block everything below.
@@ -402,11 +406,15 @@ pub struct Context {
     repaint: bool,
     relayout: bool,
     light: Spring,
+    /// Where the pointer went, for [`Theme::trail`].
+    way: crate::trail::Way,
     tilt: Vec2,
     toasts: Vec<crate::widgets::toast::ToastState>,
     open_popups: HashSet<Id>,
     /// The frame of the last click, and what was clicked.
     last_click: Option<(u64, Rect)>,
+    /// The area that scrolled last in this frame, and how far down it went.
+    pub scrolled: Option<(Rect, f32)>,
     /// The last frame in which a popup was shown open.
     pub(crate) popup_frame: u64,
     access: Access,
@@ -516,10 +524,12 @@ impl Context {
             repaint: false,
             relayout: false,
             light: Spring::default(),
+            way: Default::default(),
             tilt: Vec2::ZERO,
             toasts: Vec::new(),
             open_popups: HashSet::new(),
             last_click: None,
+            scrolled: None,
             popup_frame: 0,
             access: Access::default(),
             drawn: Vec::new(),
@@ -561,6 +571,7 @@ impl Context {
         self.hidden = 0;
         self.ime_area = None;
         self.reveal_rect = None;
+        self.scrolled = None;
         self.input.begin(events, time);
         self.end_pan();
         if self.input.cancelled {
@@ -777,6 +788,9 @@ impl Context {
         d.time = self.time as f32;
         d.ppp = self.pixels_per_point;
         d.quality = self.quality;
+        let kind = if self.theme.reduce_motion { crate::Trail::None } else { self.theme.trail };
+        self.repaint |= self.way.step(kind, self.input.pointer, self.input.down, self.dt);
+        self.paint.data.warp = self.way.warp(kind, self.pixels_per_point, self.time);
         if self.input.pending() || self.text.needs_rebuild() {
             self.repaint = true;
         }

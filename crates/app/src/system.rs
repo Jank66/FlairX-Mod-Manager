@@ -92,7 +92,7 @@ fn export(e: &Engine, name: &str, file: PathBuf) {
     let Some(lost) = e.report(e.export_preset(name, &file)) else { return };
     let l = e.lang();
     if !lost.is_empty() {
-        e.notify(NoticeKind::Warning, l.format("presets.no_page", &[&lost.join(", ")]));
+        e.notify(NoticeKind::Warning, l.format("presets.no_page", &[&flairx_core::lang::few(&lost)]));
     }
     e.notify(NoticeKind::Success, l.format("presets.exported", &[&fsx::name_of(&file)]));
 }
@@ -102,7 +102,7 @@ fn switched(e: &Engine, done: &str, result: Result<Switched>) -> Option<String> 
     let result = e.report(result)?;
     let l = e.lang();
     if !result.failed.is_empty() {
-        e.notify(NoticeKind::Warning, l.format("errors.switch_failed", &[&result.failed.join(", ")]));
+        e.notify(NoticeKind::Warning, l.format("errors.switch_failed", &[&flairx_core::lang::few(&result.failed)]));
     }
     Some(l.format(done, &[&result.count]))
 }
@@ -543,6 +543,18 @@ impl System {
         let exe = std::env::current_exe().map_err(|e| flairx_core::Error::msg(e.to_string()))?;
         flairx_core::update::start_staged(&engine.paths().base, &exe)
     }
+}
+
+/// Switches to a preset and says how it went. False if nothing came of it.
+pub fn load_preset(e: &Engine, name: &str) -> bool {
+    let Some(failed) = e.report(e.apply_preset(name)) else { return false };
+    let l = e.lang();
+    if failed.is_empty() {
+        e.notify(NoticeKind::Success, l.get("presets.loaded"));
+    } else {
+        e.notify(NoticeKind::Warning, format!("{}: {}", l.get("presets.apply_failed"), flairx_core::lang::few(&failed)));
+    }
+    true
 }
 
 /// The shortcuts of the library and what they do.

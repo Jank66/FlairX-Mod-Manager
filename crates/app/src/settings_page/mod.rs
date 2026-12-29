@@ -44,12 +44,11 @@ pub enum Tab {
     Web,
     StatusKeeper,
     Backups,
-    Import,
     Log,
     Advanced,
 }
 
-pub const TABS: [(Tab, Icon, &str); 12] = [
+pub const TABS: [(Tab, Icon, &str); 11] = [
     (Tab::General, Icon::Sliders, "settings.tab_general"),
     (Tab::Library, Icon::Layers, "common.library"),
     (Tab::GameBanana, Icon::Globe, "common.gamebanana"),
@@ -59,7 +58,6 @@ pub const TABS: [(Tab, Icon, &str); 12] = [
     (Tab::Web, Icon::Phone, "panel.title"),
     (Tab::StatusKeeper, Icon::Refresh, "common.status_keeper"),
     (Tab::Backups, Icon::Archive, "backups.title"),
-    (Tab::Import, Icon::Import, "import.title"),
     (Tab::Log, Icon::List, "status_keeper.logs"),
     (Tab::Advanced, Icon::Wrench, "settings.tab_advanced"),
 ];
@@ -72,8 +70,6 @@ pub struct SettingsPage {
     pub recording: Option<Recording>,
     author: String,
     word: String,
-    alias: String,
-    alias_category: usize,
     /// What is typed above the categories to mark, while that menu is open.
     category_filter: String,
     picking: bool,
@@ -170,7 +166,6 @@ impl Shell {
             Tab::Web => self.web_tab(ui, &mut s, lang),
             Tab::StatusKeeper => self.status_tab(ui, &mut s, lang),
             Tab::Backups => self.backups_tab(ui, lang),
-            Tab::Import => self.import_tab(ui, &mut s, lang),
             Tab::Log => self.log_tab(ui, &mut s, lang),
             Tab::Advanced => self.advanced_tab(ui, lang),
         }
@@ -241,9 +236,9 @@ fn choice(ui: &mut Ui, l: &Lang, title: &str, about: &str, values: &[&str], pref
 }
 
 /// The same with all of them in sight.
-fn segments(ui: &mut Ui, l: &Lang, title: &str, values: [&str; 3], prefix: &str, value: &mut String) {
+fn segments<const N: usize>(ui: &mut Ui, l: &Lang, title: &str, values: [&str; N], prefix: &str, value: &mut String) {
     let keys = values.map(|v| text_of(prefix, v));
-    let names = [l.get(&keys[0]), l.get(&keys[1]), l.get(&keys[2])];
+    let names = keys.each_ref().map(|k| l.get(k));
     let mut at = values.iter().position(|v| v.eq_ignore_ascii_case(value)).unwrap_or(0);
     setting(ui, l.get(title), "", |ui| {
         if ui.add(Segmented::new(&mut at, &names).fit().width(300.0)).changed() {

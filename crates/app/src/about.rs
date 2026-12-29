@@ -41,13 +41,14 @@ const fn item(face: Face, name: &'static str, about: &'static str, color: Color)
     Item { face, name, about, color }
 }
 
-const ITEMS: [Item; 7] = [
+const ITEMS: [Item; 8] = [
     item(Face::Text("J"), "Jank8", "about.author", design::GO),
     item(Face::Icon(Icon::Drop), "rust-glass", "MIT / Apache-2.0", design::GET),
     item(Face::Text("D"), "Dyendless", "about.author", design::NEW),
     item(Face::Icon(Icon::Globe), "GitLab", "about.source", design::OPEN),
     item(Face::Text("X"), "XLXZ", "about.author", Color::hex(0x9A7BF0)),
     item(Face::Text("Aa"), "Noto Fonts", "SIL OFL", design::GOOD),
+    item(Face::Icon(Icon::PadOn), "Kenney", "Input Prompts, CC0", Color::hex(0xE58A3C)),
     item(Face::Icon(Icon::Play), "XXMI", "about.xxmi", design::BAD),
 ];
 

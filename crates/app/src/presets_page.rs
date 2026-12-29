@@ -13,7 +13,7 @@ use crate::library_page::under_page;
 use crate::bar::BELOW;
 use crate::components::{self as c, Lead, Options, ROW, Row};
 use crate::shell::Shell;
-use crate::system::Pick;
+use crate::system::{Pick, load_preset};
 
 const LIST: &str = "presets";
 
@@ -223,13 +223,7 @@ impl Shell {
     fn apply_preset(&self, name: &str) {
         let name = name.to_owned();
         self.spawn(move |e| {
-            let Some(failed) = e.report(e.apply_preset(&name)) else { return };
-            let l = e.lang();
-            if failed.is_empty() {
-                e.notify(NoticeKind::Success, l.get("presets.loaded"));
-            } else {
-                e.notify(NoticeKind::Warning, format!("{}: {}", l.get("presets.apply_failed"), failed.join(", ")));
-            }
+            load_preset(e, &name);
         });
     }
 }

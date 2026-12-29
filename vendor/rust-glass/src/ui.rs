@@ -54,6 +54,9 @@ pub struct Ui<'a> {
     pub layer: usize,
     /// Widgets are only drawn and only react inside this rectangle.
     pub clip: Rect,
+    /// Draws on this layer instead, inside this rectangle, while input stays
+    /// on [`Ui::layer`]: for something that rises over the bars around it.
+    pub lift: Option<(usize, Rect)>,
     /// Mask applied to everything drawn. 0 is none.
     pub mask: u32,
     /// Opacity of everything drawn, from 0 to 1.
@@ -229,6 +232,7 @@ impl<'a> Ui<'a> {
             ctx,
             layer,
             clip: Rect::EVERYTHING,
+            lift: None,
             mask: 0,
             opacity: 1.0,
             max_rect: max,
@@ -259,6 +263,7 @@ impl<'a> Ui<'a> {
         Ui {
             layer: self.layer,
             clip: self.clip,
+            lift: self.lift,
             mask: self.mask,
             opacity: self.opacity,
             max_rect: max,
@@ -639,7 +644,8 @@ impl<'a> Ui<'a> {
 
     /// Returns a painter on this `Ui`'s layer, with its clip, mask and opacity.
     pub fn painter(&mut self) -> Painter<'_> {
-        let (l, c, m, o) = (self.layer, self.clip, self.mask, self.opacity);
+        let (l, c) = self.lift.unwrap_or((self.layer, self.clip));
+        let (m, o) = (self.mask, self.opacity);
         let o = if self.enabled { o } else { o * 0.4 };
         let mut p = self.ctx.painter(l, c);
         p.mask = m;

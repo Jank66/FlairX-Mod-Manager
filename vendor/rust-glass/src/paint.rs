@@ -253,6 +253,21 @@ impl LayerList {
     }
 }
 
+/// How the finished picture is bent, as `warp.wgsl` reads it.
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+#[repr(C)]
+pub(crate) struct Warp {
+    pub kind: f32,
+    pub count: f32,
+    pub radius: f32,
+    pub ppp: f32,
+    /// Of the window; the renderer knows it.
+    pub size: [f32; 2],
+    pub time: f32,
+    pub pad: f32,
+    pub points: [[f32; 4]; crate::trail::SLOTS],
+}
+
 /// Flattened frame, consumed by the renderer.
 #[derive(Default)]
 pub(crate) struct DrawData {
@@ -268,6 +283,7 @@ pub(crate) struct DrawData {
     pub time: f32,
     pub ppp: f32,
     pub quality: crate::gpu::Quality,
+    pub warp: Option<Warp>,
 }
 
 /// Glass painted inside a [`GlassContainer`](crate::widgets::container::GlassContainer),
@@ -628,6 +644,23 @@ pub struct Tilt {
     pub light: f32,
 }
 
+impl Tilt {
+    /// The size of a card that leans like this and is `lift` times as large.
+    fn size(&self, lift: f32) -> f32 {
+        let a = self.at * self.lean;
+        (1.0 - 0.5 * (a.x.abs() + a.y.abs())) * lift
+    }
+
+    /// The area on the screen where `r` is seen, a part of the card at `card`
+    /// as [`Painter::add_card`] draws it. What can be clicked has to be there.
+    pub fn seen(&self, card: Rect, lift: f32, r: Rect) -> Rect {
+        let (c, half, a) = (card.center(), card.size() * 0.5, self.at * self.lean);
+        let card = Card { center: [c.x, c.y], half: [half.x, half.y], lean: [a.x, a.y], size: self.size(lift) };
+        let [x0, y0, x1, y1] = card.around([r.min.x, r.min.y, r.max.x, r.max.y]);
+        Rect { min: vec2(x0, y0), max: vec2(x1, y1) }
+    }
+}
+
 /// How the lean of a card is stored: as parts of one eighth.
 const CARD_LEAN: f32 = 8.0;
 
@@ -776,7 +809,7 @@ impl Painter<'_> {
         let part = |v: f32| ((v * CARD_LEAN).clamp(-1.0, 1.0) * 32767.0).round() as i16 as u16 as u32;
         if let Some(m) = self.paint.data.masks.last_mut() {
             m.lean = part(a.x) | part(a.y) << 16;
-            m.size = (1.0 - 0.5 * (a.x.abs() + a.y.abs())) * lift;
+            m.size = tilt.size(lift);
         }
         mask
     }
@@ -1318,6 +1351,7 @@ mod tests {
         let r = Rect::from_min_size(vec2(100.0, 50.0), vec2(200.0, 100.0));
         let tilt = Tilt { at: vec2(1.0, 0.0), lean: 0.1, light: 0.0 };
         let card = p.add_card(r, tilt, 1.0);
+        let seen = tilt.seen(r, 1.0, r);
         let mut inner = 0;
         p.with_mask(card, |p| inner = p.add_mask(r, 4.0, false, Feather::default()));
         let is = |mask, r| Card::of(&p.paint.data.masks, mask).unwrap().around(r);
@@ -1325,6 +1359,10 @@ mod tests {
         // The middle stays, the pressed side is smaller than the other one.
         assert!(x0 > 180.0 && x1 < 600.0 && 400.0 - x0 > x1 - 400.0, "{x0} {x1}");
         assert!((y0 + y1 - 400.0).abs() < 0.1 && y1 > 300.0);
+        // Two pixels are a point here.
+        for (point, pixel) in [(seen.min.x, x0), (seen.min.y, y0), (seen.max.x, x1), (seen.max.y, y1)] {
+            assert!((point * 2.0 - pixel).abs() < 0.1, "clicks are where it is drawn: {point} {pixel}");
+        }
         assert_eq!(is(inner, [200.0, 100.0, 600.0, 300.0]), [x0, y0, x1, y1], "also through other masks");
         let near = p.add_card(r, Tilt::default(), 1.1);
         let [x0, _, x1, _] = Card::of(&p.paint.data.masks, near).unwrap().around([200.0, 100.0, 600.0, 300.0]);

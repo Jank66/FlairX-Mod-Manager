@@ -189,11 +189,12 @@ const link = (to, inside, has = {}) => el("a", {
   }, ...has,
 }, inside);
 
-const NAV = ["all", "active", "favorites", "outdated", "broken", "presets", "queue", "gb"];
+const NAV = ["all", "active", "favorites", "outdated", "broken", "presets", "queue", "gb", "settings"];
 
 function drawSide() {
   const open = jobs.filter(isOpen).length;
-  const count = kind => ({ presets: state.presets.length || "", queue: open || "", gb: "" })[kind]
+  document.documentElement.classList.toggle("asks", !!(cropAsked || wanted));
+  const count = kind => ({ presets: state.presets.length || "", queue: open || "", gb: "", settings: "" })[kind]
     ?? state.mods.filter(PLACES[kind].fits).length;
   // Nobody looks for what is broken where nothing is.
   const shown = NAV.filter(k => !(k === "outdated" || k === "broken") || count(k) || place.kind === k);
@@ -209,7 +210,7 @@ function drawSide() {
   $("side-scroll").scrollTop = at;
 
   $("bottom").replaceChildren(...["all", "gb", "presets", "queue"].map(k => {
-    const own = place.kind === k || k === "all" && !["gb", "presets", "queue"].includes(place.kind);
+    const own = place.kind === k || k === "all" && !["gb", "presets", "queue", "settings"].includes(place.kind);
     const a = link({ kind: k }, [icon(PLACES[k].icon), el("span", {}, k === "all" ? texts.library : k === "gb" ? "GameBanana" : texts[k]), k === "queue" && open ? el("b", {}, String(open)) : ""], { className: "" });
     if (own) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     return a;
@@ -467,12 +468,15 @@ function fillInfo() {
   const top = info.scrollTop, focus = info.contains(document.activeElement) && document.activeElement.className;
   const facts = [m.author, more.version && `v${more.version.replace(/^v/i, "")}`, m.size && weight(m.size)].filter(Boolean).map(t => el("span", {}, t));
   info.replaceChildren(
-    el("header", {}, el("div", {}, el("h2", {}, m.name), link({ kind: "category", name: m.category }, m.category, { className: "dim" })), key("close", texts.close, uncover)),
+    el("header", {}, el("div", {}, el("h2", {}, m.name), link({ kind: "category", name: m.category }, m.category, { className: "dim" })), key("pencil", texts.edit, () => editSheet(m, more.note)), key("close", texts.close, uncover)),
     el("div", { className: "facts" }, facts, m.tags.map(t => link({ kind: "tag", name: t }, `#${t}`, { className: "" }))),
     more.note ? el("section", {}, el("h3", {}, texts.note), el("p", { className: "note" }, more.note)) : "",
     el("section", {}, el("h3", {}, texts.hotkeys), more.hotkeys.length
       ? el("div", { className: "keys" }, more.hotkeys.map(h => hotkey(m, h)))
       : el("p", { className: "dim" }, texts.no_hotkeys)),
+    el("section", {}, el("h3", {}, texts.gb_pictures), el("div", { className: "buttons" },
+      more.pictures.length ? el("button", { className: "with", onclick: () => pictureJob(m, "tiles") }, icon("crop"), texts.tiles_again) : "",
+      m.gb ? el("button", { className: "with", onclick: () => more.pictures.length ? picturesSheet(m) : pictureJob(m, "add") }, icon("photo"), texts.gb_get_pictures) : "")),
     m.gb ? el("div", { className: "buttons" }, el("button", { onclick: () => openGb(m.gb) }, texts.gb_details),
       m.outdated ? el("button", { className: "main", onclick: () => gbForm(m.gb, m.id) }, texts.gb_renew) : "") : "",
     more.url && !m.gb ? el("a", { className: "button", href: more.url, target: "_blank", rel: "noopener noreferrer" }, icon("out"), texts.open_page) : "",
@@ -517,6 +521,7 @@ const PLACES = {
   presets: { icon: "layers", draw: drawPresets },
   queue: { icon: "list", draw: drawQueue },
   gb: { icon: "globe", draw: drawGb },
+  settings: { icon: "gear", draw: drawOptions },
 };
 
 /** Every word, anywhere in the library. Those with # are tags. */
@@ -554,6 +559,8 @@ function drawGroups(to) {
   }));
 }
 
+/** The field stays the same element, as the one above the categories. */
+let presetName;
 function drawPresets(to) {
   to.className = "cards";
   $("count").textContent = state.presets.length || "";
@@ -563,9 +570,17 @@ function drawPresets(to) {
     return el("article", { className: `card pane${p.on ? " on" : ""}` },
       el("div", { className: "fan" }, pictures.map(m => el("img", { src: tilePicture(m), alt: "", title: m.name, loading: "lazy" }))),
       el("div", { className: "line" }, el("div", {}, el("b", {}, p.name), el("small", { className: "dim" }, format(texts.mods, p.mods.length))),
+        p.on ? "" : key("save", texts.overwrite, () => question(p.name, format(texts.preset_over, p.name), texts.overwrite, () => savePreset(p.name, true))),
         el("button", { className: p.on ? "" : "main", disabled: p.on, onclick: () => act("/api/preset", { name: p.name }, texts.done) }, p.on ? texts.in_effect : texts.apply)));
   });
-  to.replaceChildren(...(cards.length ? cards : [empty("layers", texts.no_presets)]));
+  presetName ??= el("input", { maxLength: 80, autocomplete: "off" });
+  presetName.placeholder = texts.new_preset;
+  presetName.setAttribute("aria-label", texts.new_preset);
+  const typing = document.activeElement === presetName;
+  const save = el("form", { className: "card pane save", onsubmit: async e => { e.preventDefault(); if (await savePreset(presetName.value)) presetName.value = ""; } },
+    el("b", {}, texts.save_preset), el("div", { className: "line" }, presetName, el("button", { className: "main" }, texts.save)));
+  to.replaceChildren(save, ...(cards.length ? cards : [empty("layers", texts.no_presets)]));
+  if (typing) presetName.focus({ preventScroll: true });
 }
 
 function drawQueue(to) {
@@ -573,15 +588,19 @@ function drawQueue(to) {
   $("count").textContent = jobs.filter(isOpen).length || "";
   const does = (j, what, name) => key(name, texts[what], () => act("/api/queue", { id: j.id, act: what }));
   const locked = wanted ? el("article", { className: "job pane line" }, el("div", {}, el("b", {}, texts.password), el("small", { className: "dim" }, wanted.file)), el("button", { className: "main", onclick: passwordSheet }, texts.continue)) : null;
+  const waiting = jobs.filter(j => j.state === "waits"), asks = j => cropAsked?.job === j.id;
   const rows = jobs.map(j => el("article", { className: "job pane" },
     el("div", { className: "line" },
-      el("div", {}, el("b", {}, j.title), el("small", { className: j.error ? "bad" : "dim" }, j.error || (j.state === "waits" ? texts.waits : j.detail))),
-      j.state === "runs" && j.progress !== null ? el("span", { className: "dim" }, `${j.progress}%`) : "",
+      el("div", {}, el("b", {}, j.title), el("small", { className: j.error ? "bad" : "dim" }, j.error || (j.state === "waits" ? texts.waits : asks(j) ? texts.asks : j.detail))),
+      asks(j) ? el("button", { className: "main", onclick: cropSheet }, texts.continue) : j.state === "runs" && j.progress !== null ? el("span", { className: "dim" }, `${j.progress}%`) : "",
+      j.state === "waits" && j.id !== waiting[0].id ? does(j, "first", "up") : "",
+      j.state === "waits" && j.joins ? does(j, "now", "play") : "",
       isOpen(j) && j.stops ? does(j, "stop", "close") : "",
       j.state === "failed" || j.state === "cancelled" ? does(j, "retry", "reload") : "",
       isOpen(j) ? "" : does(j, "remove", "close")),
     j.state === "runs" ? el("progress", { max: 100, "aria-label": j.title, ...(j.progress === null ? {} : { value: j.progress }) }) : ""));
   if (locked) rows.unshift(locked);
+  if (jobs.some(j => !isOpen(j))) rows.push(el("button", { className: "clear", onclick: () => act("/api/queue", { act: "clear" }) }, texts.clear_done));
   to.replaceChildren(...(rows.length ? rows : [empty("list", texts.queue_empty)]));
 }
 
@@ -668,7 +687,7 @@ async function follow() {
       const known = state ? state.revision : 0;
       const news = await ask(`/api/news?revision=${known}&jobs=${mark}`, null, own.signal);
       [jobs, mark] = [news.queue, news.jobs];
-      if (state) password(news.question);
+      if (state) { password(news.question); cropNews(news.crop); }
       if (!state || news.revision !== known) {
         const code = state?.code, first = !state, game = state?.game;
         const fresh = await ask("/api/state", null, own.signal);
@@ -679,7 +698,7 @@ async function follow() {
         $("app").hidden = false;
         if (!first && game !== state.game && isGb()) place = { kind: "gb", name: "" };
         draw(first || game !== state.game);
-        if (first) password(news.question);
+        if (first) { password(news.question); cropNews(news.crop); }
       } else {
         drawSide();
         if (place.kind === "queue" && !searching()) drawContent();

@@ -141,7 +141,13 @@ impl Detail {
         }
         saved.clone_from(field);
         let value = field.clone();
-        engine.report(engine.edit_mod(&self.path, |j| j.set(FIELDS[i], value)));
+        engine.report(engine.edit_mod(&self.path, |j| {
+            j.set(FIELDS[i], value);
+            if FIELDS[i] == "url" {
+                // Another page: the next check looks at it.
+                j.set_gone(false);
+            }
+        }));
     }
 
     fn commit_note(&mut self, engine: &Engine) {
@@ -215,6 +221,9 @@ enum After {
     /// Installs the mod again from GameBanana.
     Update(u64),
 }
+
+/// The id of the plus beside the small pictures.
+pub const ADD_PICTURES: &str = "add pictures";
 
 impl Shell {
     /// The page of the open mod, over the grid in `area`.
@@ -346,7 +355,7 @@ impl Shell {
             (Icon::Globe, lang.get("mod.open_url")),
             (Icon::Trash, lang.get("common.delete")),
         ];
-        if gb.is_some() && !m.outdated {
+        if gb.is_some() && !m.outdated && !m.gone {
             items.insert(2, (Icon::Download, lang.get("mod.update_mod")));
         }
         let mut after = None;
@@ -373,6 +382,9 @@ impl Shell {
             && ui.add(Button::new(lang.get("mod.update_mod")).icon(Icon::Download).width(w).prominent()).clicked()
         {
             after = Some(After::Update(id));
+        }
+        if m.gone {
+            ui.caption(lang.get("errors.mod_gone"));
         }
         after
     }
@@ -418,8 +430,8 @@ impl Shell {
         self.add_pictures(ui, row, m);
     }
 
-    /// The plus at the left end of the row. Its drops come out over the small
-    /// pictures.
+    /// The plus at the left end of the row. Its drops rise with their names, so
+    /// they leave the small pictures alone.
     fn add_pictures(&mut self, ui: &mut Ui, row: Rect, m: &Mod) {
         let lang = self.lang.clone();
         let mut items = vec![(Icon::Folder, design::OPEN), (Icon::Camera, design::NEW)];
@@ -428,8 +440,11 @@ impl Shell {
             items.push((Icon::Download, design::GET));
             labels.push(lang.get("mod.download_previews"));
         }
-        let place = Rect { min: vec2(row.min.x, row.center().y - stage::KEY * 0.5), max: row.max };
+        let home = row.center().y + stage::KEY * 0.5;
+        let high = stage::KEY * (1.0 + 1.23 * items.len() as f32);
+        let place = Rect { min: vec2(row.min.x, home - high), max: vec2(row.max.x, home) };
         let split = SplitButton::new(Icon::Plus, &items).labels(&labels).size(stage::KEY).material(design::DROP);
+        let split = split.upward().id(Id::new(ADD_PICTURES));
         match ui.in_rect("add", place, |ui| split.show(ui)) {
             Some(0) => self.system.pick(Pick::Pictures(m.path.clone())),
             Some(1) => self.engine.capture_into(&m.path),
@@ -549,11 +564,10 @@ impl Shell {
     fn hotkey_keys(&mut self, ui: &mut Ui, path: &Path, h: &HotkeyLine, recording: &mut Option<Recording>) {
         let lang = self.lang.clone();
         let star = Button::icon_only(Icon::Star).small().selected(h.star);
-        let about = if h.star { "mod.unfavorite_hotkey" } else { "mod.favorite_hotkey" };
         if c::key_button(ui, &h.key).on_hover_text(ui, lang.get("mod.edit_hotkey")).clicked {
             *recording = Some(Recording { id: h.id.clone(), keys: String::new(), pad: None });
         }
-        if ui.add(star).on_hover_text(ui, lang.get(about)).clicked {
+        if ui.add(star).on_hover_text(ui, c::star_label(&lang, h.star)).clicked {
             let (path, id, on) = (path.to_path_buf(), h.id.clone(), !h.star);
             self.spawn(move |e| e.report(e.star_hotkey(&path, &id, on)));
         }

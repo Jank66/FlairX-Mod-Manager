@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use bytemuck::{Pod, Zeroable};
 
 use crate::paint::{
-    Card, Cmd, DrawData, GShapeInst, GlassInst, IMAGE, ImageId, MaskInst, Pixels, RRECT, ShapeInst, TILTED,
+    Card, Cmd, DrawData, GShapeInst, GlassInst, IMAGE, ImageId, MaskInst, Pixels, RRECT, ShapeInst, TILTED, Warp,
 };
 use crate::text::{ATLAS_SIZE, SPRITE_ATLAS_SIZE, TextEngine};
 
@@ -1093,6 +1093,10 @@ pub struct Renderer {
     half_pipe: wgpu::RenderPipeline,
     blur_pipe: wgpu::RenderPipeline,
     present_pipe: wgpu::RenderPipeline,
+    /// The present copy along the way of the pointer.
+    warp_pipe: wgpu::RenderPipeline,
+    warp: wgpu::Buffer,
+    warp_group: wgpu::BindGroup,
     stats_pipe: wgpu::ComputePipeline,
     shape_layout: wgpu::BindGroupLayout,
     glass_layout: wgpu::BindGroupLayout,
@@ -1232,6 +1236,7 @@ impl Renderer {
         let image_layout = layout("image", &[texture(0, vf)]);
         let backdrop_layout = layout("backdrop", &[texture(0, fr)]);
         let blur_layout = layout("blur", &[texture(0, fr), sampler_entry(1, fr)]);
+        let warp_layout = layout("warp", &[uniform(0, fr, false)]);
         let stats_layout = layout(
             "stats",
             &[
@@ -1303,6 +1308,7 @@ impl Renderer {
         let shape_pl = pipe_layout(&[Some(&shape_layout), Some(&atlas_layout), Some(&image_layout)]);
         let glass_pl = pipe_layout(&[Some(&glass_layout), Some(&backdrop_layout)]);
         let blur_pl = pipe_layout(&[Some(&blur_layout)]);
+        let warp_pl = pipe_layout(&[Some(&blur_layout), Some(&warp_layout)]);
         let stats_pl = pipe_layout(&[Some(&stats_layout)]);
         // Compiling is most of the time until the first frame, so each has a
         // thread of its own.
@@ -1332,10 +1338,14 @@ impl Renderer {
                     cache: None,
                 })
             });
+            let warp = s.spawn(|| {
+                let m = module("warp", include_str!("warp.wgsl").into());
+                pipe("warp", &warp_pl, &m, ("vs", "fs"), TriangleList, output, None)
+            });
             let blur_mod = module("blur", include_str!("blur.wgsl").into());
             let blur = pipe("blur", &blur_pl, &blur_mod, ("vs", "fs"), TriangleList, scene_format, None);
             let present = pipe("present", &blur_pl, &blur_mod, ("vs", "present"), TriangleList, output, None);
-            (shape.join(), flat.join(), ring.join(), glass.join(), half.join(), blur, present, stats.join())
+            (shape.join(), flat.join(), ring.join(), glass.join(), half.join(), blur, present, warp.join(), stats.join())
         });
         let (
             Ok(shape_pipe),
@@ -1345,6 +1355,7 @@ impl Renderer {
             Ok(half_pipe),
             blur_pipe,
             present_pipe,
+            Ok(warp_pipe),
             Ok(stats_pipe),
         ) = made
         else {
@@ -1369,6 +1380,12 @@ impl Renderer {
         };
         use wgpu::BufferUsages as U;
         let globals = buffer("globals", std::mem::size_of::<Globals>() as u64, U::UNIFORM | U::COPY_DST);
+        let warp = buffer("warp", std::mem::size_of::<Warp>() as u64, U::UNIFORM | U::COPY_DST);
+        let warp_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("warp"),
+            layout: &warp_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: warp.as_entire_binding() }],
+        });
         let shapes = Growable::new(&device, "shapes", 2048 * std::mem::size_of::<ShapeInst>() as u64);
         let glasses = Growable::new(&device, "glasses", 128 * std::mem::size_of::<GlassInst>() as u64);
         let gshapes = Growable::new(&device, "gshapes", 256 * std::mem::size_of::<GShapeInst>() as u64);
@@ -1421,6 +1438,9 @@ impl Renderer {
             half_pipe,
             blur_pipe,
             present_pipe,
+            warp_pipe,
+            warp,
+            warp_group,
             stats_pipe,
             shape_layout,
             glass_layout,
@@ -2497,6 +2517,23 @@ impl Renderer {
             rp.set_pipeline(&self.present_pipe);
             rp.set_bind_group(0, &t.present_group, &[]);
             rp.draw(0..3, 0..1);
+            if let Some(warp) = &data.warp {
+                // Beyond this the ridge is lower than a color shows.
+                let r = warp.radius * 1.9;
+                let points = &warp.points[..warp.count as usize];
+                let around = points.iter().map(|p| Px { x0: p[0] - r, y0: p[1] - r, x1: p[0] + r, y1: p[1] + r });
+                let window = Px { x0: 0.0, y0: 0.0, x1: w as f32, y1: h as f32 };
+                let area = around.reduce(|a, b| a.union(&b)).unwrap_or(window).intersect(&window);
+                if !area.empty() {
+                    q.write_buffer(&self.warp, 0, bytemuck::bytes_of(&Warp { size: [w as f32, h as f32], ..*warp }));
+                    let (x, y) = (area.x0.floor() as u32, area.y0.floor() as u32);
+                    let (x1, y1) = ((area.x1.ceil() as u32).min(w), (area.y1.ceil() as u32).min(h));
+                    rp.set_scissor_rect(x, y, x1 - x, y1 - y);
+                    rp.set_pipeline(&self.warp_pipe);
+                    rp.set_bind_group(1, &self.warp_group, &[]);
+                    rp.draw(0..3, 0..1);
+                }
+            }
         }
 
         if let Some(tm) = time_this {

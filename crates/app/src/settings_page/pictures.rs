@@ -22,8 +22,13 @@ impl Shell {
         });
         block(ui, l.get("pictures.quality"), |ui| {
             let before = s.image_format();
-            let (title, about) = ("pictures.image_format", "pictures.image_format_about");
-            choice(ui, l, title, about, &["Classic", "WebP"], "", &mut s.image_format);
+            setting(ui, l.get("pictures.image_format"), l.get("pictures.image_format_about"), |ui| {
+                // The first one is called "Classic" in the file.
+                let mut at = usize::from(s.image_format.eq_ignore_ascii_case("webp"));
+                if ComboBox::new(&mut at, &["JPEG", "WebP"]).width(220.0).show(ui) {
+                    s.image_format = ["Classic", "WebP"][at].into();
+                }
+            });
             if s.image_format() != before {
                 self.confirm(l.get("pictures.convert_title"), l.get("pictures.convert_ask").into(), l.get("pictures.convert"), |s| {
                     s.engine.convert_pictures();

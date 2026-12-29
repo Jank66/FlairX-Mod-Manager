@@ -23,6 +23,7 @@ use crate::context::{Context, Cursor, HostCommand, Waker};
 use crate::geometry::{Rect, Vec2, vec2};
 pub use crate::gpu::{FrameStats, Quality};
 use crate::gpu::{Gpu, Renderer};
+use crate::hands::Hands;
 use crate::input::{Event, Key, Modifiers, Press};
 use crate::start::{Graphics, Ready, ms};
 
@@ -194,6 +195,16 @@ impl Default for Options {
     }
 }
 
+fn system_cursor(c: Cursor) -> CursorIcon {
+    match c {
+        Cursor::Default | Cursor::Grab => CursorIcon::Default,
+        Cursor::Pointer => CursorIcon::Pointer,
+        Cursor::Text => CursorIcon::Text,
+        Cursor::ResizeHorizontal => CursorIcon::EwResize,
+        Cursor::NotAllowed => CursorIcon::NotAllowed,
+    }
+}
+
 /// Events sent to the event loop from other threads.
 #[derive(Debug)]
 pub(crate) enum HostEvent {
@@ -259,6 +270,10 @@ struct Live {
     /// How often in a row a new device could not be made.
     failed: u32,
     cursor: Cursor,
+    /// Made when the theme wants them, for this scale.
+    hands: Option<Hands>,
+    /// The closed one is shown.
+    holds: bool,
     access: accesskit_winit::Adapter,
     /// The pointer is over this edge of a window without a frame.
     edge: Option<ResizeDirection>,
@@ -400,6 +415,8 @@ struct Host<A: App> {
     peaks: Peaks,
     trace: Option<Trace>,
     window_dark: Option<bool>,
+    /// The system did not take our mouse pointers.
+    no_hands: bool,
     /// The window moved since its place was noted, to here.
     moved: Option<(i32, i32)>,
     /// The minimum size last given to the window, from the content.
@@ -561,7 +578,7 @@ impl<A: App> Host<A> {
             wake_at: None,
             peaks: Peaks::default(),
             trace: None,
-            window_dark: None,
+            window_dark: None, no_hands: false,
             moved: None,
             min_applied: None,
         }
@@ -620,8 +637,9 @@ impl<A: App> Host<A> {
         self.ctx.window.see_through = canvas.see_through();
         self.ctx.window.system_dark = window.theme() != Some(WinitTheme::Light);
         self.ctx.window.place.at = window.outer_position().ok().map(|p| (p.x, p.y));
-        let (canvas, cursor) = (Some(canvas), Cursor::Default);
-        Ok(Live { window, canvas, failed: 0, cursor, edge: None, access, ime: None, finger: None })
+        // The first frame sets it.
+        let (canvas, cursor) = (Some(canvas), Cursor::NotAllowed);
+        Ok(Live { window, canvas, failed: 0, cursor, hands: None, holds: false, edge: None, access, ime: None, finger: None })
     }
 
     /// Replaces a lost graphics device and everything made with it. A driver
@@ -845,16 +863,19 @@ impl<A: App> Host<A> {
             let _ = t.out.flush();
         }
 
-        if live.cursor != self.ctx.cursor && live.edge.is_none() {
-            live.cursor = self.ctx.cursor;
-            live.window.set_cursor(match live.cursor {
-                Cursor::Default => CursorIcon::Default,
-                Cursor::Pointer => CursorIcon::Pointer,
-                Cursor::Text => CursorIcon::Text,
-                Cursor::Grab => CursorIcon::Default,
-                Cursor::ResizeHorizontal => CursorIcon::EwResize,
-                Cursor::NotAllowed => CursorIcon::NotAllowed,
+        let holds = self.ctx.cursor == Cursor::Grab && self.ctx.input.down;
+        if (live.cursor, live.holds) != (self.ctx.cursor, holds) && live.edge.is_none() {
+            (live.cursor, live.holds) = (self.ctx.cursor, holds);
+            let hand = live.hands.as_ref().and_then(|h| match live.cursor {
+                Cursor::Default => Some(&h.arrow),
+                Cursor::Pointer => Some(&h.point),
+                Cursor::Grab => Some(if holds { &h.closed } else { &h.open }),
+                _ => None,
             });
+            match hand {
+                Some(h) => live.window.set_cursor(h.clone()),
+                None => live.window.set_cursor(system_cursor(live.cursor)),
+            }
         }
         self.was_animating = self.ctx.wants_repaint();
         self.redraw |= self.was_animating;
@@ -885,7 +906,22 @@ impl<A: App> Host<A> {
         }
     }
 
+    /// Hands for the scale of the window, or none any more.
+    fn update_hands(&mut self, el: &ActiveEventLoop) {
+        let Some(live) = &mut self.live else { return };
+        let wanted = self.ctx.theme.hands.then(|| live.window.scale_factor());
+        if live.hands.as_ref().map(|h| h.scale) == wanted || wanted.is_some() && self.no_hands {
+            return;
+        }
+        live.hands = wanted.and_then(|scale| Hands::new(el, scale));
+        self.no_hands = wanted.is_some() && live.hands.is_none();
+        // The next frame shows the right one.
+        live.cursor = Cursor::NotAllowed;
+        self.redraw = true;
+    }
+
     fn run_commands(&mut self, el: &ActiveEventLoop) {
+        self.update_hands(el);
         for c in std::mem::take(&mut self.ctx.host_commands) {
             match c {
                 HostCommand::Copy(s) => {
@@ -1116,7 +1152,7 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
                 {
                     l.edge = edge;
                     // Set again by the next frame when the pointer is back.
-                    l.cursor = Cursor::Default;
+                    l.cursor = Cursor::NotAllowed;
                     l.window.set_cursor(edge.map_or(CursorIcon::Default, CursorIcon::from));
                 }
                 if edge.is_some() {

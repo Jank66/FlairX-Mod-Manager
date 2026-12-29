@@ -1,16 +1,13 @@
-//! StatusKeeper, backups and the import of mods.
+//! StatusKeeper and backups.
 
-use flairx_core::importer::Item;
 use flairx_core::lang::Lang;
 use flairx_core::queue::Summary;
 use flairx_core::settings::Settings;
 use flairx_core::{Engine, NoticeKind, status_keeper};
-use rust_glass::input::Key;
 use rust_glass::prelude::*;
 
 use crate::components::{self as c, block, setting, switch};
 use crate::shell::Shell;
-use crate::system::Pick;
 
 impl Shell {
     pub(super) fn status_tab(&mut self, ui: &mut Ui, s: &mut Settings, l: &Lang) {
@@ -112,111 +109,6 @@ impl Shell {
                         });
                     }
                 });
-            }
-        });
-    }
-
-    pub(super) fn import_tab(&mut self, ui: &mut Ui, s: &mut Settings, l: &Lang) {
-        let items = self.engine.import_items();
-        block(ui, l.get("import.title"), |ui| {
-            setting(ui, l.get("import.create_categories"), l.get("settings_gamebanana.create_category_folders_about"), |ui| {
-                if ui.add(Button::new(l.get("common.create")).icon(Icon::Folder)).clicked() {
-                    self.engine.create_character_categories();
-                }
-            });
-            setting(ui, l.get("import.source_folder"), l.get("import.about"), |ui| {
-                if ui.add(Button::new(l.get("common.select_folder")).icon(Icon::Folder).prominent()).clicked() {
-                    self.system.pick(Pick::ImportSource);
-                }
-            });
-            switch(ui, l.get("import.nested_structure"), l.get("import.nested_structure_about"), &mut s.import_nested);
-        });
-        if !items.is_empty() {
-            let (hard, easy): (Vec<usize>, Vec<usize>) = (0..items.len()).partition(|&i| items[i].needs_attention());
-            block(ui, l.get("import.scan_results"), |ui| {
-                ui.space(6.0);
-                c::status(ui, true, &format!("{} {}", l.get("import.auto_assigned"), easy.len()));
-                c::status(ui, hard.is_empty(), &format!("{} {}", l.get("import.needs_attention"), hard.len()));
-                let categories: Vec<&str> = self.library.categories.iter().map(|c| c.name.as_str()).collect();
-                let mut options = vec![l.get("import.not_selected")];
-                options.extend(categories);
-                for &i in &hard {
-                    let item: &Item = &items[i];
-                    let about = if item.exists {
-                        l.get("import.already_exists")
-                    } else if item.matches.is_empty() {
-                        l.get("import.no_match")
-                    } else {
-                        l.get("import.multiple_matches")
-                    };
-                    setting(ui, &item.name, about, |ui| {
-                        let mut at = item.target.as_ref().and_then(|t| options.iter().position(|o| o == t)).unwrap_or(0);
-                        let mut over = item.overwrite;
-                        if item.exists {
-                            ui.add(Checkbox::new(&mut over, l.get("common.overwrite")));
-                        }
-                        let changed = ComboBox::new(&mut at, &options).width(170.0).show(ui);
-                        if changed || over != item.overwrite {
-                            let target = (at > 0).then(|| options[at].to_owned());
-                            self.engine.edit_import(|list| {
-                                (list[i].target, list[i].overwrite) = (target, over);
-                            });
-                        }
-                    });
-                }
-                setting(ui, "", "", |ui| {
-                    if ui.add(Button::new(l.get("import.resolve_and_import")).icon(Icon::Import).prominent()).clicked() {
-                        self.engine.import_run();
-                    }
-                    if ui.add(Button::new(l.get("common.cancel"))).clicked() {
-                        self.engine.edit_import(Vec::clear);
-                    }
-                });
-            });
-        }
-        block(ui, l.get("import.aliases"), |ui| {
-            let names: Vec<&str> = self.library.categories.iter().map(|c| c.name.as_str()).collect();
-            if names.is_empty() {
-                ui.secondary(l.get("import.no_categories"));
-                return;
-            }
-            let page = &mut self.settings_page;
-            page.alias_category = page.alias_category.min(names.len() - 1);
-            let mut aliases = (*self.engine.import_aliases()).clone();
-            let mut add = false;
-            ui.space(8.0);
-            ui.secondary(l.get("import.aliases_about"));
-            ui.space(8.0);
-            ui.horizontal(|ui| {
-                ui.spacing = 8.0;
-                ComboBox::new(&mut page.alias_category, &names).width(220.0).show(ui);
-                // What the names of the categories leave.
-                let w = (ui.available_width() - 54.0).max(120.0);
-                let hint = l.get("import.enter_alias");
-                let e = ui.add(TextEdit::new(&mut page.alias).hint(hint).width(w));
-                add = ui.icon_button(Icon::Plus).clicked() || e.focused && ui.ctx.input.key(Key::Enter);
-            });
-            ui.space(8.0);
-            let mut dirty = false;
-            if add && !page.alias.trim().is_empty() {
-                aliases.entry(names[page.alias_category].to_owned()).or_default().push(page.alias.trim().to_owned());
-                page.alias.clear();
-                dirty = true;
-            }
-            for (category, list) in &mut aliases {
-                if list.is_empty() {
-                    continue;
-                }
-                c::group_label(ui, category);
-                ui.space(4.0);
-                if let Some(i) = c::chips(ui, list) {
-                    list.remove(i);
-                    dirty = true;
-                }
-            }
-            if dirty {
-                aliases.retain(|_, l| !l.is_empty());
-                self.engine.save_import_aliases(&aliases);
             }
         });
     }

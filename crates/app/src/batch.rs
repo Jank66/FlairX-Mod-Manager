@@ -152,7 +152,7 @@ impl Shell {
     fn show_import(&mut self, i: Import) {
         let lang = self.lang.clone();
         if !i.lost.is_empty() {
-            self.engine.notify(NoticeKind::Warning, lang.format("presets.lost", &[&i.lost.join(", ")]));
+            self.engine.notify(NoticeKind::Warning, lang.format("presets.lost", &[&flairx_core::lang::few(&i.lost)]));
         }
         if i.missing.is_empty() {
             self.engine.take_shared(i.shared);

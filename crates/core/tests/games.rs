@@ -596,8 +596,28 @@ fn metadata_and_pictures(h: &Home) {
         j.set("isNSFW", true);
     })
     .unwrap();
+    // One that was removed, about which only we know something.
+    let hat = h.get("Hat");
+    let json = |h: &Home| flairx_core::modjson::ModJson::load(&h.get("Hat").path).unwrap();
+    let url = json(h).text("url").to_owned();
+    e.edit_mod(&hat.path, |j| {
+        j.set("url", format!("https://gamebanana.com/mods/{}", server::REMOVED));
+        j.set("version", "1.4");
+        j.set("gbChangeDate", "2030-01-01");
+    })
+    .unwrap();
     e.fetch_metadata();
     h.done();
+    assert_eq!(h.view(View::Gone), ["Hat"]);
+    assert_eq!(json(h).text("version"), "1.4", "what is known stays");
+    assert!(!h.get("Hat").outdated, "there is nothing to update to");
+    e.edit_mod(&hat.path, |j| {
+        j.set("url", url);
+        j.set_gone(false);
+        j.set("gbChangeDate", "");
+    })
+    .unwrap();
+    assert!(h.view(View::Gone).is_empty());
     assert!(h.view(View::Outdated).contains(&name), "{:?}", h.view(View::Outdated));
     assert_eq!(h.view(View::Broken), ["Bow"]);
     e.mark_checked(&first.path);
@@ -649,7 +669,7 @@ fn views_and_sorting(h: &Home) {
     let all = lib.mods.len();
     let ask = |q: Query| library::query(&lib.mods, &q);
     use Sort::*;
-    for sort in [NameAz, NameZa, CategoryAz, CategoryZa, CheckedNewest, CheckedOldest, UpdatedNewest, UpdatedOldest, ActiveFirst, InactiveFirst] {
+    for sort in [NameAz, NameZa, CategoryAz, CategoryZa, CheckedNewest, CheckedOldest, UpdatedNewest, UpdatedOldest, Largest, LongestUnused, ActiveFirst, InactiveFirst] {
         for plain in [false, true] {
             let got: HashSet<_> = ask(Query { sort, plain, active_to_top: true, ..Default::default() }).into_iter().collect();
             assert_eq!(got.len(), all, "{sort:?}");
@@ -949,7 +969,7 @@ fn the_code_and_the_texts_fit() {
         }
     }
     // The end of these comes from a value.
-    let open = ["settings.theme_", "settings.material_", "pictures.crop_type_", "log.level_", "about.poke_", "backups.place_"];
+    let open = ["settings.theme_", "settings.trail_", "settings.material_", "pictures.crop_type_", "log.level_", "about.poke_", "backups.place_"];
     let mut left: Vec<String> = Vec::new();
     for (group, texts) in en.iter().filter_map(|(g, t)| Some((g, t.as_object()?))) {
         let keys: Vec<_> = texts.keys().map(|name| format!("{group}.{name}")).collect();

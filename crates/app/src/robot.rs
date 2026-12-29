@@ -311,21 +311,10 @@ fn the_library(r: &mut Robot) {
     r.option("Reload the manager");
     r.until("the mods", |r| r.has("Four").is_some());
 
-    // Searching, with and without Enter.
+    // Searching, while one types.
     r.search("Search...", "thr");
     assert!(r.find("Three").is_some() && r.find("Two").is_none());
     r.search("Search...", "");
-    r.s.engine.edit(|s| s.dynamic_mod_search_enabled = false);
-    r.run(5);
-    let at = r.place("Search...");
-    r.press(at, Event::PointerDown);
-    r.text("thr");
-    r.run(20);
-    assert!(r.find("Two").is_some(), "not before Enter");
-    r.key(Key::Enter);
-    assert!(r.find("Two").is_none(), "Enter searches");
-    r.search("Search...", "");
-    r.s.engine.edit(|s| s.dynamic_mod_search_enabled = true);
 
     // The settings have a search of their own.
     r.search("Search...", "status keeper");
@@ -771,7 +760,7 @@ fn settings(r: &mut Robot) {
     assert!(r.s.settings_page.search.is_empty() && r.find("Dynamic synchronization").is_some());
     let tabs = [
         "General", "Library", "GameBanana", "Pictures", "Hotkeys", "Overlay", "Panel in the browser", "StatusKeeper", "Backups",
-        "Mod Importer", "Logs", "Advanced",
+        "Logs", "Advanced",
     ];
     for tab in tabs {
         // Pages of mods have settings, too.
@@ -1053,6 +1042,35 @@ fn many_hotkeys_in_the_overlay() {
     assert_eq!(run(&mut o, "XB L←", 1), first);
 }
 
+/// The list of categories goes along with the controller, both ways round.
+#[test]
+fn the_list_of_the_overlay_follows() {
+    let mut r = Robot::new(Game::Genshin);
+    for n in 10..60 {
+        r.write(&format!("Hero {n}/Mod {n}"));
+    }
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("Mod 59").is_some());
+    let mut o = Overlay::new(Engine::start(Paths { base: r.home.path().into() }));
+    let mut h = Blind::new(vec2(900.0, 700.0));
+    o.setup(&mut h.ctx);
+    let mut at = |button: &str, times: usize, name: &str| {
+        for _ in 0..times {
+            o.press(&mut h.ctx, &[button]);
+            h.step(&mut o, &[]);
+        }
+        (0..200).for_each(|_| h.step(&mut o, &[]));
+        let n = h.ctx.access_nodes().iter().find(|n| n.label == name && n.rect.max.x < 240.0);
+        let r = n.unwrap_or_else(|| panic!("no {name}")).rect;
+        assert!(r.min.y > 40.0 && r.max.y < 690.0, "{name}: {r:?}");
+    };
+    at("XB RB", 30, "Hero 39");
+    at("XB RB", 20, "Hero 59");
+    at("XB LB", 45, "Hero 14");
+    // From all of them to the last.
+    at("XB LB", 6, "Hero 59");
+}
+
 /// The overlay is a program of its own beside the window: what is done in
 /// one shows in the other, for every game.
 #[test]
@@ -1108,13 +1126,25 @@ fn the_overlay() {
             o.shown().len()
         };
         assert_eq!(press(&["XB RT"]), 0, "favorites");
+        assert_eq!(press(&["XB RT"]), 0, "presets");
         assert_eq!(press(&["XB RT"]), 3, "all");
-        assert_eq!(press(&["XB LT"]), 0);
+        assert_eq!((press(&["XB LT"]), press(&["XB LT"])), (0, 0));
         assert_eq!(press(&["XB LT"]), 2, "active");
         assert_eq!((press(&["XB LT"]), press(&["XB Back"])), (3, 3));
         e.edit(|s| (s.gamepad_next_view_button, s.gamepad_prev_view_button) = ("XB RS".into(), String::new()));
         assert_eq!((press(&["XB RT"]), press(&["XB RS"])), (3, 2), "changed by the user");
         assert_eq!(press(&["XB RS"]), 0);
+
+        // A preset, with the controller. Favorites are shown, then presets.
+        e.save_preset("Two of them").unwrap();
+        o.press(&mut h.ctx, &["XB RS"]);
+        assert_eq!(o.presets(), [("Two of them", true)]);
+        e.deactivate_all().unwrap();
+        (0..5).for_each(|_| h.step(&mut o, &[]));
+        assert_eq!(o.presets(), [("Two of them", false)], "{game:?}: follows");
+        o.press(&mut h.ctx, &["XB A"]);
+        (0..5).for_each(|_| h.step(&mut o, &[]));
+        assert_eq!(o.presets(), [("Two of them", true)], "{game:?}: loaded");
 
         r.s.engine.overlay_changed(true);
         r.run(5);
@@ -1158,6 +1188,97 @@ fn less_motion_is_none() {
     assert!(!r.host.ctx.wants_repaint());
 }
 
+/// A tile leans under the pointer, and its star with it. A click anywhere on
+/// the star, and beside it in the corner, stars the mod and does not open it.
+#[test]
+fn the_star_is_clicked_where_it_is_seen() {
+    let mut r = Robot::new(Game::Genshin);
+    for i in 0..12 {
+        r.write(&format!("Amber/DISABLED_Mod {i}"));
+    }
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("Mod 7").is_some());
+    for size in [120, 186, 320] {
+        r.s.engine.edit(|s| s.tile_size = size);
+        r.run(60);
+        for (x, y) in [(0.5, 0.5), (0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9), (1.2, -0.2), (-0.15, 0.5)] {
+            let was = r.get("Mod 1").favorite;
+            let tile = r.find("Mod 1").unwrap().rect;
+            // Follows it until it rests, as the eye does.
+            let mut at = vec2(tile.max.x - 20.0, tile.min.y + 20.0);
+            for _ in 0..80 {
+                r.step(&[Event::PointerMoved(at)]);
+                let label = if was { "Remove from favorites" } else { "Add to favorites" };
+                let star = r.find(label).unwrap_or_else(|| r.fail("no star")).rect;
+                at = star.min + vec2(star.width() * x, star.height() * y);
+            }
+            r.press(at, Event::PointerDown);
+            assert!(r.s.detail.is_none(), "{size} {x} {y}: opened the mod");
+            r.until("the star", |r| r.get("Mod 1").favorite != was);
+            r.step(&[Event::PointerMoved(vec2(5.0, 5.0))]);
+            r.run(60);
+        }
+    }
+}
+
+/// The tab bar goes down with the page and comes back to the pointer.
+#[test]
+fn the_tab_bar_makes_room() {
+    let mut r = Robot::new(Game::Genshin);
+    for i in 0..60 {
+        r.write(&format!("Amber/DISABLED_Mod {i}"));
+    }
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("Mod 59").is_some());
+    let bar = |r: &Robot| {
+        let n = r.host.ctx.access_nodes().iter().find(|n| n.label == "Presets" && n.role == Role::Tab);
+        n.unwrap_or_else(|| r.fail("no tab bar")).rect.max.y
+    };
+    let wheel = |r: &mut Robot, by: f32| {
+        r.step(&[Event::PointerMoved(vec2(800.0, 300.0))]);
+        r.step(&[Event::Scroll(vec2(0.0, by))]);
+        r.run(80);
+    };
+    let there = bar(&r);
+    assert!(there < 860.0);
+    wheel(&mut r, -300.0);
+    assert!(bar(&r) > there + 40.0, "out of the way: {} {there}", bar(&r));
+    // Near it, but not on it.
+    r.step(&[Event::PointerMoved(vec2(850.0, 770.0))]);
+    r.run(80);
+    assert!((bar(&r) - there).abs() < 1.0, "comes to the pointer");
+    r.click("Presets");
+    assert_eq!(r.s.page, Page::Presets);
+    r.click("Library");
+    wheel(&mut r, -300.0);
+    assert!(bar(&r) > there + 40.0);
+    wheel(&mut r, 100.0);
+    assert!((bar(&r) - there).abs() < 1.0, "comes back when it goes up");
+}
+
+/// The importer is behind the plus and takes a folder with mods.
+#[test]
+fn mods_from_a_folder() {
+    let mut r = Robot::new(Game::Genshin);
+    r.write("Amber/One");
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("One").is_some());
+    let from = tempfile::tempdir().unwrap();
+    for d in ["Amber/Red", "Amber/Blue"] {
+        fsx::write_atomic(&from.path().join(d).join("mod.ini"), "").unwrap();
+    }
+    r.click("Plus");
+    r.click("Mod Importer");
+    r.until("the dialog", |r| r.find("Mods are in category subfolders").is_some());
+    r.click("Mods are in category subfolders");
+    r.until("the switch", |r| r.s.engine.settings().import_nested);
+    r.s.engine.import_scan(from.path(), true).unwrap();
+    r.click("Resolve & Import");
+    r.jobs();
+    r.until("the mods", |r| r.has("Red").is_some() && r.has("Blue").is_some());
+    assert!(from.path().join("Amber/Red/mod.ini").is_file(), "the source stays");
+}
+
 /// Exports two mods, and imports them while another game is chosen.
 #[test]
 fn a_pack_for_another_game() {
@@ -1187,9 +1308,11 @@ fn a_pack_for_another_game() {
     e.set_game(Some(Game::Wuthering));
     r.until("the mods", |r| r.s.library.mods.len() == 3);
     assert!(!r.get("One").active && r.get("Three").category == "Jinhsi");
-    // Again: they are here, and nothing is asked.
+    // Again: they are here, so which ones are to stay is a question.
     let before = e.queue().last();
     r.s.take_files(vec![file], None);
+    r.until("the question", |r| r.sees("You already have these mods: One, Three"));
+    r.click("Skip");
     r.until("the job", |r| r.s.engine.queue().last() != before);
     r.jobs();
     assert_eq!(e.library().mods.len(), 3);

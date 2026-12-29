@@ -223,7 +223,7 @@ impl Shell {
     fn say(&mut self, result: Result<Switched>, done: &str) {
         let Some(r) = self.engine.report(result) else { return };
         if !r.failed.is_empty() {
-            let text = self.lang.format("errors.switch_failed", &[&r.failed.join(", ")]);
+            let text = self.lang.format("errors.switch_failed", &[&flairx_core::lang::few(&r.failed)]);
             self.engine.notify(NoticeKind::Warning, text);
         }
         self.engine.notify(NoticeKind::Success, self.lang.format(done, &[&r.count]));
