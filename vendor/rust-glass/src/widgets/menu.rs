@@ -360,17 +360,25 @@ pub struct ComboBox<'a> {
     selected: &'a mut usize,
     options: &'a [&'a str],
     width: f32,
+    columns: Option<(usize, f32)>,
 }
 
 impl<'a> ComboBox<'a> {
     /// Creates a combo box that sets `selected` to the index of the chosen
     /// option.
     pub fn new(selected: &'a mut usize, options: &'a [&'a str]) -> Self {
-        Self { selected, options, width: 180.0 }
+        Self { selected, options, width: 180.0, columns: None }
     }
     /// Sets the width of the button and its menu. The default is 180.
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+
+    /// Puts the options in two columns, each `width` wide, and in more where
+    /// the window is too low for that. The first option has a row of its own.
+    pub fn columns(mut self, width: f32) -> Self {
+        self.columns = Some((2, width));
         self
     }
 
@@ -379,14 +387,36 @@ impl<'a> ComboBox<'a> {
         let now = (*self.selected).min(self.options.len().saturating_sub(1));
         let label = self.options.get(now).copied().unwrap_or("");
         let mut pick = None;
-        let r =
-            MenuButton::new(label).chevron().min_width(self.width).menu_width(self.width).show(ui, |ui| {
-                for (i, o) in self.options.iter().enumerate() {
-                    if ui.add(MenuItem::new(o).checked(i == now)).clicked {
-                        pick = Some(i);
-                    }
+        let screen = ui.ctx.screen;
+        let rest = self.options.len().saturating_sub(1);
+        let columns = self.columns.map(|(least, width)| {
+            const ROW: f32 = 38.0;
+            let rows = (((screen.height() - 32.0) / ROW) as usize).saturating_sub(1).max(1);
+            let most = (((screen.width() - 32.0) / width) as usize).max(1);
+            (rest.div_ceil(rows).max(least).min(most), width)
+        });
+        let menu = columns.map_or(self.width, |(n, w)| n as f32 * w + 16.0);
+        let r = MenuButton::new(label).chevron().min_width(self.width).menu_width(menu).show(ui, |ui| {
+            let mut item = |ui: &mut Ui, i: usize| {
+                if ui.add(MenuItem::new(self.options[i]).checked(i == now)).clicked {
+                    pick = Some(i);
                 }
-            });
+            };
+            let Some((n, _)) = columns else {
+                (0..self.options.len()).for_each(|i| item(ui, i));
+                return;
+            };
+            if !self.options.is_empty() {
+                item(ui, 0);
+            }
+            let (at, w, rows) = (ui.next_pos(), ui.available_width() / n as f32, rest.div_ceil(n));
+            let stride = 36.0 + ui.spacing;
+            for i in 0..rest {
+                let cell = vec2((i / rows) as f32 * w, (i % rows) as f32 * stride);
+                ui.in_rect(("option", i), Rect::from_min_size(at + cell, vec2(w - 2.0, 36.0)), |ui| item(ui, i + 1));
+            }
+            ui.space(rows as f32 * stride - ui.spacing);
+        });
         if let Some(i) = pick {
             ui.ctx.set_popup(r.id, false);
             *self.selected = i;

@@ -539,10 +539,36 @@ pub fn details(id: u64) -> Result<Entry> {
 
 /// Categories with a character each: those below the character category.
 pub fn characters(game: Game) -> Result<Vec<Category>> {
-    let (game_id, root) = game.gamebanana();
-    let url = format!("https://gamebanana.com/apiv13/Util/ModCategory/NestedStructure?_idGameRow={game_id}");
-    let tree: Vec<Category> = net::json(&url)?;
-    Ok(character_leaves(&tree, u64::from(root)))
+    Ok(character_leaves(&categories(game)?, u64::from(game.gamebanana().1)))
+}
+
+/// All categories of a game, one in the other.
+fn categories(game: Game) -> Result<Vec<Category>> {
+    let game_id = game.gamebanana().0;
+    net::json(&format!("https://gamebanana.com/apiv13/Util/ModCategory/NestedStructure?_idGameRow={game_id}"))
+}
+
+/// The characters of a game, and the one that is called `name`, or else
+/// another category with that name.
+pub fn find_category(game: Game, name: &str) -> Result<(Vec<Category>, Option<Category>)> {
+    let tree = categories(game)?;
+    let people = character_leaves(&tree, u64::from(game.gamebanana().1));
+    let found = by_name(&people, name).or_else(|| by_name(&tree, name)).cloned();
+    Ok((people, found))
+}
+
+/// Finds a category by its name, whatever the case, spaces and signs are. One
+/// that is not inside of others comes first.
+fn by_name<'a>(list: &'a [Category], name: &str) -> Option<&'a Category> {
+    fn plain(text: &str) -> String {
+        text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    }
+    let wanted = plain(name);
+    if wanted.is_empty() {
+        return None;
+    }
+    let here = list.iter().find(|c| plain(&c.name) == wanted);
+    here.or_else(|| list.iter().find_map(|c| by_name(&c.children, name)))
 }
 
 fn character_leaves(tree: &[Category], root: u64) -> Vec<Category> {
@@ -859,5 +885,7 @@ mod tests {
         let tree: Vec<Category> = serde_json::from_str(tree).unwrap();
         let names: Vec<_> = character_leaves(&tree, 9).into_iter().map(|c| c.name).collect();
         assert_eq!(names, ["Anby", "Zhu"]);
+        let id = |name: &str| by_name(&tree, name).map(|c| c.id);
+        assert_eq!((id("anby"), id("Z-h u"), id("ui"), id("Billy"), id("?")), (Some(4), Some(3), Some(5), None, None));
     }
 }

@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI başlatıcısı bulunamadı",
     "launcher_not_found_about": "XXMI Başlatıcısı bulunamadı. Oyunu başlatmak için lütfen indirin ve kurun.",
     "start": "XXMI başlatıcısını başlat",
-    "choose": "OYUN SEÇ",
     "show": "Göster",
     "exit": "Çıkış",
     "starter_pack_ready": "Başlangıç paketi mevcut",
@@ -312,6 +311,7 @@
     "authors": "Yazarlar",
     "mods": "Modlar",
     "hidden": "Ayarlarınızın gizledikleri: {0}",
+    "hide_installed": "Yüklüleri gizle",
     "search": "Modlar, yapımcılar, adres veya kimlik",
     "refresh": "Yenile",
     "replies": "Yanıtlar ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Önceki sekme",
     "pad_layout": "Sabit",
     "pad_layout_about": "Yön tuşları ve sol çubuk mod seçer, sağ çubuk kısayollarını kaydırır.",
-    "combo_used": "Kaplama bu düğmeleri zaten kullanıyor. En az iki başka düğmeden bir birleşim seçin."
+    "combo_used": "Kaplama bu düğmeleri zaten kullanıyor. En az iki başka düğmeden bir birleşim seçin.",
+    "hotkeys_button": "Yalnızca kısayollar",
+    "hotkeys_side": "Kısayollar için ekran kenarı",
+    "side_left": "Sol",
+    "side_right": "Sağ"
   },
   "panel": {
     "title": "Tarayıcıdaki panel",

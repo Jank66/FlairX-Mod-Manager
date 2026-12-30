@@ -156,23 +156,51 @@ impl Engine {
     /// Measures the mods whose size is not known. It takes a while, so it
     /// runs in the background.
     pub fn measure(&self) {
-        let lib = self.library();
-        let mut sizes = HashMap::new();
-        for m in lib.mods.iter().filter(|m| m.size == 0) {
-            // Windows does not rename or delete a folder while it is read.
-            let _files = self.0.files.lock();
-            if self.game() != lib.game {
+        const AT_ONCE: Duration = Duration::from_secs(1);
+        // Once the library was read again there may be other mods in the same
+        // folders, so it starts over with what is still not known.
+        'read: loop {
+            let scan = self.0.scans.load(Ordering::SeqCst);
+            let lib = self.library();
+            let (mut sizes, mut since) = (HashMap::new(), Instant::now());
+            for m in lib.mods.iter().filter(|m| m.size == 0) {
+                {
+                    // Windows does not rename or delete a folder while it is read.
+                    let _files = self.0.files.lock();
+                    if self.game() != lib.game {
+                        return;
+                    }
+                    let at = self.now_at(&m.path);
+                    if at.is_dir() {
+                        // Never 0, which stands for "not known".
+                        let size = fsx::size_of(&at).max(1);
+                        sizes.insert(at, size);
+                    }
+                }
+                if since.elapsed() > AT_ONCE {
+                    if !self.take_sizes(scan, &std::mem::take(&mut sizes)) {
+                        continue 'read;
+                    }
+                    since = Instant::now();
+                }
+            }
+            if self.take_sizes(scan, &sizes) {
                 return;
             }
-            let at = self.now_at(&m.path);
-            // Never 0, which stands for "not known".
-            sizes.insert(at.clone(), fsx::size_of(&at).max(1));
+        }
+    }
+
+    /// False if the library was read again since `scan`: they may be wrong.
+    fn take_sizes(&self, scan: u64, sizes: &HashMap<PathBuf, u64>) -> bool {
+        // Held while the library is read.
+        let mut known = self.0.known.lock();
+        if self.0.scans.load(Ordering::SeqCst) != scan {
+            return false;
         }
         if sizes.is_empty() {
-            return;
+            return true;
         }
-        let mut known = self.0.known.lock();
-        known.set_sizes(&sizes);
+        known.set_sizes(sizes);
         if let Err(e) = known.save(&self.0.paths.settings("Library.json")) {
             log::warn!("{e}");
         }
@@ -189,6 +217,7 @@ impl Engine {
         drop(known);
         log::debug!("measured {} mods", sizes.len());
         self.changed();
+        true
     }
 
     /// Bytes that are free on the disk of the mods, and all it has.

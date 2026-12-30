@@ -67,11 +67,10 @@
     "launcher_not_found": "Spouštěč XXMI nenalezen",
     "launcher_not_found_about": "Spouštěč XXMI nebyl nalezen. Stáhněte a nainstalujte jej pro spuštění hry.",
     "start": "Spustit spouštěč XXMI",
-    "choose": "VYBRAT HRU",
     "show": "Zobrazit",
     "exit": "Ukončit",
     "starter_pack_ready": "Startovací balíček k dispozici",
-    "starter_pack_about": "Chcete stáhnout Startovací Balíček? Obsahuje kurátorovanou kolekci základních modů pro začátek.",
+    "starter_pack_about": "Chcete stáhnout startovací balíček? Obsahuje výběr základních modů pro začátek.",
     "starter_pack_download": "Stáhnout a nainstalovat",
     "starter_pack_no_thanks": "Ne, děkuji",
     "starter_pack_dont_show_again": "Nezobrazovat znovu pro tuto hru",
@@ -312,6 +311,7 @@
     "authors": "Autoři",
     "mods": "Mody",
     "hidden": "Skryto podle vašeho nastavení: {0}",
+    "hide_installed": "Skrýt nainstalované",
     "search": "Mody, autoři, adresa nebo ID",
     "refresh": "Obnovit",
     "replies": "Odpovědi ({0})",
@@ -579,7 +579,7 @@
     "job": "Import modů"
   },
   "keys": {
-    "title": "Klávesové Zkratky",
+    "title": "Klávesové zkratky",
     "section_preview": "Náhled",
     "section_gamepad": "Gamepad (XInput)",
     "section_gamepad_hotkeys": "Klávesové zkratky gamepadu",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Předchozí karta",
     "pad_layout": "Pevné",
     "pad_layout_about": "Kříž a levá páčka vybírají mod, pravá páčka posouvá jeho zkratky.",
-    "combo_used": "Překrytí už tato tlačítka používá. Zvolte kombinaci alespoň dvou jiných."
+    "combo_used": "Překrytí už tato tlačítka používá. Zvolte kombinaci alespoň dvou jiných.",
+    "hotkeys_button": "Jen zkratky",
+    "hotkeys_side": "Okraj obrazovky pro zkratky",
+    "side_left": "Vlevo",
+    "side_right": "Vpravo"
   },
   "panel": {
     "title": "Panel v prohlížeči",

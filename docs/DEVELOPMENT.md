@@ -5,13 +5,14 @@ How it is built, where things are and why. For what it does, see the [README](..
 ## Layout
 
 The tab bar at the bottom switches between the library, GameBanana, presets and settings
-(Ctrl+1 to 4). The column on the left lists what that part has to choose from: views and
-categories, GameBanana characters, presets, or the groups of settings. The bar at the top has
+(Ctrl+1 to 4). The column on the left lists what that part has to choose from: views (those to
+clean up fold under Problems) and categories, GameBanana characters, presets, or the groups of settings. The bar at the top has
 the title, the search (Ctrl+F) and what can be done with what is shown. In the library, the +
-beside the tab bar adds mods and categories and imports a folder of mods, and the wheel with Ctrl changes the size of the
+at the left of the tab bar adds mods and categories and imports a folder of mods, and the wheel with Ctrl changes the size of the
 tiles. The gap beside the column makes it wider or narrower; a double click puts it back. Page Up and Page Down go
 from one open mod to the next. The tab bar goes down while a page scrolls down, all but its edge, and
-comes back when the page goes up or the pointer comes near.
+comes back when the page goes up or the pointer comes near. The bubble at its right starts XXMI
+(`bubble.rs` and `sparks.rs` in `crates/app/src`).
 
 A click with Ctrl or Shift selects several mods, Ctrl+A all of them; the bar and the menu then
 work on all that are selected, and dragging one takes the others along. Under GameBanana the same
@@ -63,7 +64,7 @@ cargo xtask package             # the archives of a release, in dist/VERSION
 
 `--shot` renders a page without a window: `library`, `wide`, `table`, `categories`,
 `light`, `detail`, `confirm`, `browse`, `browse-detail`, `install`, `install-update`, `crop`, `overlay`, `welcome`,
-`selected`, `down`, `import`, `overlay-presets`, `tags`, `settings-0` to `settings-10`. With `-light` at the end the page is light. `--bench` prints frame
+`selected`, `start`, `down`, `import`, `overlay-presets`, `tags`, `settings-0` to `settings-10`. With `-light` at the end the page is light. `--bench` prints frame
 times. The log of every start says where the time until the first frame went.
 
 ## Where things are

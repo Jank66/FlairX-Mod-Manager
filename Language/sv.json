@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher hittades inte",
     "launcher_not_found_about": "XXMI Launcher hittades inte. Vänligen ladda ner och installera den för att starta spelet.",
     "start": "Starta XXMI Launcher",
-    "choose": "VÄLJ SPEL",
     "show": "Visa",
     "exit": "Avsluta",
     "starter_pack_ready": "Startpaket tillgängligt",
@@ -312,6 +311,7 @@
     "authors": "Författare",
     "mods": "Moddar",
     "hidden": "Dolda av dina inställningar: {0}",
+    "hide_installed": "Dölj installerade",
     "search": "Moddar, skapare, adress eller ID",
     "refresh": "Uppdatera",
     "replies": "Svar ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Föregående flik",
     "pad_layout": "Fast",
     "pad_layout_about": "Styrkorset och vänster spak väljer en modd, höger spak rullar dess snabbtangenter.",
-    "combo_used": "Overlayen använder redan de här knapparna. Välj en kombination av minst två andra."
+    "combo_used": "Overlayen använder redan de här knapparna. Välj en kombination av minst två andra.",
+    "hotkeys_button": "Endast snabbtangenter",
+    "hotkeys_side": "Skärmkant för snabbtangenter",
+    "side_left": "Vänster",
+    "side_right": "Höger"
   },
   "panel": {
     "title": "Panel i webbläsaren",

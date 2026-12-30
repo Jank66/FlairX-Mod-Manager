@@ -233,7 +233,7 @@ impl<'a> TabBar<'a> {
         self
     }
 
-    /// Lets a round button out of the right end of the bar, to `to`: the glass
+    /// Lets a round button out of the end of the bar nearest to `to`: the glass
     /// of both is one while `t` goes from 0 to 1. At both ends nothing is
     /// drawn, so the button itself takes over once it has parted.
     pub fn bud(mut self, icon: Icon, to: Rect, t: f32) -> Self {
@@ -713,7 +713,9 @@ impl<'a> TabBar<'a> {
         let mut g = Glass::new(body, Corner::Capsule, ctx.theme.regular);
         let bud = self.bud.map(|b| {
             let k = b.t.clamp(0.0, 1.0);
-            let from = vec2(body.max.x - b.to.width() * 0.6, center.y);
+            let inset = b.to.width() * 0.6;
+            let left = b.to.center().x < center.x;
+            let from = vec2(if left { body.min.x + inset } else { body.max.x - inset }, center.y);
             let r = Rect::from_center_size(from + (b.to.center() - from) * b.t, b.to.size() * (0.55 + 0.45 * k));
             g.shapes.push(GlassShape::new(r, Corner::drop(r.size())));
             g.fuse = 26.0 * smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.6, 0.98, k));

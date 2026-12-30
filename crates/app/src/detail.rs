@@ -11,7 +11,7 @@ use rust_glass::input::{Key, KeyCode, Modifiers, Press};
 use rust_glass::prelude::*;
 
 use crate::browse::size;
-use crate::components as c;
+use crate::components::{self as c, Way};
 use crate::design::{self, CORNER};
 use crate::shell::{Shell, gb_id};
 use crate::stage::{self, Look};
@@ -298,7 +298,10 @@ impl Shell {
 
     fn detail_content(&mut self, ui: &mut Ui, d: &mut Detail, m: &Mod) -> Option<After> {
         let lang = self.lang.clone();
-        let mut after = self.detail_title(ui, m);
+        let mut after = c::mod_title(ui, &lang, &m.name, Some((true, true))).map(|way| match way {
+            Way::Close => After::Close,
+            Way::Go(next) => After::Go(next),
+        });
         let dim = ui.surface.secondary_color();
         let room = if m.size > 0 { format!("{}  ·  {}", m.category, size(m.size)) } else { m.category.clone() };
         c::line(ui, &room, TextStyle::new(12.5), dim);
@@ -310,38 +313,6 @@ impl Shell {
             self.hotkey_list(ui, d);
             ui.space(12.0);
         });
-        after
-    }
-
-    /// The name, and the way to the mods beside it.
-    fn detail_title(&mut self, ui: &mut Ui, m: &Mod) -> Option<After> {
-        let w = ui.available_width();
-        let mut after = None;
-        ui.horizontal(|ui| {
-            let style = TextStyle::new(18.0).weight(Weight::Bold);
-            let title = c::fit(ui, &m.name, &style, w - 118.0);
-            let color = ui.surface.text_color();
-            ui.styled_text(&title, style, color);
-            ui.horizontal_right(|ui| {
-                ui.spacing = 6.0;
-                let mut key = |ui: &mut Ui, icon: Icon, label: &str, then: After| {
-                    if ui.add(Button::icon_only(icon).small()).on_hover_text(ui, label).clicked {
-                        after = Some(then);
-                    }
-                };
-                key(ui, Icon::ChevronLeft, self.lang.get("mod.mod_before"), After::Go(false));
-                key(ui, Icon::ChevronRight, self.lang.get("mod.mod_next"), After::Go(true));
-                key(ui, Icon::Close, self.lang.get("common.close"), After::Close);
-            });
-        });
-        if ui.ctx.ime_area.is_none() {
-            if ui.ctx.input.take_key(Key::PageDown) {
-                after = Some(After::Go(true));
-            }
-            if ui.ctx.input.take_key(Key::PageUp) {
-                after = Some(After::Go(false));
-            }
-        }
         after
     }
 

@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher not found",
     "launcher_not_found_about": "XXMI Launcher was not found. Please download and install it to launch the game.",
     "start": "Start XXMI Launcher",
-    "choose": "SELECT GAME",
     "show": "Show",
     "exit": "Exit",
     "starter_pack_ready": "Starter Pack Available",
@@ -312,6 +311,7 @@
     "authors": "Authors",
     "mods": "Mods",
     "hidden": "Hidden by your settings: {0}",
+    "hide_installed": "Hide Installed",
     "search": "Mods, authors, address or ID",
     "refresh": "Refresh",
     "replies": "Replies ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Previous tab",
     "pad_layout": "Fixed",
     "pad_layout_about": "The cross and the left stick choose a mod, the right stick scrolls its hotkeys.",
-    "combo_used": "The overlay uses these buttons already. Choose a combination of at least two others."
+    "combo_used": "The overlay uses these buttons already. Choose a combination of at least two others.",
+    "hotkeys_button": "Hotkeys Only",
+    "hotkeys_side": "Screen edge for hotkeys",
+    "side_left": "Left",
+    "side_right": "Right"
   },
   "panel": {
     "title": "Panel in the browser",

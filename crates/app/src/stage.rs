@@ -31,16 +31,22 @@ pub fn page<R>(
     }
     let full = Rect { min: vec2(area.min.x + GAP, BELOW), max: area.max - Vec2::splat(GAP) };
     let from = if from.is_positive() { from } else { full.scale_from_center(0.9, 0.9) };
+    // Its glass is all of the window, so nothing looks out around the bars.
+    let all = ctx.screen;
+    let edge = if ctx.window.maximized { 0.0 } else { design::WINDOW_CORNER };
     let at = |a: f32, b: f32| a + (b - a) * t;
     let r = Rect {
-        min: vec2(at(from.min.x, full.min.x), at(from.min.y, full.min.y)),
-        max: vec2(at(from.max.x, full.max.x), at(from.max.y, full.max.y)),
+        min: vec2(at(from.min.x, all.min.x), at(from.min.y, all.min.y)),
+        max: vec2(at(from.max.x, all.max.x), at(from.max.y, all.max.y)),
     };
     // Under the bars, so the tab bar stays over it.
     let layer = ctx.layer(id, Order::Content);
-    ctx.interact(id.with("block"), r, Rect::EVERYTHING, layer, Sense::Hover);
+    // What is below rests while the page is open, also where it looks out
+    // around the page and the bars.
+    let block = if open { Rect { min: vec2(area.min.x, ctx.screen.min.y), max: area.max } } else { r };
+    ctx.interact(id.with("block"), block, Rect::EVERYTHING, layer, Sense::Hover);
     let k = t.clamp(0.0, 1.0);
-    let mut glass = Glass::new(r, Corner::Circular(CORNER * 1.6), design::PAGE).presence((k * 4.0).min(1.0));
+    let mut glass = Glass::new(r, Corner::Circular(at(CORNER * 1.6, edge).max(0.0)), design::PAGE).presence((k * 4.0).min(1.0));
     let back = ctx.prepare_glass(id, &mut glass, false);
     ctx.painter(layer, Rect::EVERYTHING).glass(&glass);
     if !open {
@@ -53,7 +59,7 @@ pub fn page<R>(
     let stage = Rect { min: inner.min, max: vec2(column.min.x - PAD, inner.max.y) };
     let mut ui = Ui::new(ctx, layer, id, inner);
     ui.surface = back.surface();
-    ui.clip = r.shrink(1.0);
+    ui.clip = r.intersect(full).shrink(1.0);
     ui.opacity = ((k - 0.35) / 0.65).clamp(0.0, 1.0);
     Some(f(&mut ui, stage, column))
 }

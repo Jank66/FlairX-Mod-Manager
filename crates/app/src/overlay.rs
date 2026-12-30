@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use flairx_core::chord::Pressed;
 use flairx_core::engine::Library;
 use flairx_core::library::{self, Category, Mod, Query, View};
 use flairx_core::platform::pad::{self, Pad, PadEvent, Rumble};
@@ -33,7 +34,7 @@ use crate::library_page::Grid;
 use crate::overlay_host::{Order as Told, Report};
 use crate::prompts;
 use crate::pictures::Pictures;
-use crate::side::{self, Pane, Shown};
+use crate::side::{self, Ask, Hot, Pane, Shown};
 use crate::system::load_preset;
 #[cfg(windows)]
 use crate::side::{Link, SideWindow};
@@ -51,6 +52,8 @@ enum Message {
     /// The main window is gone.
     Alone,
     Pad(PadEvent),
+    /// How it went with a hotkey of the selected mod.
+    Hotkey(usize, Result<Pressed, Error>),
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -112,6 +115,13 @@ pub struct Overlay {
     hotkeys: Option<Arc<Shown>>,
     /// The pane with them, where the overlay draws it itself.
     pane: Pane,
+    /// Pressing them, with the overlay out of the way or not.
+    hot: Hot,
+    #[cfg(windows)]
+    cloaked: bool,
+    /// When it was opened.
+    #[cfg(windows)]
+    since: f64,
     #[cfg(windows)]
     link: Arc<Mutex<Link>>,
     /// What was in the grid in the last frame: a new one flies in.
@@ -125,8 +135,8 @@ pub struct Overlay {
     /// The same for the category in the list on the left.
     reveal_category: bool,
     open: bool,
-    /// Frames left to ask for the keyboard in.
-    grab: u8,
+    /// Until when to ask for the keyboard, and since when it is ours.
+    grab: Option<(f64, Option<f64>)>,
     /// The window that had the keyboard before, which is the game.
     before: Option<Handle>,
     backdrop: Backdrop,
@@ -199,6 +209,11 @@ impl Overlay {
             columns: 4,
             hotkeys: None,
             pane: Pane::default(),
+            hot: Hot::default(),
+            #[cfg(windows)]
+            cloaked: false,
+            #[cfg(windows)]
+            since: 0.0,
             #[cfg(windows)]
             link: Arc::default(),
             was: None,
@@ -209,7 +224,7 @@ impl Overlay {
             reveal: true,
             reveal_category: true,
             open: false,
-            grab: 0,
+            grab: None,
             before: None,
             backdrop: Backdrop::default(),
             pretend: None,
@@ -415,6 +430,17 @@ impl Overlay {
     }
 
     #[cfg(test)]
+    pub fn opened(&mut self) -> &mut bool {
+        &mut self.open
+    }
+
+    /// The hotkey that is chosen, and what went wrong with the last one.
+    #[cfg(test)]
+    pub fn hotkey(&self) -> (usize, String) {
+        (self.hot.at, self.hot.note.clone())
+    }
+
+    #[cfg(test)]
     pub fn shown(&self) -> &[usize] {
         &self.shown
     }
@@ -428,7 +454,21 @@ impl Overlay {
         prompts::flash(ctx, name);
         let s = self.engine.settings();
         let is = |buttons: &str| pad::matches(buttons, held);
-        if is(&s.gamepad_toggle_overlay_combo) {
+        if self.hot.on {
+            if is(&s.gamepad_toggle_overlay_combo) {
+                // The main window closes the overlay.
+            } else if is(&s.gamepad_hotkeys_button) {
+                self.come_back(ctx);
+            } else if is(&s.gamepad_back_button) {
+                // All of it closes, without the overlay on the way.
+                self.hide(ctx);
+            } else if is(&s.gamepad_select_button) {
+                let at = self.hot.at;
+                self.press_hotkey(ctx, at);
+            } else {
+                self.moves(name, held);
+            }
+        } else if is(&s.gamepad_toggle_overlay_combo) {
             // The main window closes the overlay.
         } else if is(&s.gamepad_select_button) {
             self.select();
@@ -446,6 +486,8 @@ impl Overlay {
             if let Some(c) = self.category().map(str::to_owned) {
                 self.star_category(&c);
             }
+        } else if is(&s.gamepad_hotkeys_button) {
+            self.go_away(ctx);
         } else {
             self.moves(name, held);
         }
@@ -453,6 +495,14 @@ impl Overlay {
 
     /// What repeats while it is held.
     fn moves(&mut self, name: &str, held: &[&str]) {
+        if self.hot.on {
+            match name {
+                "XB ↑" | "XB L↑" | "XB R↑" => self.step_hotkey(false),
+                "XB ↓" | "XB L↓" | "XB R↓" => self.step_hotkey(true),
+                _ => {}
+            }
+            return;
+        }
         let s = self.engine.settings();
         if pad::matches(&s.gamepad_next_category_button, held) {
             return self.step_category(true);
@@ -471,6 +521,124 @@ impl Overlay {
         }
     }
 
+    // ---- Hotkeys ----
+
+    /// Leaves nothing but the hotkeys of the selected mod, at the edge of the
+    /// screen, to press them while the game is seen.
+    fn go_away(&mut self, ctx: &mut Context) {
+        let Some(m) = self.selected_mod() else { return };
+        let Some(shown) = self.hotkeys.clone().filter(|h| h.path == m.path) else { return };
+        let can = |i: &usize| shown.keys.get(*i).is_some_and(|h| h.can_be_pressed());
+        if !can(&self.hot.at) {
+            self.hot.at = (0..shown.keys.len()).find(can).unwrap_or(0);
+        }
+        if shown.keys.is_empty() {
+            return;
+        }
+        self.question = None;
+        self.hot.on = true;
+        #[cfg(windows)]
+        {
+            // Without the window for the pane the overlay draws it.
+            let there = self.link.lock().expect("not poisoned").side.is_some();
+            if let Some(h) = self.backdrop.handle.filter(|_| there) {
+                h.cloak(true);
+                self.cloaked = true;
+            }
+        }
+        self.shake(Rumble(0, 25_000, 120));
+        self.tell_pane(ctx);
+    }
+
+    /// The overlay is there again, and the pane beside it.
+    fn come_back(&mut self, ctx: &mut Context) {
+        self.hot.on = false;
+        self.reveal = true;
+        #[cfg(windows)]
+        self.uncloak();
+        self.shake(Rumble(0, 25_000, 120));
+        self.tell_pane(ctx);
+    }
+
+    #[cfg(windows)]
+    fn uncloak(&mut self) {
+        if std::mem::take(&mut self.cloaked)
+            && let Some(h) = self.backdrop.handle
+        {
+            h.cloak(false);
+        }
+    }
+
+    /// The overlay may get no frames while it is out of the way, so the pane
+    /// is told at once.
+    fn tell_pane(&self, ctx: &mut Context) {
+        #[cfg(windows)]
+        {
+            let left = self.engine.settings().overlay_hotkeys_side == "Left";
+            let mut l = self.link.lock().expect("not poisoned");
+            l.hot = self.hot.clone();
+            l.edge = self.hot.on.then_some(left);
+        }
+        ctx.waker().iter().for_each(rust_glass::Waker::wake);
+        ctx.request_repaint();
+    }
+
+    /// To the next hotkey that can be pressed, and round again.
+    fn step_hotkey(&mut self, forward: bool) {
+        let Some(shown) = self.hotkeys.clone() else { return };
+        let (at, n) = (self.hot.at, shown.keys.len());
+        let next = (1..=n).map(|k| if forward { (at + k) % n } else { (at + n - k) % n });
+        if let Some(i) = next.into_iter().find(|i| shown.keys[*i].can_be_pressed()) {
+            self.hot.at = i;
+            self.shake_on_the_way(Rumble(0, 15_000, 50));
+        }
+    }
+
+    /// Presses a hotkey of the selected mod for the game, on a thread, as that
+    /// takes a moment.
+    fn press_hotkey(&mut self, ctx: &mut Context, at: usize) {
+        let Some(shown) = self.hotkeys.clone() else { return };
+        let Some(id) = hotkeys::ids(&shown.keys).into_iter().nth(at) else { return };
+        self.hot.at = at;
+        self.hot.pressed = (at, self.hot.pressed.1 + 1);
+        self.hot.note.clear();
+        let (engine, tx, waker) = (self.engine.clone(), self.tx.clone(), ctx.waker());
+        std::thread::spawn(move || {
+            let result = engine.press_hotkey(&shown.path, &id);
+            let _ = tx.send(Message::Hotkey(at, result));
+            waker.iter().for_each(rust_glass::Waker::wake);
+        });
+        self.tell_pane(ctx);
+    }
+
+    fn hotkey_pressed(&mut self, ctx: &mut Context, at: usize, result: Result<Pressed, Error>) {
+        let lang = self.engine.lang();
+        let note = match result {
+            Ok(Pressed::Sent | Pressed::Busy) => String::new(),
+            Ok(Pressed::NoKey) => lang.get("phone.press_gone").to_owned(),
+            Ok(Pressed::ModOff) => lang.get("phone.press_off").to_owned(),
+            Ok(Pressed::NoGame) => lang.get("game.f10_no_game").to_owned(),
+            Ok(Pressed::NotInFront) => lang.get("phone.press_front").to_owned(),
+            Ok(Pressed::Shielded) => lang.get("errors.needs_admin").to_owned(),
+            Err(e) => self.engine.explain(&e),
+        };
+        if note.is_empty() {
+            self.shake(Rumble(20_000, 20_000, 120));
+            return;
+        }
+        self.hot.note = note;
+        self.hot.pressed = (at, self.hot.pressed.1 + 1);
+        self.tell_pane(ctx);
+    }
+
+    fn asked(&mut self, ctx: &mut Context, ask: Ask) {
+        match ask {
+            Ask::Press(at) => self.press_hotkey(ctx, at),
+            Ask::Toggle if self.hot.on => self.come_back(ctx),
+            Ask::Toggle => self.go_away(ctx),
+        }
+    }
+
     // ---- Window ----
 
     /// Opens over the game and takes the keyboard, so neither keys nor the
@@ -481,8 +649,13 @@ impl Overlay {
         }
         self.open = true;
         self.before = Handle::in_front();
-        self.grab = 10;
+        self.grab = Some((ctx.time + 3.0, None));
         self.reveal = true;
+        #[cfg(windows)]
+        {
+            self.uncloak();
+            self.since = ctx.time;
+        }
         ctx.host_commands.push(HostCommand::Show);
         if self.engine.settings().gamepad_enabled {
             let (tx, waker) = (self.tx.clone(), ctx.waker());
@@ -501,10 +674,17 @@ impl Overlay {
             return;
         }
         self.open = false;
+        // It stays out of sight until it opens again. Where it ends instead,
+        // its last picture is not the whole overlay either.
+        if STAYS {
+            self.hot = Hot::default();
+        }
         #[cfg(windows)]
         {
             let mut l = self.link.lock().expect("not poisoned");
-            (l.room, l.shown) = (None, None);
+            (l.room, l.shown, l.hot) = (None, None, Hot::default());
+            l.asks.clear();
+            l.stay();
             l.conceal();
         }
         self.pad = None;
@@ -636,6 +816,19 @@ impl App for Overlay {
                 Message::Pad(_) if !self.open => {}
                 Message::Pad(PadEvent::Pressed { name, held }) => self.pressed(ctx, name, &held),
                 Message::Pad(PadEvent::Repeat(name)) => self.moves(name, &[name]),
+                // Of the time before it was closed.
+                Message::Hotkey(..) if self.hot.pressed.1 == 0 => {}
+                Message::Hotkey(at, result) => self.hotkey_pressed(ctx, at, result),
+            }
+            if self.hot.on {
+                self.tell_pane(ctx);
+            }
+        }
+        #[cfg(windows)]
+        {
+            let asks = std::mem::take(&mut self.link.lock().expect("not poisoned").asks);
+            for ask in asks {
+                self.asked(ctx, ask);
             }
         }
     }
@@ -663,13 +856,18 @@ impl App for Overlay {
         let clear = if behind == Behind::Nothing || ctx.window.maximized { 0.0 } else { reserve() };
         ctx.screen.max.x -= clear;
         let main = ctx.screen;
-        design::sheet(ctx, behind, s.glass_clarity);
-        self.arrive(ctx);
-        self.rail(ctx);
-        let area = Rect { min: vec2(main.min.x + RAIL + GAP, main.min.y), max: main.max - vec2(GAP, 0.0) };
-        region(ctx, "mods", area, |ui| self.mods(ui));
-        self.bar(ctx, area);
-        self.hints(ctx, area);
+        // Out of the way there is nothing but the pane.
+        if !self.hot.on || behind == Behind::Nothing {
+            design::sheet(ctx, behind, s.glass_clarity);
+        }
+        if !self.hot.on {
+            self.arrive(ctx);
+            self.rail(ctx);
+            let area = Rect { min: vec2(main.min.x + RAIL + GAP, main.min.y), max: main.max - vec2(GAP, 0.0) };
+            region(ctx, "mods", area, |ui| self.mods(ui));
+            self.bar(ctx, area);
+            self.hints(ctx, area);
+        }
         self.hotkeys(ctx, whole, clear > 0.0, behind, s.glass_clarity);
     }
 }
@@ -679,23 +877,54 @@ const RAIL: f32 = 232.0;
 const HINTS: f32 = 44.0;
 
 impl Overlay {
-    /// Windows may give the keyboard to nobody at first.
+    /// Takes the keyboard from the game, which else listens to the controller
+    /// as well. Windows may refuse at first, and a window can believe it has
+    /// the keyboard while the game is still in front, so the system is asked
+    /// which one is, until it is ours and stays so.
     fn keep_keyboard(&mut self, ctx: &mut Context) {
-        if self.grab == 0 {
+        const SETTLED: f64 = 0.4;
+        let (Some((until, ours)), Some(h)) = (self.grab, self.backdrop.handle) else { return };
+        let front = Handle::in_front();
+        let ours = (front == Some(h)).then(|| ours.unwrap_or(ctx.time));
+        if !self.open || ours.is_some_and(|t| ctx.time - t >= SETTLED) {
+            self.grab = None;
             return;
         }
-        self.grab = if ctx.window.focused { 0 } else { self.grab - 1 };
-        if self.grab > 0 {
-            if let Some(h) = self.backdrop.handle {
-                h.focus();
-            }
-            ctx.request_repaint();
+        if ctx.time > until {
+            log::warn!("overlay: Windows keeps {front:?} in front, the game hears the controller, too");
+            self.grab = None;
+            return;
         }
+        self.grab = Some((until, ours));
+        if ours.is_none() {
+            h.focus();
+        }
+        ctx.request_repaint_after(Duration::from_millis(50));
     }
 
     fn keyboard(&mut self, ctx: &mut Context) {
+        // Hotkeys that are pressed for the game arrive here, too.
+        if self.engine.is_pressing() {
+            ctx.input.keys.clear();
+            return;
+        }
         // In order, and all of them: a slow frame can hold several.
         for (key, _) in std::mem::take(&mut ctx.input.keys) {
+            if self.hot.on {
+                let at = self.hot.at;
+                match key {
+                    Key::Escape => {
+                        self.hide(ctx);
+                        break;
+                    }
+                    Key::Enter => self.press_hotkey(ctx, at),
+                    Key::Up => self.step_hotkey(false),
+                    Key::Down => self.step_hotkey(true),
+                    _ => {}
+                }
+                self.tell_pane(ctx);
+                continue;
+            }
             match key {
                 Key::Escape => self.back(ctx),
                 Key::Enter => self.select(),
@@ -827,10 +1056,12 @@ impl Overlay {
         let presets = self.place.show == Show::Presets;
         // Presets have neither a category nor a star.
         let of_mods = |button| if presets { "" } else { button };
-        let list: [(&[&str], &str); 4] = [
+        let has_keys = !presets && self.hotkeys.as_ref().is_some_and(|h| !h.keys.is_empty());
+        let list: [(&[&str], &str); 5] = [
             (&[&s.gamepad_prev_category_button, &s.gamepad_next_category_button], "common.category"),
             (&[&s.gamepad_select_button], if presets { "presets.load_preset" } else { "overlay.hint_switch" }),
             (&[of_mods(&s.gamepad_mod_favorite_button)], "common.favorite"),
+            (&[if has_keys { s.gamepad_hotkeys_button.as_str() } else { "" }], "keys.title"),
             (&[&s.gamepad_back_button], "common.close"),
         ];
         let style = TextStyle::new(13.0).weight(Weight::Medium);
@@ -911,8 +1142,14 @@ impl Overlay {
         if let Some(m) = m.as_ref().filter(|m| self.hotkeys.as_ref().is_none_or(|h| h.path != m.path)) {
             let keys = hotkeys::load(&m.path).hotkeys;
             self.hotkeys = Some(Arc::new(Shown { path: m.path.clone(), name: m.name.clone(), keys }));
+            self.hot.at = 0;
         }
         let shown = self.hotkeys.clone().filter(|h| m.is_some() && !h.keys.is_empty());
+        if self.hot.on && shown.is_none() {
+            self.come_back(ctx);
+        }
+        let s = self.engine.settings();
+        self.hot.button = if self.shows_pad() { pad::button(&s.gamepad_select_button) } else { String::new() };
         #[cfg(windows)]
         let shown = if self.pass_on(ctx, &shown) { None } else { shown };
 
@@ -923,7 +1160,30 @@ impl Overlay {
             return;
         }
         let id = Id::new("side");
-        if clear {
+        let hot = self.hot.clone();
+        let away = ctx.animate_bool(id.with("away"), hot.on && shown.is_some(), Tuning::new(0.58, 0.82));
+        if away > 0.002 {
+            // On its way to the edge of the window, or there.
+            let from = if clear {
+                vec2(main.max.x + side::APART, side::LOWER)
+            } else {
+                vec2(main.max.x - side::WIDTH - GAP, GAP + BAR + GAP)
+            };
+            let left = s.overlay_hotkeys_side == "Left";
+            let x = if left { whole.min.x + side::APART } else { whole.max.x - side::WIDTH - side::APART };
+            let at = from.lerp(vec2(x, (whole.height() - high) * 0.5), away);
+            let r = rect(at.x, at.y, side::WIDTH, high);
+            let layer = ctx.layer(id.with("away"), Order::Window);
+            let mut ui = Ui::new(ctx, layer, id, r);
+            ui.clip = whole;
+            let glass = design::sheet_at(ui.ctx, r, behind, clarity, true);
+            ui.painter().glass(&glass);
+            if let Some(ask) = self.pane.show(&mut ui, r, &hot) {
+                self.asked(ctx, ask);
+            }
+            return;
+        }
+        let ask = if clear {
             // Only what has come out from behind the overlay is seen.
             let x = main.max.x - side::WIDTH + (side::WIDTH + side::APART) * out;
             let r = rect(x, side::LOWER, side::WIDTH, high);
@@ -933,30 +1193,42 @@ impl Overlay {
             ui.clip = seen;
             let glass = design::sheet_at(ui.ctx, r, behind, clarity, true);
             ui.painter().glass(&glass);
-            self.pane.show(&mut ui, r);
+            self.pane.show(&mut ui, r, &hot)
         } else {
             let x = main.max.x + GAP - (side::WIDTH + 2.0 * GAP) * out;
             let r = rect(x, GAP + BAR + GAP, side::WIDTH, high);
             let pane = Panel::new("side", r).corner(Corner::Circular(CORNER * 1.6)).padding(0.0);
-            pane.material(ctx.theme.thick).show(ctx, |ui| self.pane.show(ui, r));
+            pane.material(ctx.theme.thick).show(ctx, |ui| self.pane.show(ui, r, &hot))
+        };
+        if let Some(ask) = ask {
+            self.asked(ctx, ask);
         }
     }
 
     /// Gives the hotkeys to the window beside the overlay. False if there is
-    /// none, or no room for it on the screen.
+    /// none, or no room for it on the screen: then they are shown in here.
     #[cfg(windows)]
     fn pass_on(&mut self, ctx: &mut Context, shown: &Option<Arc<Shown>>) -> bool {
         let room = self.room(ctx);
         let mut l = self.link.lock().expect("not poisoned");
-        if room.is_none() || shown.is_none() {
+        if room.is_none() && !l.is_away() || shown.is_none() {
             // Nobody would take it.
             l.by = 0.0;
         }
-        if (l.room, &l.shown) != (room, shown) || l.by != 0.0 {
-            (l.room, l.shown) = (room, shown.clone());
+        if (l.room, &l.shown, &l.hot) != (room, shown, &self.hot) || l.by != 0.0 {
+            (l.room, l.shown, l.hot) = (room, shown.clone(), self.hot.clone());
             ctx.waker().iter().for_each(rust_glass::Waker::wake);
         }
-        room.is_some()
+        // The window for the pane is made a moment after this one, and before
+        // this one is shown nobody knows how much room there is. The pane does
+        // not come out in here meanwhile.
+        let waits = !self.open || l.side.is_none() && ctx.time - self.since < 10.0;
+        let passed = room.is_some() || l.is_away() || waits;
+        drop(l);
+        if passed {
+            self.pane = Pane::default();
+        }
+        passed
     }
 
     /// Whether the window with the hotkeys has room beside the overlay, and

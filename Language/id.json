@@ -67,7 +67,6 @@
     "launcher_not_found": "Launcher XXMI tidak ditemukan",
     "launcher_not_found_about": "Launcher XXMI tidak ditemukan. Silakan unduh dan instal untuk meluncurkan game.",
     "start": "Mulai Launcher XXMI",
-    "choose": "PILIH GAME",
     "show": "Tampilkan",
     "exit": "Keluar",
     "starter_pack_ready": "Starter Pack Tersedia",
@@ -312,6 +311,7 @@
     "authors": "Pembuat",
     "mods": "Mod",
     "hidden": "Disembunyikan oleh pengaturan Anda: {0}",
+    "hide_installed": "Sembunyikan yang Terinstal",
     "search": "Mod, pembuat, alamat, atau ID",
     "refresh": "Segarkan",
     "replies": "Balasan ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Tab sebelumnya",
     "pad_layout": "Tetap",
     "pad_layout_about": "D-pad dan stik kiri memilih mod, stik kanan menggulir tombol pintasnya.",
-    "combo_used": "Overlay sudah memakai tombol ini. Pilih kombinasi dari setidaknya dua tombol lain."
+    "combo_used": "Overlay sudah memakai tombol ini. Pilih kombinasi dari setidaknya dua tombol lain.",
+    "hotkeys_button": "Hanya Tombol Pintas",
+    "hotkeys_side": "Tepi layar untuk tombol pintas",
+    "side_left": "Kiri",
+    "side_right": "Kanan"
   },
   "panel": {
     "title": "Panel di peramban",

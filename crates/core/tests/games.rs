@@ -482,6 +482,22 @@ fn tags_and_sizes(h: &Home) {
     e.tag_mods(&both, "blue", false).unwrap();
     assert!(library::tags(&e.library().mods).is_empty());
     e.delete_category(&h.category("Pine")).unwrap();
+
+    // Another mod in the same folder does not get the size of the one that
+    // was there, however far that was measured.
+    for i in 0..150 {
+        h.write(&format!("Pine/Again/{}.buf", i % 7), "");
+        e.reload();
+        std::thread::sleep(Duration::from_micros(i * 37 % 1500));
+        std::fs::remove_dir_all(h.mods().join("Pine/Again")).unwrap();
+        h.write("Pine/Again/mesh.buf", &"x".repeat(50_000));
+        e.reload();
+        wait("the size", || h.get("Again").size > 0);
+        assert!(h.get("Again").size > 50_000, "round {i}: {}", h.get("Again").size);
+        std::fs::remove_dir_all(h.mods().join("Pine/Again")).unwrap();
+    }
+    e.reload();
+    e.delete_category(&h.category("Pine")).unwrap();
 }
 
 fn presets_of_others(h: &Home) {
@@ -608,7 +624,10 @@ fn metadata_and_pictures(h: &Home) {
     .unwrap();
     e.fetch_metadata();
     h.done();
-    assert_eq!(h.view(View::Gone), ["Hat"]);
+    assert!(h.get("Hat").gone && !h.get("Bow").gone);
+    let gone = h.view(View::Gone);
+    assert!(gone.contains(&"Hat".into()) && !gone.contains(&name), "{gone:?}");
+    assert!(gone.contains(&"Bow".into()), "one without a link has no page either");
     assert_eq!(json(h).text("version"), "1.4", "what is known stays");
     assert!(!h.get("Hat").outdated, "there is nothing to update to");
     e.edit_mod(&hat.path, |j| {
@@ -617,7 +636,7 @@ fn metadata_and_pictures(h: &Home) {
         j.set("gbChangeDate", "");
     })
     .unwrap();
-    assert!(h.view(View::Gone).is_empty());
+    assert!(!h.get("Hat").gone);
     assert!(h.view(View::Outdated).contains(&name), "{:?}", h.view(View::Outdated));
     assert_eq!(h.view(View::Broken), ["Bow"]);
     e.mark_checked(&first.path);
@@ -969,7 +988,7 @@ fn the_code_and_the_texts_fit() {
         }
     }
     // The end of these comes from a value.
-    let open = ["settings.theme_", "settings.trail_", "settings.material_", "pictures.crop_type_", "log.level_", "about.poke_", "backups.place_"];
+    let open = ["settings.theme_", "settings.trail_", "settings.material_", "pictures.crop_type_", "log.level_", "about.poke_", "backups.place_", "keys.side_"];
     let mut left: Vec<String> = Vec::new();
     for (group, texts) in en.iter().filter_map(|(g, t)| Some((g, t.as_object()?))) {
         let keys: Vec<_> = texts.keys().map(|name| format!("{group}.{name}")).collect();

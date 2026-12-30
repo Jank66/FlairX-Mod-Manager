@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher がありません",
     "launcher_not_found_about": "XXMI Launcher が見つかりませんでした。ゲームを起動するためにダウンロードしてインストールしてください。",
     "start": "XXMI Launcher を開始",
-    "choose": "ゲームを選択",
     "show": "表示",
     "exit": "終了",
     "starter_pack_ready": "スターターパック利用可能",
@@ -312,6 +311,7 @@
     "authors": "作者",
     "mods": "Mod",
     "hidden": "設定により非表示: {0}",
+    "hide_installed": "インストール済みの Mod を隠す",
     "search": "Mod、作者、アドレス、ID",
     "refresh": "更新する",
     "replies": "返信 ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "前のタブ",
     "pad_layout": "固定",
     "pad_layout_about": "十字キーと左スティックで Mod を選び、右スティックでホットキーをスクロールします。",
-    "combo_used": "これらのボタンはすでにオーバーレイが使っています。ほかのボタンを 2 つ以上組み合わせてください。"
+    "combo_used": "これらのボタンはすでにオーバーレイが使っています。ほかのボタンを 2 つ以上組み合わせてください。",
+    "hotkeys_button": "ホットキーのみ",
+    "hotkeys_side": "ホットキーを置く画面の端",
+    "side_left": "左",
+    "side_right": "右"
   },
   "panel": {
     "title": "ブラウザーのパネル",

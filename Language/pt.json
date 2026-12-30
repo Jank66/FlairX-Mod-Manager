@@ -67,7 +67,6 @@
     "launcher_not_found": "Lançador XXMI não encontrado",
     "launcher_not_found_about": "O Lançador XXMI não foi encontrado. Por favor, descarregue e instale-o para iniciar o jogo.",
     "start": "Iniciar lançador XXMI",
-    "choose": "SELECIONAR JOGO",
     "show": "Mostrar",
     "exit": "Sair",
     "starter_pack_ready": "Pacote inicial disponível",
@@ -312,6 +311,7 @@
     "authors": "Autores",
     "mods": "Mods",
     "hidden": "Ocultos pelas suas definições: {0}",
+    "hide_installed": "Ocultar os instalados",
     "search": "Mods, autores, endereço ou ID",
     "refresh": "Atualizar",
     "replies": "Respostas ({0})",
@@ -591,7 +591,7 @@
     "controller_not_connected": "Nenhum comando detetado",
     "controller_test": "Testar",
     "select_button": "Selecionar / alternar mod",
-    "back_button": "Voltar / Fechar Overlay",
+    "back_button": "Voltar / Fechar overlay",
     "next_category": "Próxima categoria",
     "prev_category": "Categoria anterior",
     "toggle_overlay_combo": "Combinação para o overlay",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Separador anterior",
     "pad_layout": "Fixo",
     "pad_layout_about": "A cruz e o manípulo esquerdo escolhem um mod, o direito percorre os atalhos dele.",
-    "combo_used": "O overlay já usa estes botões. Escolha uma combinação de pelo menos dois outros."
+    "combo_used": "O overlay já usa estes botões. Escolha uma combinação de pelo menos dois outros.",
+    "hotkeys_button": "Só atalhos",
+    "hotkeys_side": "Margem do ecrã para os atalhos",
+    "side_left": "Esquerda",
+    "side_right": "Direita"
   },
   "panel": {
     "title": "Painel no navegador",

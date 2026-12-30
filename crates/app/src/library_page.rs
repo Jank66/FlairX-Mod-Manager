@@ -82,7 +82,7 @@ impl Shell {
     }
 
     pub fn library_page(&mut self, ctx: &mut Context, area: Rect) {
-        let main = under_page(area, self.detail.is_some());
+        let main = tiles_area(area);
         let categories = self.view == View::Categories && self.search.trim().is_empty();
         let count = if categories { self.rail_categories.len() } else { self.shown.len() };
 
@@ -737,10 +737,9 @@ pub fn page_scroll(id: &'static str) -> ScrollArea<'static> {
     ScrollArea::new().id(id).insets(BELOW, design::UNDER).fade(0.0, 20.0).bar_inset(design::BESIDE_PAGE)
 }
 
-/// Where the tiles of a part are. They end where the page of one of them does
-/// while it is open, so that nothing looks out below it.
-pub fn under_page(area: Rect, open: bool) -> Rect {
-    Rect { min: area.min + vec2(GAP, 0.0), max: area.max - vec2(GAP, if open { GAP } else { 0.0 }) }
+/// Where the tiles of a part are.
+pub fn tiles_area(area: Rect) -> Rect {
+    Rect { min: area.min + vec2(GAP, 0.0), max: area.max - vec2(GAP, 0.0) }
 }
 
 /// Equal tiles over the whole width.
@@ -777,7 +776,10 @@ impl Grid {
         let top = ui.next_pos();
         let first = ((ui.clip.min.y - top.y) / step.y).floor().max(0.0) as usize;
         let last = first + (ui.clip.height() / step.y).ceil() as usize + 2;
-        ui.reserve(vec2(0.0, count.div_ceil(self.columns) as f32 * step.y));
+        // From here on, whatever is above the tiles.
+        if count > 0 {
+            ui.allocate(vec2(0.0, count.div_ceil(self.columns) as f32 * step.y));
+        }
         (first * self.columns..(last * self.columns).min(count))
             .map(|i| (i, self.place(i).translate(top)))
             .collect()

@@ -8,12 +8,14 @@ use std::sync::Arc;
 
 use flairx_core::hotkeys::Hotkey;
 use rust_glass::accessibility::Role;
+use rust_glass::context::Cursor;
 use rust_glass::geometry::smoothstep;
 use rust_glass::prelude::*;
-use rust_glass::widgets::scroll::{scroll_by, set_scroll_offset};
+use rust_glass::widgets::scroll::{scroll_by, scroll_offset, set_scroll_offset};
 
 use crate::components as c;
-use crate::design::PAD;
+use crate::design::{GOOD, PAD, WARN};
+use crate::prompts;
 
 /// Size of the pane, its distance from the overlay, and how much lower than
 /// that it starts.
@@ -27,6 +29,10 @@ const BESIDE: f32 = 10.0;
 /// It waits this long before it goes back, so it does not come and go on the
 /// way over the mods.
 const PATIENCE: f64 = 0.8;
+/// Seconds a hotkey is lit after it was pressed, and it says why that did
+/// nothing.
+const LIT: f64 = 0.55;
+const NOTE: f64 = 4.0;
 
 /// What is in the pane.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +40,29 @@ pub struct Shown {
     pub path: PathBuf,
     pub name: String,
     pub keys: Vec<Hotkey>,
+}
+
+/// The pane as something to press hotkeys with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hot {
+    /// The overlay is out of the way, and the pane at the edge of the screen.
+    pub on: bool,
+    /// The hotkey that is chosen.
+    pub at: usize,
+    /// The button of the controller that presses it, if one is there.
+    pub button: String,
+    /// The hotkey that was pressed last, and a number that is new each time.
+    pub pressed: (usize, u32),
+    /// Why that did nothing.
+    pub note: String,
+}
+
+/// What a click in the pane is for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ask {
+    Press(usize),
+    /// To the edge of the screen, or back to the overlay.
+    Toggle,
 }
 
 #[derive(Default)]
@@ -47,6 +76,11 @@ pub struct Pane {
     pub by: f32,
     out: Spring,
     height: Spring,
+    /// The number of the last press, and when it came.
+    last: u32,
+    lit: f64,
+    /// The hotkey that was brought into sight.
+    reached: usize,
 }
 
 impl Pane {
@@ -86,18 +120,41 @@ impl Pane {
     }
 
     /// The name of the mod, and its hotkeys one below the other.
-    pub fn show(&mut self, ui: &mut Ui, r: Rect) {
-        let Some(shown) = self.shown.clone() else { return };
+    pub fn show(&mut self, ui: &mut Ui, r: Rect, hot: &Hot) -> Option<Ask> {
+        let shown = self.shown.clone()?;
+        if self.last != hot.pressed.1 {
+            (self.last, self.lit) = (hot.pressed.1, ui.ctx.time);
+        }
+        let mut ask = None;
+        let warns = !hot.note.is_empty() && ui.ctx.time - self.lit < NOTE;
+        if warns {
+            ui.ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        }
         let inner = Rect { min: r.min + Vec2::splat(PAD), max: r.max - vec2(PAD, 4.0) };
         ui.in_rect("hotkeys", inner, |ui| {
             let text = ui.surface.text_color();
-            c::line(ui, &shown.name, TextStyle::new(15.0).weight(Weight::Semibold), text);
-            let list = Rect { min: vec2(inner.min.x, inner.min.y + HEAD), max: inner.max };
-            ui.in_rect("list", list, |ui| self.list(ui, &shown.keys, list));
+            let name = rect(inner.min.x, inner.min.y, inner.width() - 32.0, HEAD);
+            // A long note pushes the hotkeys down.
+            let mut head = HEAD;
+            if warns {
+                let l = ui.layout_text(&hot.note, &TextStyle::new(11.5).weight(Weight::Medium).wrap(name.width()));
+                ui.painter().text(name.min - vec2(0.0, 6.0), &l, WARN.lerp(text, 0.3));
+                head = head.max(l.size.y + 2.0);
+            } else {
+                ui.in_rect("name", name, |ui| c::line(ui, &shown.name, TextStyle::new(15.0).weight(Weight::Semibold), text));
+            }
+            if out_key(ui, rect(inner.max.x - 26.0, inner.min.y - 4.0, 26.0, 26.0), hot.on) {
+                ask = Some(Ask::Toggle);
+            }
+            let list = Rect { min: vec2(inner.min.x, inner.min.y + head), max: inner.max };
+            let pressed = ui.in_rect("list", list, |ui| self.list(ui, &shown.keys, list, hot));
+            ask = ask.or(pressed.map(Ask::Press));
         });
+        ask
     }
 
-    fn list(&mut self, ui: &mut Ui, keys: &[Hotkey], r: Rect) {
+    /// Returns the hotkey that was clicked.
+    fn list(&mut self, ui: &mut Ui, keys: &[Hotkey], r: Rect, hot: &Hot) -> Option<usize> {
         let by = std::mem::take(&mut self.by);
         let age = (ui.ctx.time - self.since) as f32;
         if age < 0.05 {
@@ -105,10 +162,37 @@ impl Pane {
         } else if by != 0.0 {
             scroll_by(ui, "keys", vec2(0.0, by));
         }
+        if hot.on && self.reached != hot.at {
+            self.reached = hot.at;
+            // With the next one in sight, too.
+            let top = hot.at as f32 * LINE;
+            let least = (top + 2.0 * LINE - r.height()).max(0.0).min(top);
+            let now = scroll_offset(ui, "keys").y;
+            scroll_by(ui, "keys", vec2(0.0, now.clamp(least, top) - now));
+        }
+        let since = ui.ctx.time - self.lit;
+        let lit = if self.last > 0 && since < LIT { 1.0 - (since / LIT) as f32 } else { 0.0 };
+        if lit > 0.0 {
+            ui.ctx.request_repaint();
+        }
+        // Room for the frame of the chosen one.
+        let aside = 7.0 * ui.ctx.animate_bool(Id::new("hotkeys aside"), hot.on, Tuning::SMOOTH);
+        let accent = ui.ctx.theme.accent;
+        let mut clicked = None;
         let key = keys.iter().map(|h| c::keycap_width(ui, &h.key)).fold(0.0, f32::max).min(r.width() * 0.62);
         let (calm, seen) = (ui.ctx.theme.reduce_motion, ui.opacity);
         ScrollArea::new().id("keys").height(r.height()).fade(4.0, 10.0).show(ui, |ui| {
             ui.spacing = 0.0;
+            if hot.on && hot.at < keys.len() {
+                let first = ui.next_pos();
+                let place = rect(first.x + 1.0, first.y + hot.at as f32 * LINE + 1.0, r.width() - 2.0, LINE - 2.0);
+                // It glides from one to the next.
+                let place = ui.ctx.morph(Id::new("chosen hotkey"), Id::new(("chosen hotkey", hot.at)), place);
+                let round = Corner::Circular(9.0);
+                let mut p = ui.painter();
+                p.fill(place, round, accent.alpha(0.28));
+                p.stroke(place, round, 1.2, accent.lerp(Color::WHITE, 0.35).alpha(0.75));
+            }
             for (i, h) in keys.iter().enumerate() {
                 let line = ui.allocate(vec2(r.width(), LINE));
                 // They fly in one after the other, a little too far at first.
@@ -119,15 +203,59 @@ impl Pane {
                 let left = t - 1.0;
                 let come = 1.0 + left * left * (2.9 * left + 1.9);
                 ui.opacity = seen * smoothstep(0.0, 0.5, t);
-                let at = line.min + vec2(-46.0 * (1.0 - come), (LINE - 24.0) * 0.5);
-                draw_hotkey(ui, at, h, key, r.width() - key - BESIDE);
+                let round = Corner::Circular(9.0);
+                let inside = line.shrink2(vec2(1.0, 1.0));
+                if h.can_be_pressed() {
+                    let hit = ui.interact(Id::new(("press hotkey", i)), line, Sense::Click);
+                    let over = ui.ctx.animate_bool(hit.id.with("over"), hit.hovered, Tuning::SNAP);
+                    if hit.hovered {
+                        ui.ctx.cursor = Cursor::Pointer;
+                    }
+                    if hit.clicked {
+                        clicked = Some(i);
+                    }
+                    if over > 0.01 {
+                        let fill = ui.surface.fill_color();
+                        ui.painter().fill(inside, round, fill.fade(over));
+                    }
+                }
+                if lit > 0.0 && hot.pressed.0 == i {
+                    let color = if hot.note.is_empty() { GOOD } else { WARN };
+                    let mut p = ui.painter();
+                    p.fill(inside, round, color.fade(0.60 * lit));
+                    p.stroke(inside, round, 1.5, color.lerp(Color::WHITE, 0.4).fade(lit));
+                }
+                let chosen = hot.on && hot.at == i && !hot.button.is_empty();
+                let less = aside + if chosen { 30.0 } else { 0.0 };
+                let at = line.min + vec2(aside - 46.0 * (1.0 - come), (LINE - 24.0) * 0.5);
+                draw_hotkey(ui, at, h, key, r.width() - key - BESIDE - less);
+                if chosen {
+                    let place = Rect::from_center_size(vec2(line.max.x - 18.0, line.center().y), Vec2::splat(24.0));
+                    prompts::draw_one(ui, place, &hot.button, 0.0);
+                }
                 ui.opacity = seen;
                 if let Some(n) = ui.access(Id::new(("hotkey", i)), Role::ListItem, line) {
                     n.label(format!("{} {}", h.key, h.description));
                 }
             }
         });
+        clicked
     }
+}
+
+/// The key that sends the pane to the edge of the screen, or back.
+fn out_key(ui: &mut Ui, r: Rect, on: bool) -> bool {
+    let id = ui.make_id("out");
+    let hit = ui.interact(id, r, Sense::Click);
+    let over = ui.ctx.animate_bool(id.with("over"), hit.hovered || on, Tuning::SNAP);
+    if hit.hovered {
+        ui.ctx.cursor = Cursor::Pointer;
+    }
+    let (fill, text) = (ui.surface.strong_fill_color(), ui.surface.text_color());
+    let mut p = ui.painter();
+    p.fill(r, Corner::Circular(8.0), fill.fade(over));
+    p.icon(r.center(), 15.0, Icon::Window, text.fade(0.65 + 0.35 * over));
+    hit.clicked
 }
 
 /// A hotkey in a line 24 points high. The key has the width `key`, and what
@@ -166,24 +294,61 @@ mod window {
         pub by: f32,
         pub overlay: Option<Handle>,
         pub side: Option<Handle>,
+        /// The overlay is out of the way: at the left edge of the screen?
+        pub edge: Option<bool>,
+        pub hot: Hot,
+        /// Clicks in the pane, for the overlay.
+        pub asks: Vec<Ask>,
         out: f32,
         height: f32,
         visible: bool,
+        /// How far it is on the way to that edge, 0 beside the overlay.
+        fly: Option<Spring>,
+        at_left: bool,
     }
 
     impl Link {
+        fn way(&self) -> f32 {
+            self.fly.map_or(0.0, |f| f.value)
+        }
+
+        /// It is at the edge of the screen, or on the way there or back.
+        pub fn is_away(&self) -> bool {
+            self.edge.is_some() || self.way() > 0.002
+        }
+
+        /// Forgets the edge at once, as the overlay closes.
+        pub fn stay(&mut self) {
+            (self.edge, self.fly) = (None, None);
+        }
+
         /// Puts the pane where it is now, right behind the overlay. Also while
         /// the overlay is dragged, so it stays with it.
         pub fn follow(&mut self) {
             let (Some(side), Some(overlay)) = (self.side, self.overlay) else { return };
-            let Some((left, k)) = self.room.zip(overlay.scale()) else { return self.conceal() };
+            let Some(k) = overlay.scale().filter(|_| self.room.is_some() || self.is_away()) else { return self.conceal() };
             let Some(o) = overlay.rect() else { return };
             let px = |v: f32| (v * k).round() as i32;
             let (w, h) = (px(WIDTH), px(self.height).max(1));
             // Out of the way behind it at first.
             let slid = px((WIDTH + APART) * self.out);
-            let x = if left { o.0 - slid } else { o.2 - w + slid };
-            side.put_behind(overlay, (x, o.1 + px(LOWER), w, h));
+            let (mut x, mut y) = match self.room {
+                Some(true) => (o.0 - slid, o.1 + px(LOWER)),
+                Some(false) => (o.2 - w + slid, o.1 + px(LOWER)),
+                // Where the overlay draws it itself.
+                None => (o.2 - w - px(design::GAP), o.1 + px(design::GAP + design::BAR + design::GAP)),
+            };
+            if self.is_away()
+                && let Some(s) = overlay.screen()
+            {
+                let to = (if self.at_left { s.0 + px(APART) } else { s.2 - w - px(APART) }, (s.1 + s.3 - h) / 2);
+                let way = self.way();
+                let part = |a: i32, b: i32| a + ((b - a) as f32 * way).round() as i32;
+                // In an arc, not in a line.
+                let up = px(46.0 * (way.clamp(0.0, 1.0) * std::f32::consts::PI).sin());
+                (x, y) = (part(x, to.0), part(y, to.1) - up);
+            }
+            side.put_behind(overlay, (x, y, w, h));
             self.visible = true;
         }
 
@@ -246,7 +411,7 @@ mod window {
         fn woken(&mut self, _: &mut Context) {
             let mut l = self.link.lock().expect("not poisoned");
             // Without being on the screen it gets no frames to come out in.
-            if l.shown.is_some() && l.room.is_some() && !l.visible {
+            if l.shown.is_some() && (l.room.is_some() || l.edge.is_some()) && !l.visible {
                 (l.out, l.height) = (0.0, 100.0);
                 l.follow();
             }
@@ -262,16 +427,32 @@ mod window {
             self.pane.by += std::mem::take(&mut l.by);
             let high = l.overlay.and_then(Handle::rect).map_or(0, |o| o.3 - o.1) as f32;
             let most = high / ctx.pixels_per_point - 2.0 * LOWER;
-            let shown = l.shown.clone().filter(|_| l.room.is_some());
+            if let Some(left) = l.edge {
+                l.at_left = left;
+            }
+            let goal = f32::from(u8::from(l.edge.is_some()));
+            let mut fly = l.fly.unwrap_or(Spring::new(0.0));
+            if ctx.theme.reduce_motion {
+                fly = Spring::new(goal);
+            } else if fly.step(goal, Tuning::new(0.58, 0.82), ctx.dt) {
+                ctx.request_repaint();
+            }
+            l.fly = Some(fly);
+            let shown = l.shown.clone().filter(|_| l.room.is_some() || l.is_away());
             (l.out, l.height) = self.pane.step(ctx, shown.as_ref(), most.max(80.0));
             if l.out < 0.004 && shown.is_none() {
                 l.conceal();
             } else {
                 l.follow();
             }
+            let hot = l.hot.clone();
             drop(l);
             let all = Rect { min: Vec2::ZERO, max: vec2(WIDTH, ctx.screen.max.y) };
-            region(ctx, "side", all, |ui| self.pane.show(ui, all));
+            let ask = region(ctx, "side", all, |ui| self.pane.show(ui, all, &hot));
+            if let Some(ask) = ask {
+                self.link.lock().expect("not poisoned").asks.push(ask);
+                ctx.waker().iter().for_each(rust_glass::Waker::wake);
+            }
         }
     }
 }

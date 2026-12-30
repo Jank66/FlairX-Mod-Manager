@@ -3,33 +3,39 @@
 use flairx_core::gamebanana::{self as gb, Comment, Entry, Replies};
 use flairx_core::lang::Lang;
 use rust_glass::prelude::*;
+use rust_glass::widgets::scroll::set_scroll_offset;
 
 use crate::browse::{Answer, author_of, cover_key, stats};
-use crate::components as c;
+use crate::components::{self as c, Way};
 use crate::design;
 use crate::pictures::Pictures;
 use crate::shell::Shell;
 use crate::stage;
 
+/// The text about a mod.
+const TEXT: &str = "gb-text";
+
 impl Shell {
-    pub fn browse_detail(&mut self, ui: &mut Ui) {
-        let Some(e) = self.browser.details.clone() else {
-            // Also while it loads the page can be closed.
-            if c::drawer_title(ui, "") {
-                self.browser.close();
-            }
-            return;
-        };
+    /// The column beside the pictures. Returns where its title leads.
+    pub fn browse_detail(&mut self, ui: &mut Ui) -> Option<Way> {
         let lang = self.lang.clone();
-        if c::drawer_title(ui, &e.name) {
-            self.browser.close();
-            return;
-        }
+        // Also while it loads the page can be closed, or left for another.
+        let known = self.browser.at_hand();
+        let way = c::mod_title(ui, &lang, known.as_ref().map_or("", |e| &e.name), self.beside());
+        let Some(e) = self.browser.details.clone() else {
+            // The next text starts at its top.
+            set_scroll_offset(ui, TEXT, Vec2::ZERO);
+            if known.is_some() {
+                ui.space(24.0);
+                ui.horizontal_centered(|ui| ui.spinner());
+            }
+            return way;
+        };
         let by = format!("{}   {}", e.author(), e.version.as_deref().unwrap_or_default());
         let dim = ui.surface.secondary_color();
         c::line(ui, &by, TextStyle::new(12.5), dim);
         self.entry_actions(ui, &e);
-        ScrollArea::new().id("gb-text").fade(6.0, 16.0).bar_inset(-10.0).show(ui, |ui| {
+        ScrollArea::new().id(TEXT).fade(6.0, 16.0).bar_inset(-10.0).show(ui, |ui| {
             let day = |t: i64| flairx_core::modjson::unix_date(t).unwrap_or_else(|| "–".into());
             let (added, changed) = (lang.get("browse.added"), lang.get("browse.date_updated"));
             ui.horizontal(|ui| {
@@ -51,10 +57,11 @@ impl Shell {
             self.entry_comments(ui, &e);
             ui.space(16.0);
         });
+        way
     }
 
     pub fn entry_pictures(&mut self, ui: &mut Ui, r: Rect) {
-        let Some(e) = self.browser.details.clone() else {
+        let Some(e) = self.browser.at_hand() else {
             let middle = Rect::from_center_size(r.center(), Vec2::splat(34.0));
             ui.in_rect("loading", middle, |ui| ui.add(Spinner::new().size(34.0)));
             return;

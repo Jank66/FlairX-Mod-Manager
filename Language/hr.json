@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher nije pronađen",
     "launcher_not_found_about": "XXMI Launcher nije pronađen. Preuzmite ga i instalirajte da biste pokrenuli igru.",
     "start": "Pokreni XXMI Launcher",
-    "choose": "ODABERITE IGRU",
     "show": "Prikaži",
     "exit": "Izađi",
     "starter_pack_ready": "Dostupan početni paket",
@@ -312,6 +311,7 @@
     "authors": "Autori",
     "mods": "Modovi",
     "hidden": "Skriveno vašim postavkama: {0}",
+    "hide_installed": "Sakrij instalirane",
     "search": "Modovi, autori, adresa ili ID",
     "refresh": "Osvježi",
     "replies": "Odgovori ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Prethodna kartica",
     "pad_layout": "Stalno",
     "pad_layout_about": "Križ i lijeva palica biraju mod, a desna palica pomiče njegove prečace.",
-    "combo_used": "Prekrivanje već koristi te gumbe. Odaberite kombinaciju barem dva druga."
+    "combo_used": "Prekrivanje već koristi te gumbe. Odaberite kombinaciju barem dva druga.",
+    "hotkeys_button": "Samo prečaci",
+    "hotkeys_side": "Rub zaslona za prečace",
+    "side_left": "Lijevo",
+    "side_right": "Desno"
   },
   "panel": {
     "title": "Ploča u pregledniku",

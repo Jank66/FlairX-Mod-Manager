@@ -19,6 +19,8 @@ pub type PerGame = BTreeMap<String, Vec<String>>;
 #[serde(rename_all = "PascalCase", default)]
 pub struct Settings {
     pub language_file: Option<String>,
+    /// The file above is the one that fits the system, and changes with it.
+    pub language_of_system: bool,
     #[serde(rename = "XXMIRootDirectory")]
     pub xxmi_root_directory: String,
     #[serde(rename = "GameXXMIRootPaths")]
@@ -86,6 +88,10 @@ pub struct Settings {
     pub gamepad_prev_category_button: String,
     pub gamepad_category_favorite_button: String,
     pub gamepad_mod_favorite_button: String,
+    /// Hides the overlay but for the hotkeys of the mod, and brings it back.
+    pub gamepad_hotkeys_button: String,
+    /// `Left` or `Right`: where the hotkeys are then.
+    pub overlay_hotkeys_side: String,
     pub gamepad_vibrate_on_navigation: bool,
     pub overlay_last_category_path: Option<String>,
     pub overlay_last_mod_index: i32,
@@ -113,6 +119,8 @@ pub struct Settings {
     pub hide_broken_mods: bool,
     #[serde(rename = "HideNSFWMods")]
     pub hide_nsfw_mods: bool,
+    /// In the GameBanana browser.
+    pub hide_installed_mods: bool,
     pub hide_empty_categories: bool,
     pub fast_download_enabled: bool,
     pub max_download_connections: i32,
@@ -169,6 +177,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language_file: None,
+            language_of_system: false,
             xxmi_root_directory: r".\XXMI".into(),
             game_xxmi_root_paths: Default::default(),
             linux_prefixes: Default::default(),
@@ -222,6 +231,8 @@ impl Default for Settings {
             gamepad_prev_category_button: "XB LB".into(),
             gamepad_category_favorite_button: "XB X".into(),
             gamepad_mod_favorite_button: "XB Y".into(),
+            gamepad_hotkeys_button: "XB RS".into(),
+            overlay_hotkeys_side: "Right".into(),
             gamepad_vibrate_on_navigation: false,
             overlay_last_category_path: None,
             overlay_last_mod_index: -1,
@@ -244,6 +255,7 @@ impl Default for Settings {
             skipped_version: None,
             hide_broken_mods: false,
             hide_nsfw_mods: true,
+            hide_installed_mods: false,
             hide_empty_categories: false,
             fast_download_enabled: true,
             max_download_connections: 4,

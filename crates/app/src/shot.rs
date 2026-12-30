@@ -158,6 +158,21 @@ pub fn take(engine: Engine, page: &str, file: &str) -> Result<(), String> {
             h.ctx.set(rust_glass::Id::new(crate::detail::ADD_PICTURES), true);
             h.settle(&mut app, 1.0);
         }
+        if page == "start" {
+            // The bubble a moment after the click.
+            h.ctx.set_accessibility(true);
+            h.step(&mut app, 1.0 / 60.0, &[]);
+            let at = h.ctx.access_nodes().iter().find(|n| n.label == "XXMI").map(|n| n.rect.center());
+            use rust_glass::input::Event as E;
+            for e in at.into_iter().flat_map(|at| [E::PointerMoved(at), E::PointerDown, E::PointerUp]) {
+                h.step(&mut app, 1.0 / 60.0, &[e]);
+            }
+            for _ in 0..11 {
+                // Without the question that would cover it.
+                app.0.engine.take_launch();
+                h.step(&mut app, 1.0 / 60.0, &[]);
+            }
+        }
         if page == "down" {
             // The tab bar is out of the way then.
             for by in [-260.0, 0.0] {

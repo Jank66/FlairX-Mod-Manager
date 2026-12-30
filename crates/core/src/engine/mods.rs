@@ -27,6 +27,7 @@ impl Engine {
             // A mod that was switched meanwhile may be in there as it was.
             if patches == self.0.patches.load(Ordering::Relaxed) {
                 *lock = Arc::new(library);
+                self.0.scans.fetch_add(1, Ordering::SeqCst);
                 break;
             }
         }

@@ -597,7 +597,8 @@ pub fn query(mods: &[Mod], q: &Query) -> Vec<usize> {
         View::Favorites => m.favorite,
         View::Broken => m.broken,
         View::Outdated => m.outdated,
-        View::Gone => m.gone,
+        // Neither has a page to go back to.
+        View::Gone => m.gone || crate::modjson::web_address(&m.url).is_none(),
         View::NoPreview => m.tile.is_none() && m.tile_wide.is_none(),
         View::Tag(t) => contains_ci(&m.tags, t),
     };

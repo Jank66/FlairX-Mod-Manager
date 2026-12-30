@@ -9,7 +9,7 @@ use flairx_core::{NoticeKind, fsx};
 use rust_glass::input::Key;
 use rust_glass::prelude::*;
 
-use crate::library_page::under_page;
+use crate::library_page::tiles_area;
 use crate::bar::BELOW;
 use crate::components::{self as c, Lead, Options, ROW, Row};
 use crate::shell::Shell;
@@ -130,7 +130,7 @@ impl Shell {
     pub fn presets_page(&mut self, ctx: &mut Context, area: Rect) {
         let lang = self.lang.clone();
         let chosen = self.preset();
-        let main = under_page(area, self.detail.is_some());
+        let main = tiles_area(area);
         region(ctx, "presets", main, |ui| {
             match &chosen {
                 Some((list, at)) if !list[*at].mods.is_empty() => self.tiles(ui, "preset-tiles", &list[*at].mods),

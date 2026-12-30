@@ -29,7 +29,7 @@ const OVERLAY: [Field; 1] = [
     ("keys.toggle_hotkey", |s| &mut s.toggle_overlay_hotkey),
 ];
 const COMBO: Field = ("keys.toggle_overlay_combo", |s| &mut s.gamepad_toggle_overlay_combo);
-const BUTTONS: [Field; 8] = [
+const BUTTONS: [Field; 9] = [
     ("keys.select_button", |s| &mut s.gamepad_select_button),
     ("keys.back_button", |s| &mut s.gamepad_back_button),
     ("keys.pad_next_view", |s| &mut s.gamepad_next_view_button),
@@ -38,6 +38,7 @@ const BUTTONS: [Field; 8] = [
     ("keys.prev_category", |s| &mut s.gamepad_prev_category_button),
     ("keys.mod_favorite", |s| &mut s.gamepad_mod_favorite_button),
     ("keys.category_favorite", |s| &mut s.gamepad_category_favorite_button),
+    ("keys.hotkeys_button", |s| &mut s.gamepad_hotkeys_button),
 ];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -126,6 +127,7 @@ impl Shell {
                 }
             });
             segments(ui, l, "settings.theme", ["Auto", "Light", "Dark"], "settings.theme_", &mut s.overlay_theme);
+            segments(ui, l, "keys.hotkeys_side", ["Left", "Right"], "keys.side_", &mut s.overlay_hotkeys_side);
             self.overlay_keys(ui, s, l);
         });
         block(ui, l.get("keys.section_gamepad"), |ui| {

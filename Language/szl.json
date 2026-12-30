@@ -67,7 +67,6 @@
     "launcher_not_found": "Niy ma XXMI Launcher",
     "launcher_not_found_about": "Niy ma XXMI Launcher. Pobier go i zainstaluj, coby puścić gra.",
     "start": "Puść XXMI Launcher",
-    "choose": "WYBIER GRA",
     "show": "Pokŏż",
     "exit": "Wylyź",
     "starter_pack_ready": "Je pakiet na sztart",
@@ -312,6 +311,7 @@
     "authors": "Autorzi",
     "mods": "Mody",
     "hidden": "Skryte bez twoje ustawiynia: {0}",
+    "hide_installed": "Skryj zainstalowane",
     "search": "Mody, autorzi, adres abo ID",
     "refresh": "Ôdświyż",
     "replies": "Ôdpowiedzi ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Poprzedniŏ karta",
     "pad_layout": "Stŏłe",
     "pad_layout_about": "Krziżyk i lewŏ gŏłka wybiyrajōm mod, a prawŏ przewijŏ jego skrōty.",
-    "combo_used": "Nakłŏdka już używŏ tych kneflōw. Wybier kōmbinacyjŏ aspōń dwōch inkszych."
+    "combo_used": "Nakłŏdka już używŏ tych kneflōw. Wybier kōmbinacyjŏ aspōń dwōch inkszych.",
+    "hotkeys_button": "Ino skrōty",
+    "hotkeys_side": "Krawyndź ekranu do skrōtōw",
+    "side_left": "Lewŏ",
+    "side_right": "Prawŏ"
   },
   "panel": {
     "title": "Panel we przeglōndarce",

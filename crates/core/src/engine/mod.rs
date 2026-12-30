@@ -146,6 +146,8 @@ struct Inner {
     known: Mutex<library::Known>,
     /// Counts the changes made to the library without reading it.
     patches: AtomicU64,
+    /// How often the library was read.
+    scans: AtomicU64,
     /// Serialises operations that rename folders.
     files: Mutex<()>,
     /// Folders of mods that were switched, renamed or moved, old to new.
@@ -215,6 +217,7 @@ impl Engine {
             has_library: AtomicBool::new(false),
             known: Mutex::default(),
             patches: AtomicU64::new(0),
+            scans: AtomicU64::new(0),
             files: Mutex::default(),
             moves: Mutex::default(),
             upkeep: Default::default(),
@@ -482,8 +485,10 @@ impl Engine {
         self.reload();
     }
 
-    pub fn set_language(&self, code: &str) {
-        self.edit(|s| s.language_file = Some(format!("{code}.json")));
+    /// `of_system` when `code` is the language of the system and is to follow
+    /// it.
+    pub fn set_language(&self, code: &str, of_system: bool) {
+        self.edit(|s| (s.language_file, s.language_of_system) = (Some(format!("{code}.json")), of_system));
         *self.0.lang.write() = Arc::new(Lang::load(&self.0.paths.language(), code));
         self.changed();
     }
@@ -504,6 +509,7 @@ impl Engine {
             let keep = s.clone();
             *s = Settings {
                 language_file: keep.language_file,
+                language_of_system: keep.language_of_system,
                 selected_game_index: keep.selected_game_index,
                 game_xxmi_root_paths: keep.game_xxmi_root_paths,
                 linux_prefixes: keep.linux_prefixes,
@@ -646,7 +652,9 @@ fn read_settings(paths: &Paths) -> (Settings, Favorites) {
     s.move_old_hotkeys();
     // Lists are filtered while one types, always.
     s.other.shift_remove("DynamicModSearchEnabled");
-    s.language_file = Some(Lang::choose(&paths.language(), s.language_file.as_deref()));
+    s.language_of_system |= matches!(s.language_file.as_deref(), None | Some("" | "auto"));
+    let chosen = s.language_file.as_deref().filter(|_| !s.language_of_system);
+    s.language_file = Some(Lang::choose(&paths.language(), chosen));
     (s, favorites)
 }
 
@@ -829,6 +837,7 @@ mod tests {
         fsx::write_atomic(&paths.settings("Settings.json"), old).unwrap();
         let (s, f) = read_settings(&paths);
         assert_ne!(s.language_file.as_deref(), Some("auto"));
+        assert!(s.language_of_system);
         assert_eq!((s.tile_size, &f.favorite_mods["GIMI"][..]), (200, &["Red".to_owned()][..]));
         let text = std::fs::read_to_string(paths.settings("Settings.json")).unwrap();
         assert!(!text.contains("FavoriteMods") && paths.settings("Favorites.json").is_file());

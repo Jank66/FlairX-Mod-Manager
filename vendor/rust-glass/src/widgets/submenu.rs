@@ -12,6 +12,7 @@ use crate::material::{Corner, Glass};
 use crate::paint::{Feather, PaintMark};
 use crate::ui::Ui;
 use crate::widgets::menu::MenuItem;
+use crate::widgets::popup::scrolling;
 
 /// How far a menu shrinks behind its open submenu: 250 to 243 points.
 const RECEDE: f32 = 0.028;
@@ -120,6 +121,8 @@ struct Submenu {
     lifted: bool,
     t: Spring,
     height: f32,
+    /// How tall its rows are.
+    rows: f32,
 }
 
 /// Whether the submenu of the row `id` shows in place of the row.
@@ -214,7 +217,10 @@ pub(crate) fn show(item: MenuItem<'_>, ui: &mut Ui, f: impl FnOnce(&mut Ui)) -> 
     // On the way back the rows fade before the panel reaches its row.
     panel.opacity *= smoothstep(0.0, 0.3, t);
     panel.separator();
-    f(&mut panel);
+    // Its header stays in place while a long one scrolls.
+    let above = panel.next_pos().y - inner.min.y;
+    let most = panel.ctx.screen.height() - 4.0 * PAD - above;
+    s.rows = scrolling(&mut panel, s.rows, most, f);
     let used = panel.used().height() + PAD * 2.0;
     // On its way it takes no input.
     if !s.open || t < 0.5 {

@@ -3,6 +3,7 @@
 use flairx_core::lang::Lang;
 use rust_glass::accessibility::Role;
 use rust_glass::context::{Cursor, HostCommand, Order};
+use rust_glass::input::Key;
 use rust_glass::paint::Tilt;
 use rust_glass::prelude::*;
 use rust_glass::widgets::popup::tooltip;
@@ -18,16 +19,51 @@ pub type Picture = Option<(ImageId, Vec2)>;
 /// Height of a [`Row`].
 pub const ROW: f32 = 34.0;
 
-/// The name of what a drawer shows. True when it is closed.
-pub fn drawer_title(ui: &mut Ui, title: &str) -> bool {
+/// Where the title of the page of a mod leads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Close,
+    /// To the next mod of the list, or the one before.
+    Go(bool),
+}
+
+/// The name of the mod on a page, and the way to those beside it, also with
+/// Page Up and Page Down: `beside` tells whether there is one before and one
+/// after it, and is `None` for a mod that is in no list.
+pub fn mod_title(ui: &mut Ui, lang: &Lang, title: &str, beside: Option<(bool, bool)>) -> Option<Way> {
     let w = ui.available_width();
+    let mut way = None;
     ui.horizontal(|ui| {
         let style = TextStyle::new(18.0).weight(Weight::Bold);
-        let title = fit(ui, title, &style, w - 50.0);
+        let title = fit(ui, title, &style, w - if beside.is_some() { 118.0 } else { 50.0 });
         let color = ui.surface.text_color();
         ui.styled_text(&title, style, color);
-        ui.horizontal_right(|ui| ui.add(Button::icon_only(Icon::Close).small()).clicked())
-    })
+        ui.horizontal_right(|ui| {
+            ui.spacing = 6.0;
+            let mut key = |ui: &mut Ui, icon: Icon, label: &str, on: bool, then: Way| {
+                let clicked = |ui: &mut Ui| ui.add(Button::icon_only(icon).small()).on_hover_text(ui, lang.get(label)).clicked;
+                if ui.add_enabled(on, clicked) {
+                    way = Some(then);
+                }
+            };
+            if let Some((before, after)) = beside {
+                key(ui, Icon::ChevronLeft, "mod.mod_before", before, Way::Go(false));
+                key(ui, Icon::ChevronRight, "mod.mod_next", after, Way::Go(true));
+            }
+            key(ui, Icon::Close, "common.close", true, Way::Close);
+        });
+    });
+    if let Some((before, after)) = beside
+        && ui.ctx.ime_area.is_none()
+    {
+        if ui.ctx.input.take_key(Key::PageDown) && after {
+            way = Some(Way::Go(true));
+        }
+        if ui.ctx.input.take_key(Key::PageUp) && before {
+            way = Some(Way::Go(false));
+        }
+    }
+    way
 }
 
 /// Text on one line, cut with an ellipsis if it is wider than `width`.
@@ -461,7 +497,7 @@ pub const ZOOM_FRAMED: f32 = 0.03;
 /// The tiles by number: under the pointer, and before that one. Then the
 /// place of the first.
 #[derive(Clone, Copy, Default)]
-struct Hot(Option<usize>, Option<usize>, Option<Rect>);
+pub struct Hot(pub Option<usize>, Option<usize>, Option<Rect>);
 
 /// Before the first tile. Finds the one under the pointer, which gets larger
 /// by `zoom`, and puts it last, over its neighbours.
@@ -681,7 +717,7 @@ fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClick
         let round = face.rect.width().min(face.rect.height()) * 0.5;
         let lit = Color::white(hover * smooth(0.7, 1.0, there));
         ui.painter().edge_light(face.rect, Corner::Circular(round), lamp, 4.0, lit);
-        ui.painter().icon(face.rect.center(), 16.0 * (0.6 + 0.4 * there), icon, white.fade(there));
+        ui.painter().icon(face.rect.center(), 16.0 * (0.6 + 0.4 * there) * (round / 17.0).max(1.0), icon, white.fade(there));
         if face.clicked && there > 0.5 {
             clicks.drop = Some(i);
         }
@@ -764,7 +800,8 @@ const STRIP_CORNER: f32 = 8.0;
 /// Size of the star on a tile.
 const STAR: f32 = 24.0;
 
-/// How much larger the star gets with the pointer in its corner.
+/// How much larger the star gets with the pointer in its corner, and the
+/// drops of a tile under it.
 const STAR_ZOOM: f32 = 0.25;
 
 /// Height of a line of the name on a tile.
@@ -833,6 +870,8 @@ fn drops(
     let up = near && !busy;
     let mut faces = Vec::with_capacity(items.len());
     let (mut lead, mut last) = (0.0_f32, 1.0_f32);
+    // One that grows moves the next ones along.
+    let mut aside = 0.0;
     for (i, item) in items.iter().enumerate() {
         // Each one comes off a little later than the one before.
         let tuning = if up { Tuning::new(0.42 + 0.10 * i as f32, 0.64) } else { Tuning::new(0.26, 1.0) };
@@ -842,7 +881,7 @@ fn drops(
         }
         let k = t.clamp(0.0, 1.0);
         (lead, last) = (lead.max(k), last.min(k));
-        let x = strip.max.x - D * 0.5 - 1.0 - (D + 7.0) * i as f32;
+        let x = strip.max.x - D * 0.5 - 1.0 - (D + 7.0) * i as f32 - aside;
         let y = strip.min.y + D * 0.5 - (D + 8.0) * t;
         let size = D * (0.35 + 0.65 * k);
         let r = Rect::from_center_size(vec2(x, y), Vec2::splat(size));
@@ -851,15 +890,21 @@ fn drops(
         if hit.hovered {
             ui.ctx.cursor = Cursor::Pointer;
         }
+        // As the star does, it jumps at the pointer, into the tile.
+        let spring = if hit.hovered { Tuning::new(0.32, 0.55) } else { Tuning::new(0.28, 0.9) };
+        let grown = ui.ctx.animate_bool(hit.id.with("grown"), hit.hovered && !hit.held, spring) * k;
+        let more = size * STAR_ZOOM * grown;
+        aside += more.max(0.0);
+        let rect = press.rect.expand(more * 0.5).translate(vec2(-0.5, -0.5) * more);
         if k > 0.02 {
-            let side = press.rect.width().min(press.rect.height());
+            let side = rect.width().min(rect.height());
             let tint = match item.2 {
                 Some(c) => c.lerp(Color::WHITE, 0.15 * press.hover).alpha(0.72 * k),
                 None => Color::white(0.16 * press.hover),
             };
-            glass.shapes.push(GlassShape::new(press.rect, Corner::Circular(side * 0.5)).tint(Some(tint)));
+            glass.shapes.push(GlassShape::new(rect, Corner::Circular(side * 0.5)).tint(Some(tint)));
         }
-        faces.push((i, Response { rect: press.rect, ..hit }, smooth(0.35, 0.9, k)));
+        faces.push((i, Response { rect, ..hit }, smooth(0.35, 0.9, k)));
     }
     let parted = smooth(0.6, 0.98, last);
     glass.fuse = 20.0 * smooth(0.0, 0.2, lead) * (1.0 - parted);

@@ -67,7 +67,6 @@
     "launcher_not_found": "Nie znaleziono launchera XXMI",
     "launcher_not_found_about": "Nie znaleziono launchera XXMI. Pobierz i zainstaluj go, aby uruchomić grę.",
     "start": "Uruchom launcher XXMI",
-    "choose": "WYBIERZ GRĘ",
     "show": "Pokaż",
     "exit": "Wyjście",
     "starter_pack_ready": "Dostępny pakiet startowy",
@@ -312,6 +311,7 @@
     "authors": "Autorzy",
     "mods": "Mody",
     "hidden": "Ukryte przez ustawienia: {0}",
+    "hide_installed": "Ukryj zainstalowane",
     "search": "Mody, autorzy, adres lub ID",
     "refresh": "Odśwież",
     "replies": "Odpowiedzi ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Poprzednia zakładka",
     "pad_layout": "Stałe",
     "pad_layout_about": "Krzyżak i lewa gałka wybierają moda, prawa gałka przewija jego skróty.",
-    "combo_used": "Te przyciski mają już swoje zadanie w nakładce. Wybierz połączenie co najmniej dwóch innych."
+    "combo_used": "Te przyciski mają już swoje zadanie w nakładce. Wybierz połączenie co najmniej dwóch innych.",
+    "hotkeys_button": "Same skróty",
+    "hotkeys_side": "Krawędź ekranu dla skrótów",
+    "side_left": "Lewa",
+    "side_right": "Prawa"
   },
   "panel": {
     "title": "Panel w przeglądarce",

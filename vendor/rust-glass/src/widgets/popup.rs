@@ -10,6 +10,7 @@ use crate::material::{Corner, Glass, GlassShape, Material};
 use crate::paint::{Feather, Painter};
 use crate::text::{TextStyle, Weight};
 use crate::ui::Ui;
+use crate::widgets::scroll::ScrollArea;
 use crate::widgets::submenu::MenuHost;
 
 
@@ -18,6 +19,8 @@ struct PopupState {
     shape: Liquid,
     t: Spring,
     size: Vec2,
+    /// How tall its content is. It scrolls where the window is less tall.
+    tall: f32,
     live: bool,
     anchor: Vec2,
     /// Frame in which it opened, so the opening click does not close it.
@@ -364,7 +367,7 @@ pub fn popup_from(ctx: &mut Context, id: Id, from: PopupFrom, width: f32, mut f:
     let key = id.with("popup");
     let mut s: PopupState = ctx.get(key);
     if s.live && ctx.popup_left(id, s.seen) {
-        s = PopupState { size: s.size, ..PopupState::default() };
+        s = PopupState { size: s.size, tall: s.tall, ..PopupState::default() };
         ctx.set(key, s);
     }
     let open = ctx.popup_open(id);
@@ -380,7 +383,7 @@ pub fn popup_from(ctx: &mut Context, id: Id, from: PopupFrom, width: f32, mut f:
         leaving.0.rotate_right(1);
         leaving.0[0] = Some(s);
         ctx.set(away, leaving);
-        s = PopupState { size: s.size, ..PopupState::default() };
+        s = PopupState { size: s.size, tall: s.tall, ..PopupState::default() };
         raise = true;
     }
     if let Some(mut leaving) = ctx.try_get::<Leaving>(away)
@@ -434,6 +437,7 @@ fn flow(
             shape: Liquid::new(from.rect()),
             t: Spring::new(0.0),
             size: s.size,
+            tall: s.tall,
             live: true,
             anchor: from.rect().min,
             born: ctx.frame,
@@ -647,8 +651,13 @@ fn flow(
         MenuHost::prepare(&mut ui);
         let start = ui.max_rect.min.y - 8.0;
         ui.ctx.take::<Vec<f32>>(Id::new("popup breaks"));
-        f(&mut ui);
-        used = vec2(width, ui.used().height() + 16.0);
+        let most = ui.ctx.screen.height() - 32.0;
+        s.tall = scrolling(&mut ui, s.tall, most, f);
+        used = vec2(width, s.tall.min(most) + 16.0);
+        if s.tall > most {
+            // Panes would have to scroll with what is on them.
+            ui.ctx.take::<Vec<f32>>(Id::new("popup breaks"));
+        }
         keep_breaks(ctx, key, start, used.y);
     }
     // What is under the bubble melts into it as it starts to form, and the
@@ -690,6 +699,20 @@ fn flow(
         }
     }
     true
+}
+
+/// Lays out the rows `f` of a menu, which were `tall` in the frame before, and
+/// returns how tall they are. Taller than `most` they scroll.
+pub(crate) fn scrolling(ui: &mut Ui, tall: f32, most: f32, f: impl FnOnce(&mut Ui)) -> f32 {
+    if tall <= most {
+        let top = ui.next_pos().y;
+        f(ui);
+        return ui.used().max.y - top;
+    }
+    ScrollArea::new().id("menu").height(most).fade(10.0, 10.0).show(ui, |ui| {
+        f(ui);
+        ui.used().height()
+    })
 }
 
 /// The round drop a popup grows out of. The glass of a control pinches into

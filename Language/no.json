@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher ikke funnet",
     "launcher_not_found_about": "XXMI Launcher ble ikke funnet. Vennligst last ned og installer den for å starte spillet.",
     "start": "Start XXMI Launcher",
-    "choose": "VELG SPILL",
     "show": "Vis",
     "exit": "Avslutt",
     "starter_pack_ready": "Startpakke tilgjengelig",
@@ -312,6 +311,7 @@
     "authors": "Forfattere",
     "mods": "Modder",
     "hidden": "Skjult av innstillingene dine: {0}",
+    "hide_installed": "Skjul installerte",
     "search": "Modder, skapere, adresse eller ID",
     "refresh": "Oppdater",
     "replies": "Svar ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Forrige fane",
     "pad_layout": "Fast",
     "pad_layout_about": "Krysset og venstre spak velger en mod, høyre spak ruller hurtigtastene dens.",
-    "combo_used": "Overlayet bruker allerede disse knappene. Velg en kombinasjon av minst to andre."
+    "combo_used": "Overlayet bruker allerede disse knappene. Velg en kombinasjon av minst to andre.",
+    "hotkeys_button": "Bare hurtigtaster",
+    "hotkeys_side": "Skjermkant for hurtigtaster",
+    "side_left": "Venstre",
+    "side_right": "Høyre"
   },
   "panel": {
     "title": "Panel i nettleseren",

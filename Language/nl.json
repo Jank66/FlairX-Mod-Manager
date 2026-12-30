@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher niet gevonden",
     "launcher_not_found_about": "XXMI Launcher is niet gevonden. Download en installeer het om het spel te starten.",
     "start": "XXMI Launcher starten",
-    "choose": "SELECTEER SPEL",
     "show": "Tonen",
     "exit": "Afsluiten",
     "starter_pack_ready": "Starterspakket beschikbaar",
@@ -312,6 +311,7 @@
     "authors": "Auteurs",
     "mods": "Mods",
     "hidden": "Verborgen door je instellingen: {0}",
+    "hide_installed": "Geïnstalleerde verbergen",
     "search": "Mods, makers, adres of ID",
     "refresh": "Vernieuwen",
     "replies": "Antwoorden ({0})",
@@ -455,7 +455,7 @@
   },
   "settings_gamebanana": {
     "downloading": "Downloads",
-    "fast_download": "Snelle Download",
+    "fast_download": "Snelle download",
     "fast_download_about": "Gebruik meerdere verbindingen om bestanden sneller te downloaden",
     "max_connections": "Max verbindingen",
     "max_connections_about": "Aantal gelijktijdige downloadverbindingen (1-8)",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Vorig tabblad",
     "pad_layout": "Vast",
     "pad_layout_about": "Het kruis en de linkerstick kiezen een mod, de rechterstick bladert door de sneltoetsen.",
-    "combo_used": "De overlay gebruikt deze knoppen al. Kies een combinatie van minstens twee andere."
+    "combo_used": "De overlay gebruikt deze knoppen al. Kies een combinatie van minstens twee andere.",
+    "hotkeys_button": "Alleen sneltoetsen",
+    "hotkeys_side": "Schermrand voor sneltoetsen",
+    "side_left": "Links",
+    "side_right": "Rechts"
   },
   "panel": {
     "title": "Paneel in de browser",

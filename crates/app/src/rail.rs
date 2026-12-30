@@ -19,7 +19,8 @@ use crate::dialogs::Dialog;
 use crate::drop::{Dragged, Target};
 use crate::shell::{Page, Shell};
 
-/// The places above the categories.
+/// The places above the categories. The last of them, from [`PROBLEMS`] on,
+/// fold away.
 pub const PLACES: [(View, Icon, &str); 9] = [
     (View::All, Icon::Grid, "common.all_mods"),
     (View::Categories, Icon::Layers, "categories.all"),
@@ -32,10 +33,11 @@ pub const PLACES: [(View, Icon, &str); 9] = [
     (View::Duplicates, Icon::Copy, "library.duplicates"),
 ];
 
+/// Where the views begin that are there to clean up.
+pub const PROBLEMS: usize = 5;
+
 const LIST: &str = "rail";
-/// Height of the button that starts the game.
-const LAUNCH: f32 = 44.0;
-/// And of the line about the disk above it.
+/// Height of the line about the disk at the bottom.
 const ROOM: f32 = 38.0;
 /// Tags in sight at once; the others scroll.
 const TAGS: usize = 5;
@@ -101,13 +103,11 @@ impl Shell {
         pane.show(ctx, |ui| {
             self.name_plate(ui);
             ui.spacing = 2.0;
-            self.game_picker(ui);
-            ui.space(8.0);
+            ui.space(4.0);
             let free = ui.available();
-            let launch = Rect { min: vec2(free.min.x, free.max.y - LAUNCH), max: free.max };
             // What the part of the program that is open has to choose from.
             let room = if self.page == Page::Library && self.used > 0 { ROOM } else { 0.0 };
-            let list = Rect { min: free.min, max: vec2(free.max.x, launch.min.y - 10.0 - room) };
+            let list = Rect { min: free.min, max: vec2(free.max.x, free.max.y - room) };
             ui.in_rect(("list", self.page), list, |ui| {
                 ui.spacing = 2.0;
                 match self.page {
@@ -127,39 +127,46 @@ impl Shell {
                 }
             });
             if room > 0.0 {
-                let r = Rect { min: vec2(free.min.x + 10.0, list.max.y + 4.0), max: vec2(free.max.x - 10.0, launch.min.y - 8.0) };
+                let r = Rect { min: vec2(free.min.x + 10.0, list.max.y + 4.0), max: vec2(free.max.x - 10.0, free.max.y - 4.0) };
                 self.room_on_disk(ui, r);
             }
-            ui.in_rect("launch", launch, |ui| self.launch_button(ui));
         });
     }
 
-    /// The name of the program, where windows have their title.
+    /// The name of the program, where windows have their title, and the game.
     fn name_plate(&mut self, ui: &mut Ui) {
         let w = ui.available_width();
         let r = ui.allocate(vec2(w, BAR - 8.0));
         let (layer, id) = (ui.layer, ui.make_id("name"));
         c::drag_window(ui.ctx, layer, id, Rect { min: Vec2::ZERO, max: vec2(self.rail_width(), r.max.y) });
-        let icon = Rect::from_center_size(vec2(r.min.x + 22.0, r.center().y), Vec2::splat(26.0));
+        let lang = self.lang.clone();
+        let name = ui.layout_text("FlairX", &TextStyle::new(17.0).weight(Weight::Bold));
+        let x = r.min.x + 44.0 + name.size.x + 12.0;
+        // The logo leads to the first page.
+        let logo = Rect { min: vec2(r.min.x + 4.0, r.min.y), max: vec2(x - 6.0, r.max.y) };
+        let hit = ui.interact(ui.make_id("home"), logo, Sense::Click);
+        ui.ctx.focusable(hit.id);
+        if hit.hovered {
+            ui.ctx.cursor = Cursor::Pointer;
+        }
+        if hit.clicked {
+            self.home = true;
+            ui.ctx.request_repaint();
+        }
+        let lit = ui.ctx.animate_bool(hit.id.with("lit"), hit.hovered, Tuning::BOUNCY);
+        let icon = Rect::from_center_size(vec2(r.min.x + 22.0, r.center().y), Vec2::splat(26.0 + 4.0 * lit));
+        let accent = ui.ctx.theme.accent;
+        ui.painter().shadow(icon.shrink(3.0), 6.0, 12.0, accent.fade(0.8 * lit.clamp(0.0, 1.0)));
         let path = self.engine.paths().assets().join("icon.png");
         if let Some((image, size)) = self.pics.file(ui.ctx, &path, 64) {
             let part = design::cover(size, icon.size(), Vec2::ZERO, 1.0);
             ui.painter().image(icon, 5.0, image, part, Color::WHITE);
         }
-        let name = ui.layout_text("FlairX", &TextStyle::new(17.0).weight(Weight::Bold));
         let text = ui.surface.text_color();
         ui.painter().text(vec2(r.min.x + 44.0, r.center().y - name.size.y * 0.5), &name, text);
-    }
-
-    fn game_picker(&mut self, ui: &mut Ui) {
-        let w = ui.available_width();
-        let names: Vec<&str> = std::iter::once(self.lang.get("game.choose"))
-            .chain(Game::ALL.iter().map(|g| g.title()))
-            .collect();
-        let mut game = self.settings.selected_game_index;
-        if ComboBox::new(&mut game, &names).width(w).show(ui) {
-            self.pick_game(Game::from_index(game));
-        }
+        ui.focus_ring(hit.id, logo, CORNER);
+        hit.on_hover_text(ui, lang.get("game.welcome"));
+        self.game_picker(ui, Rect { min: vec2(x, r.min.y), max: vec2(r.max.x - 2.0, r.max.y) });
     }
 
     pub fn pick_game(&mut self, game: Option<Game>) {
@@ -171,7 +178,26 @@ impl Shell {
     }
 
     fn places(&mut self, ui: &mut Ui) {
-        for (view, icon, key) in PLACES {
+        self.place_rows(ui, &PLACES[..PROBLEMS]);
+        let there = |s: &Self, v: &View| s.count(v) > 0 || s.view == *v;
+        if !PLACES[PROBLEMS..].iter().any(|(v, ..)| there(self, v)) {
+            return;
+        }
+        // One that is shown, as after a start, is in sight at first.
+        let inside = PLACES[PROBLEMS..].iter().any(|(v, ..)| *v == self.view);
+        let key = Id::new("among problems");
+        self.problems_open |= inside && !ui.ctx.get::<bool>(key);
+        ui.ctx.set(key, inside);
+        ui.space(6.0);
+        let title = format!("{} ({})", self.lang.get("log.problems"), self.problems);
+        c::fold(ui, "problems", &title, &mut self.problems_open);
+        if self.problems_open {
+            self.place_rows(ui, &PLACES[PROBLEMS..]);
+        }
+    }
+
+    fn place_rows(&mut self, ui: &mut Ui, places: &[(View, Icon, &str)]) {
+        for (view, icon, key) in places.iter().cloned() {
             let count = self.count(&view);
             // The others appear when they have something to show.
             let always = matches!(view, View::All | View::Categories | View::Active);
@@ -289,15 +315,6 @@ impl Shell {
                 self.category_menu(ui.ctx, &row, cat);
             }
         });
-    }
-
-    fn launch_button(&mut self, ui: &mut Ui) {
-        let lang = self.lang.clone();
-        let w = ui.available_width();
-        let b = Button::new("XXMI").icon(Icon::Play).prominent().large().width(w);
-        if ui.add(b).on_hover_text(ui, lang.get("game.start")).clicked() {
-            self.launch();
-        }
     }
 
     /// Moves a mod to another category.

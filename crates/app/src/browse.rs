@@ -14,10 +14,10 @@ use rust_glass::prelude::*;
 use rust_glass::widgets::scroll::{scroll_offset, set_scroll_offset};
 
 use crate::bar::BELOW;
-use crate::components::{self as c, Lead, Options, ROW, Row, TileView};
+use crate::components::{self as c, Lead, Options, ROW, Row, TileView, Way};
 use crate::design;
 use crate::browse_detail::remote;
-use crate::library_page::{under_page, Grid, page_scroll};
+use crate::library_page::{tiles_area, Grid, page_scroll};
 use crate::select::Selection;
 use crate::shell::{Shell, gb_id};
 use crate::stage::{self, Look};
@@ -35,6 +35,8 @@ pub enum Answer {
     /// For a search in a game.
     Authors(Game, String, Vec<Author>),
     Characters(Result<Vec<Category>>),
+    /// The characters, and the category that was asked for by its name.
+    Sought(u64, String, Result<(Vec<Category>, Option<Category>)>),
     /// How many new mods those the user follows have, and until when.
     News(Game, usize),
     Comments(u64, Result<(Vec<Comment>, bool)>),
@@ -78,6 +80,8 @@ pub struct Browser {
     loading: bool,
     error: Option<Trouble>,
     started: bool,
+    /// The category to open first, by its name.
+    sought: Option<String>,
     /// The newest request for a list; answers of older ones are dropped.
     request: u64,
     characters: Vec<Category>,
@@ -91,6 +95,9 @@ pub struct Browser {
     pub details: Option<Arc<Entry>>,
     /// The mod the open page is for.
     wanted: u64,
+    /// The last mod of the list, whose page goes on to the next one once more
+    /// of the list is here.
+    onward: Option<u64>,
     /// The folder of the copy it was opened for, or of any.
     pub installed: Option<PathBuf>,
     detail_loading: bool,
@@ -118,6 +125,7 @@ impl Default for Browser {
             error: None,
             started: false,
             request: 0,
+            sought: None,
             characters: Vec::new(),
             news: 0,
             seen: i64::MAX,
@@ -125,6 +133,7 @@ impl Default for Browser {
             selection: Selection::default(),
             details: None,
             wanted: 0,
+            onward: None,
             installed: None,
             detail_loading: false,
             look: Look::default(),
@@ -229,10 +238,21 @@ impl Browser {
         }
     }
 
-    /// Starts over with a search, once the page is shown.
-    pub fn look_for(text: &str) -> Self {
-        let query = Browse { page: 1, search: text.into(), ..Default::default() };
-        Self { place: Place { query, text: text.into(), ..Default::default() }, ..Default::default() }
+    /// Starts over with the category of this name once the page is shown, or
+    /// with a search for it if GameBanana has none.
+    pub fn look_for(name: &str) -> Self {
+        Self { sought: Some(name.into()), ..Default::default() }
+    }
+
+    fn seek(&mut self, game: Game, waker: Option<rust_glass::Waker>, name: String) {
+        self.started = true;
+        self.loading = true;
+        self.request += 1;
+        let request = self.request;
+        self.run(waker, move || {
+            let found = gb::find_category(game, &name);
+            Answer::Sought(request, name, found)
+        });
     }
 
     /// Opens the page of one mod out of its tile in `from`. `folder` is the
@@ -263,12 +283,25 @@ impl Browser {
     pub fn close(&mut self) {
         self.details = None;
         self.wanted = 0;
+        self.onward = None;
         self.detail_loading = false;
         self.comments = None;
         (self.comments_open, self.comments_loading) = (false, false);
         self.comment_page = 1;
         self.look = Look::default();
         self.viewer = false;
+    }
+
+    /// The mod whose page is open, also while that still loads.
+    fn current(&self) -> Option<u64> {
+        self.details.as_ref().map(|e| e.id).or(self.detail_loading.then_some(self.wanted))
+    }
+
+    /// What there is to show of the open mod: all of it, or what the list has
+    /// until that is here.
+    pub fn at_hand(&self) -> Option<Arc<Entry>> {
+        let id = self.current()?;
+        self.details.clone().or_else(|| self.place.entries.iter().find(|e| e.id == id).cloned())
     }
 
     /// New mods of followed authors that were not looked at.
@@ -278,6 +311,11 @@ impl Browser {
 
     pub fn is_open(&self) -> bool {
         self.details.is_some() || self.detail_loading
+    }
+
+    #[cfg(test)]
+    pub fn has_all(&self) -> bool {
+        !self.loading && !self.place.more
     }
 
     /// Shows these instead of asking GameBanana.
@@ -352,7 +390,7 @@ impl Browser {
 }
 
 impl Shell {
-    fn answers(&mut self) {
+    fn answers(&mut self, waker: Option<&rust_glass::Waker>) {
         while let Ok(a) = self.browser.rx.try_recv() {
             let b = &mut self.browser;
             match a {
@@ -380,6 +418,26 @@ impl Shell {
                     if self.engine.game() == Some(game) && b.seen == i64::MAX {
                         b.news = n;
                     }
+                }
+                Answer::Sought(request, name, r) => {
+                    let (list, found) = r.unwrap_or_else(|e| {
+                        log::warn!("the category {name}: {e}");
+                        Default::default()
+                    });
+                    // Unless something else was chosen meanwhile.
+                    if request == b.request {
+                        if let Some(c) = found {
+                            // One of the rail is marked there.
+                            let listed = list.iter().any(|l| l.id == c.id);
+                            b.place.query.category = Some(c.id);
+                            b.place.title = (!listed).then_some(c.name);
+                        } else {
+                            b.place.query.search = name.clone();
+                            b.place.text = name;
+                        }
+                        b.load(&self.engine, waker.cloned(), false);
+                    }
+                    b.characters = list;
                 }
                 Answer::Characters(Ok(list)) => b.characters = list,
                 Answer::Characters(Err(e)) => log::warn!("characters: {e}"),
@@ -509,15 +567,26 @@ impl Shell {
 
     pub fn browse_page(&mut self, ctx: &mut Context, area: Rect) {
         let waker = ctx.waker();
-        self.answers();
+        self.answers(waker.as_ref());
         if !self.browser.started {
-            self.browser.load(&self.engine, waker.clone(), false);
+            let sought = self.browser.sought.take();
             if let Some(game) = self.engine.game() {
                 self.look_for_news(game, waker.clone());
-                self.browser.run(waker, move || Answer::Characters(gb::characters(game)));
+                if let Some(name) = sought {
+                    self.browser.seek(game, waker, name);
+                } else {
+                    self.browser.load(&self.engine, waker.clone(), false);
+                    self.browser.run(waker, move || Answer::Characters(gb::characters(game)));
+                }
             }
         }
-        let main = under_page(area, self.browser.is_open());
+        if self.browser.onward.is_some() && !self.browser.loading {
+            let from = self.browser.onward.take();
+            if from == self.browser.current() && self.browser.error.is_none() {
+                self.browse_step(true, ctx.waker());
+            }
+        }
+        let main = tiles_area(area);
         region(ctx, "gb", main, |ui| {
             // Between the tiles a click ends the selection.
             let page = ui.interact(Id::new("gb page"), main, Sense::Click);
@@ -527,10 +596,16 @@ impl Shell {
             self.results(ui);
         });
         let (origin, open) = (self.browser.origin, self.browser.is_open());
-        stage::page(ctx, "gb-detail", area, origin, open, |ui, pictures, side| {
-            ui.in_rect("side", side, |ui| self.browse_detail(ui));
+        let way = stage::page(ctx, "gb-detail", area, origin, open, |ui, pictures, side| {
+            let way = ui.in_rect("side", side, |ui| self.browse_detail(ui));
             self.entry_pictures(ui, pictures);
+            way
         });
+        match way.flatten() {
+            Some(Way::Close) => self.browser.close(),
+            Some(Way::Go(next)) => self.browse_step(next, ctx.waker()),
+            None => {}
+        }
         if let Some(e) = self.browser.details.clone() {
             let (images, pics, b) = (e.images(), &mut self.pics, &mut self.browser);
             stage::viewer(ctx, &mut b.viewer, images.len(), &mut b.look, &mut |ctx, n, max| remote(pics, ctx, &images[n], max));
@@ -541,6 +616,41 @@ impl Shell {
     /// The mods that are shown.
     fn found(&self) -> Vec<Arc<Entry>> {
         self.browser.place.entries.iter().filter(|e| !self.is_blocked(e)).cloned().collect()
+    }
+
+    /// Whether the list has a mod before and after the open one. `None` if
+    /// that is not in it, as when it was opened from the library.
+    pub fn beside(&self) -> Option<(bool, bool)> {
+        let (list, b) = (self.found(), &self.browser);
+        let at = list.iter().position(|e| Some(e.id) == b.current())?;
+        // The list is a circle once all of it is here.
+        let round = list.len() > 1 && !b.place.more;
+        let last = at + 1 == list.len();
+        Some((at > 0 || round, !last || round || b.place.more && b.onward.is_none()))
+    }
+
+    /// Opens the page of the mod after or before the open one. Near the end
+    /// more of the list is loaded, and at the end it is waited for.
+    fn browse_step(&mut self, next: bool, waker: Option<rust_glass::Waker>) {
+        /// So many mods before the end.
+        const NEAR: usize = 4;
+        let list = self.found();
+        let Some(at) = list.iter().position(|e| Some(e.id) == self.browser.current()) else { return };
+        let (n, b) = (list.len(), &mut self.browser);
+        if next && at + 1 == n && b.place.more {
+            b.onward = Some(list[at].id);
+            if !b.loading {
+                b.load(&self.engine, waker, true);
+            }
+            return;
+        }
+        let to = if next { (at + 1) % n } else { (at + n - 1) % n };
+        // It closes to wherever its tile is, if that can be seen.
+        b.open(&self.engine, list[to].id, Rect::NOTHING, None);
+        // A time range moves what is there, so that waits for the end.
+        if next && to + NEAR >= n && b.place.more && !b.loading && b.error.is_none() && b.place.reached.is_none() {
+            b.load(&self.engine, waker, true);
+        }
     }
 
     pub fn select_all_found(&mut self) {
@@ -649,10 +759,10 @@ impl Shell {
         self.lang.get(key).to_owned()
     }
 
-    /// Whether only some of the skins are shown, or in another order.
+    /// Whether only some of the mods are shown, or in another order.
     fn is_filtered(&self) -> bool {
         let query = &self.browser.place.query;
-        query.can_sort() && (query.order != GbOrder::ALL[0] || query.days.is_some())
+        self.settings.hide_installed_mods || query.can_sort() && (query.order != GbOrder::ALL[0] || query.days.is_some())
     }
 
     /// Size of the tiles, order and age, in a menu like that of the library.
@@ -694,6 +804,9 @@ impl Shell {
                     }
                 });
                 m.split(ui);
+            }
+            if m.switch(ui, lang.get("browse.hide_installed"), self.settings.hide_installed_mods) {
+                self.engine.edit(|s| s.hide_installed_mods ^= true);
             }
             again = m.item(ui, Icon::Refresh, lang.get("browse.refresh"));
         });
@@ -787,9 +900,11 @@ impl Shell {
         }
     }
 
-    /// Hidden by the settings.
+    /// Hidden by the settings. A mod that is installed from its open page
+    /// stays until that is left, so the way to those beside it does, too.
     fn is_blocked(&self, e: &Entry) -> bool {
-        self.settings.blocks(e)
+        let here = self.settings.hide_installed_mods && self.installed.contains(&e.id);
+        self.settings.blocks(e) || here && self.browser.current() != Some(e.id)
     }
 
     fn results(&mut self, ui: &mut Ui) {
@@ -875,7 +990,7 @@ impl Shell {
                 });
             });
         }
-        ui.reserve(vec2(0.0, authors.len().div_ceil(grid.columns()) as f32 * (HEIGHT + 8.0)));
+        ui.allocate(vec2(0.0, authors.len().div_ceil(grid.columns()) as f32 * (HEIGHT + 8.0)));
         if let Some((a, on)) = starred {
             self.follow(a, on);
         }
@@ -973,6 +1088,10 @@ impl Shell {
             ..Default::default()
         };
         let (hit, clicks) = c::tile(ui, Id::new(("gb", e.id)), r, &view);
+        if self.browser.current() == Some(e.id) {
+            // Where the open page goes back to.
+            self.browser.origin = r;
+        }
         if clicks.drop.is_some() {
             self.install(e.id, &e.name, None);
         } else if clicks.open && !self.select_found(ui.ctx, e) {

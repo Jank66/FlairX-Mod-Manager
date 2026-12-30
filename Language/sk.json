@@ -67,7 +67,6 @@
     "launcher_not_found": "Spúšťač XXMI nenájdený",
     "launcher_not_found_about": "Spúšťač XXMI nebol nájdený. Stiahnite a nainštalujte ho pre spustenie hry.",
     "start": "Spustiť spúšťač XXMI",
-    "choose": "VYBRAŤ HRU",
     "show": "Zobraziť",
     "exit": "Ukončiť",
     "starter_pack_ready": "Štartovací balíček k dispozícii",
@@ -312,6 +311,7 @@
     "authors": "Autori",
     "mods": "Módy",
     "hidden": "Skryté podľa vašich nastavení: {0}",
+    "hide_installed": "Skryť nainštalované",
     "search": "Módy, autori, adresa alebo ID",
     "refresh": "Obnoviť",
     "replies": "Odpovede ({0})",
@@ -579,7 +579,7 @@
     "job": "Import módov"
   },
   "keys": {
-    "title": "Klávesové Skratky",
+    "title": "Klávesové skratky",
     "section_preview": "Náhľad",
     "section_gamepad": "Gamepad (XInput)",
     "section_gamepad_hotkeys": "Klávesové skratky gamepadu",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Predchádzajúca karta",
     "pad_layout": "Pevné",
     "pad_layout_about": "Kríž a ľavá páčka vyberajú mód, pravá páčka posúva jeho skratky.",
-    "combo_used": "Prekrytie už tieto tlačidlá používa. Zvoľte kombináciu aspoň dvoch iných."
+    "combo_used": "Prekrytie už tieto tlačidlá používa. Zvoľte kombináciu aspoň dvoch iných.",
+    "hotkeys_button": "Iba skratky",
+    "hotkeys_side": "Okraj obrazovky pre skratky",
+    "side_left": "Vľavo",
+    "side_right": "Vpravo"
   },
   "panel": {
     "title": "Panel v prehliadači",

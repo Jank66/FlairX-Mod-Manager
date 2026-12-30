@@ -255,6 +255,52 @@ fn gamebanana(r: &mut Robot) {
     r.key(Key::Escape);
     r.search(hint, "");
     r.until("all mods", |r| r.find("Coat 1").is_some());
+    // From page to page, on through all of the list and round to its start.
+    r.click("Coat 1");
+    let open = |r: &Robot| r.s.browser.details.as_ref().map(|e| e.id);
+    r.until("its page", |r| open(r).is_some());
+    let first = open(r).unwrap();
+    let mut seen = vec![first];
+    loop {
+        if seen.len() % 2 == 0 { r.key(Key::PageDown) } else { r.click("ChevronRight") }
+        let last = *seen.last().unwrap();
+        r.until("the next page", |r| open(r).is_some_and(|id| id != last));
+        let now = open(r).unwrap();
+        if now == first {
+            break;
+        }
+        assert!(!seen.contains(&now), "{now} again after {seen:?}");
+        seen.push(now);
+    }
+    assert!(seen.len() > 5, "{seen:?}");
+    r.key(Key::PageDown);
+    r.until("the second", |r| open(r) == Some(seen[1]));
+    r.key(Key::PageUp);
+    r.until("the first", |r| open(r) == Some(first));
+    r.key(Key::Escape);
+    assert!(!r.s.browser.is_open());
+    r.until("the list", |r| r.find("Coat 1").is_some());
+    // Those that are here can be left out, but not while one is open.
+    let id = server::mod_id(r.game, 1);
+    r.click("Options");
+    r.click("Hide Installed");
+    r.key(Key::Escape);
+    assert!(r.s.engine.settings().hide_installed_mods);
+    r.run(5);
+    r.s.installed.insert(id);
+    r.until("the rest", |r| r.find("Coat 1").is_none() && r.find("Coat 2").is_some());
+    r.s.installed.clear();
+    r.until("all of them", |r| r.find("Coat 1").is_some());
+    r.click("Coat 1");
+    r.until("its page", |r| open(r) == Some(id));
+    r.s.installed.insert(id);
+    r.run(5);
+    assert!(r.s.beside().is_some(), "it stays while it is open");
+    r.key(Key::Escape);
+    r.until("the rest", |r| r.find("Coat 1").is_none());
+    r.s.installed.clear();
+    r.s.engine.edit(|s| s.hide_installed_mods = false);
+    r.until("all of them", |r| r.find("Coat 1").is_some());
     // A character, in the order of the menu.
     r.click("Celeste");
     r.until("the character", |r| r.find("Coat 3").is_some() && r.find("Coat 1").is_none());
@@ -676,6 +722,35 @@ fn followed_authors(r: &mut Robot) {
     r.click("Followed authors");
     r.until("his mods", |r| r.find("Coat 4").is_some() && r.find("Coat 2").is_none());
     assert_eq!(r.s.engine.settings().followed_authors[0].name, "lumen");
+    // However many authors there are, the last mod can be reached.
+    let real = r.s.engine.settings().followed_authors.clone();
+    r.s.engine.edit(|s| {
+        for id in 1..60 {
+            let name = format!("Someone {id}");
+            s.followed_authors.push(flairx_core::gamebanana::Author { id: 990_000 + id, name, ..real[0].clone() });
+        }
+    });
+    r.run(5);
+    r.press(vec2(700.0, 400.0), Event::PointerMoved(vec2(700.0, 400.0)));
+    let down = |r: &mut Robot| {
+        for _ in 0..30 {
+            r.step(&[Event::Scroll(vec2(0.0, -400.0))]);
+            r.run(5);
+        }
+        r.run(60);
+    };
+    // Coming near the end loads more.
+    while !r.s.browser.has_all() {
+        down(r);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    down(r);
+    let coats = r.host.ctx.access_nodes().iter().filter(|n| n.label.starts_with("Coat"));
+    let end = coats.map(|n| n.rect.max.y).fold(0.0, f32::max);
+    let under = r.host.ctx.screen.max.y - crate::design::UNDER;
+    assert!(end > 100.0 && end <= under + 1.0, "the last mod ends at {end}, the bar begins at {under}");
+    r.s.engine.edit(|s| s.followed_authors = real);
+    r.run(60);
     // The next time new ones are counted.
     r.s.engine.edit(|s| s.followed_seen.values_mut().for_each(|t| *t = 0));
     r.s.browser = crate::browse::Browser::default();
@@ -868,6 +943,17 @@ fn another_game_and_language(r: &mut Robot) {
     r.click("Polski");
     r.until("Polish", |r| r.find("Biblioteka").is_some());
     assert_eq!(r.s.engine.settings().language_file.as_deref(), Some("pl.json"));
+    // The language of the system, whichever that is, is the first choice.
+    let code = r.s.system_language.clone();
+    let name = r.s.languages.iter().find(|(c, _)| *c == code).unwrap().1.clone();
+    r.click("Polski");
+    r.click(&format!("Automatycznie: {name}"));
+    r.until("the language of the system", |r| r.s.engine.settings().language_of_system && r.s.lang.code == code);
+    let auto = r.s.lang.format("common.automatic", &[&name]);
+    r.click(&auto);
+    r.click("Polski");
+    r.until("Polish", |r| r.find("Biblioteka").is_some());
+    assert!(!r.s.engine.settings().language_of_system);
 }
 
 fn everything(game: Game) {
@@ -1040,6 +1126,100 @@ fn many_hotkeys_in_the_overlay() {
     let none = run(&mut o, "XB L→", 1);
     assert!(none.is_empty(), "{none:?}");
     assert_eq!(run(&mut o, "XB L←", 1), first);
+}
+
+/// With the right stick only the hotkeys are left, at the edge that was
+/// chosen. The controller goes through those that can be pressed, and a press
+/// that does nothing says why.
+#[test]
+fn hotkeys_are_pressed_from_the_overlay() {
+    let mut r = Robot::new(Game::Genshin);
+    let dir = r.mods().join("Amber/One");
+    fsx::write_atomic(&dir.join("a.ini"), "[KeyA]\nkey = ctrl a\n[KeyB]\nkey = b\n[KeyC]\nkey = c\n").unwrap();
+    hotkeys::detect(&dir).unwrap();
+    r.write("Briar/Two");
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("One").is_some());
+    let e = Engine::start(Paths { base: r.home.path().into() });
+    let mut o = Overlay::new(e.clone());
+    let mut h = Blind::new(vec2(1000.0, 700.0));
+    o.setup(&mut h.ctx);
+    let run = |o: &mut Overlay, h: &mut Blind, button: &str| {
+        if !button.is_empty() {
+            o.press(&mut h.ctx, &[button]);
+        }
+        for _ in 0..120 {
+            std::thread::sleep(Duration::from_millis(1));
+            h.step(o, &[]);
+            o.woken(&mut h.ctx);
+        }
+        h.ctx.access_nodes().to_vec()
+    };
+    let key = |nodes: &[Node]| nodes.iter().find(|n| n.label.starts_with("CTRL+A")).map(|n| n.rect);
+    let sees = |nodes: &[Node], label: &str| nodes.iter().any(|n| n.label == label);
+    let nodes = run(&mut o, &mut h, "");
+    assert!(key(&nodes).is_some() && sees(&nodes, "Two"));
+
+    let nodes = run(&mut o, &mut h, "XB RS");
+    assert!(!sees(&nodes, "Two") && !sees(&nodes, "All Mods"), "the rest is gone");
+    assert!(key(&nodes).unwrap().max.x > 960.0, "at the right: {:?}", key(&nodes));
+    assert_eq!(o.hotkey(), (0, String::new()));
+    for (button, at) in [("XB ↓", 1), ("XB L↓", 2), ("XB R↓", 0), ("XB ↑", 2)] {
+        run(&mut o, &mut h, button);
+        assert_eq!(o.hotkey().0, at, "{button}");
+    }
+    run(&mut o, &mut h, "XB A");
+    assert_eq!(o.hotkey(), (2, "The game is not running.".into()));
+    e.edit(|s| s.overlay_hotkeys_side = "Left".into());
+    let nodes = run(&mut o, &mut h, "");
+    assert!(key(&nodes).unwrap().min.x < 60.0, "at the left: {:?}", key(&nodes));
+
+    // Back with the same button.
+    let nodes = run(&mut o, &mut h, "XB RS");
+    assert!(sees(&nodes, "Two") && key(&nodes).is_some());
+    // A click presses one without that.
+    let at = nodes.iter().find(|n| n.label.starts_with("CTRL+A")).unwrap().rect.center();
+    for e in [Event::PointerMoved(at), Event::PointerDown, Event::PointerUp] {
+        h.step(&mut o, &[e]);
+    }
+    assert!(sees(&run(&mut o, &mut h, ""), "Two"));
+    assert_eq!(o.hotkey().0, 0);
+
+    // Closed from there, by key or button, it does not come back on the way.
+    for by_key in [true, false] {
+        *o.opened() = true;
+        run(&mut o, &mut h, "XB RS");
+        if by_key {
+            h.step(&mut o, &[Event::Key(Key::Escape)]);
+        } else {
+            o.press(&mut h.ctx, &["XB B"]);
+            h.step(&mut o, &[]);
+        }
+        assert!(!*o.opened() && !sees(h.ctx.access_nodes(), "Two"), "{by_key}");
+        run(&mut o, &mut h, "XB RS");
+    }
+}
+
+/// The logo leads to the first page, and the way back is a game or Escape.
+#[test]
+fn the_logo_leads_home() {
+    let mut r = Robot::new(Game::Genshin);
+    r.write("Amber/One");
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("One").is_some());
+    for by_key in [true, false] {
+        r.press(vec2(60.0, 40.0), Event::PointerDown);
+        r.run(20);
+        assert!(r.find("One").is_none() && r.find(Game::Zzz.title()).is_some(), "the first page");
+        assert_eq!(r.s.engine.game(), Some(Game::Genshin), "the game stays");
+        if by_key {
+            r.key(Key::Escape);
+        } else {
+            r.click(Game::Genshin.title());
+        }
+        r.run(20);
+        assert!(r.find("One").is_some() && r.find(Game::Zzz.title()).is_none(), "{by_key}");
+    }
 }
 
 /// The list of categories goes along with the controller, both ways round.
@@ -1254,6 +1434,37 @@ fn the_tab_bar_makes_room() {
     assert!(bar(&r) > there + 40.0);
     wheel(&mut r, 100.0);
     assert!((bar(&r) - there).abs() < 1.0, "comes back when it goes up");
+}
+
+/// Tiles look out above the page of a mod, and rest there.
+#[test]
+fn tiles_rest_under_an_open_page() {
+    let mut r = Robot::new(Game::Genshin);
+    for i in 0..60 {
+        r.write(&format!("Amber/DISABLED_Mod {i}"));
+    }
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("Mod 59").is_some());
+    r.step(&[Event::PointerMoved(vec2(400.0, 300.0))]);
+    r.step(&[Event::Scroll(vec2(0.0, -300.0))]);
+    r.run(80);
+    let hot = |r: &mut Robot, y: f32| {
+        r.step(&[Event::PointerMoved(vec2(400.0, y))]);
+        r.run(5);
+        let hot: crate::components::Hot = r.host.ctx.get(rust_glass::Id::new("hot tile"));
+        hot.0
+    };
+    let gaps = [4.0, 67.0];
+    assert!(gaps.iter().any(|y| hot(&mut r, *y).is_some()), "a tile is there");
+    let first = r.s.library.mods[0].path.clone();
+    r.s.open_mod(&first, rust_glass::Rect::NOTHING);
+    r.run(60);
+    for y in gaps {
+        assert_eq!(hot(&mut r, y), None, "at {y}");
+    }
+    r.key(Key::Escape);
+    r.run(60);
+    assert!(hot(&mut r, 300.0).is_some(), "and are back after it");
 }
 
 /// The importer is behind the plus and takes a folder with mods.

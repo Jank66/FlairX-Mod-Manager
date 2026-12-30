@@ -67,7 +67,6 @@
     "launcher_not_found": "Hindi nahanap ang XXMI Launcher",
     "launcher_not_found_about": "Hindi nahanap ang XXMI Launcher. Mangyaring i-download at i-install ito upang makapagsimula ng laro.",
     "start": "Simulan ang XXMI Launcher",
-    "choose": "PUMILI NG LARO",
     "show": "Ipakita",
     "exit": "Lumabas",
     "starter_pack_ready": "Starter Pack Magagamit",
@@ -312,6 +311,7 @@
     "authors": "Mga may-akda",
     "mods": "Mga mod",
     "hidden": "Itinago ng settings mo: {0}",
+    "hide_installed": "Itago ang mga naka-install",
     "search": "Mods, may-akda, address o ID",
     "refresh": "I-refresh",
     "replies": "Mga sagot ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Nakaraang tab",
     "pad_layout": "Nakapirmi",
     "pad_layout_about": "Pumipili ng mod ang D-pad at kaliwang stick, ini-scroll ng kanang stick ang mga hotkey nito.",
-    "combo_used": "Gamit na ng overlay ang mga button na ito. Pumili ng kombinasyon ng hindi bababa sa dalawang iba."
+    "combo_used": "Gamit na ng overlay ang mga button na ito. Pumili ng kombinasyon ng hindi bababa sa dalawang iba.",
+    "hotkeys_button": "Mga Hotkey Lang",
+    "hotkeys_side": "Gilid ng screen para sa mga hotkey",
+    "side_left": "Kaliwa",
+    "side_right": "Kanan"
   },
   "panel": {
     "title": "Panel sa browser",

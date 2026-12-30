@@ -21,6 +21,7 @@ use rust_glass::input::{Key, KeyCode, Modifiers, Press};
 use rust_glass::prelude::*;
 
 use crate::browse::Browser;
+use crate::bubble;
 use crate::design::{self, GAP};
 use crate::detail::Detail;
 use crate::crop::CropEdit;
@@ -32,7 +33,7 @@ use crate::library_page::{ADD_BUTTON, Layout};
 use crate::overlay_host;
 use crate::pictures::Pictures;
 use crate::presets_page::Preset;
-use crate::rail::PLACES;
+use crate::rail::{PLACES, PROBLEMS};
 use crate::select::Selection;
 use crate::settings_page::SettingsPage;
 use crate::system::{Action, System, library_keys};
@@ -76,6 +77,9 @@ pub struct Shell {
     pub installed: HashSet<u64>,
     /// How many mods each of [`PLACES`] has.
     counts: [usize; PLACES.len()],
+    /// How many mods have something to clean up.
+    pub problems: usize,
+    pub problems_open: bool,
     /// Every tag, with how many mods have it.
     pub tags: Vec<(String, usize)>,
     pub tags_open: bool,
@@ -104,6 +108,8 @@ pub struct Shell {
     pub crop: CropEdit,
     pub importer: Importer,
     pub queue_open: bool,
+    /// The first page is shown although a game is chosen.
+    pub home: bool,
     /// For the clipboard in the next frame.
     to_copy: Option<String>,
     pub preset_name: String,
@@ -115,6 +121,8 @@ pub struct Shell {
     pub find: Option<Id>,
     /// Code and name of every language.
     pub languages: Vec<(String, String)>,
+    /// The code of the one that fits the system.
+    pub system_language: String,
     pub system: System,
     pub panel: Panel,
     /// Which part is open, and where in the rail what it shows is.
@@ -195,6 +203,8 @@ impl Shell {
             rail_categories: Arc::new([]),
             installed: HashSet::new(),
             counts: Default::default(),
+            problems: 0,
+            problems_open: false,
             tags: Vec::new(),
             tags_open: true,
             used: 0,
@@ -215,12 +225,14 @@ impl Shell {
             importer: Importer::default(),
             crop: CropEdit::default(),
             queue_open: false,
+            home: false,
             to_copy: None,
             preset_name: String::new(),
             preset: String::new(),
             presets: None,
             find: None,
             languages: Vec::new(),
+            system_language: String::new(),
             system,
             panel: Panel::new(engine.clone()),
             opened: None,
@@ -319,14 +331,22 @@ impl Shell {
         let tabs = PAGES.map(|(_, icon, key)| (icon, lang.get(key)));
         let mut at = PAGES.iter().position(|(p, ..)| *p == self.page).unwrap_or(0);
         // Some languages have long names for them.
-        let pitch = TabBar::pitch_of(ctx, &tabs);
+        // Beside a wide column the plus and the bubble still need their room.
+        let sides = 2.0 * (bubble::SIZE + 2.0 * GAP);
+        let least = TabBar::size(tabs.len()).x;
+        let most = 86.0 + ((area.width() - sides - least) / tabs.len() as f32).max(0.0);
+        let pitch = TabBar::pitch_of(ctx, &tabs).min(most);
         let bar = TabBar::size_with(tabs.len(), pitch);
         let rest = vec2(area.center().x, area.max.y - GAP - bar.y * 0.5);
         let adds = self.page == Page::Library && self.detail.is_none();
         let shown = self.dock_shown(ctx, area, Rect::from_center_size(rest, bar), adds);
         let center = rest + vec2(0.0, (1.0 - shown) * (bar.y + GAP - PEEK));
+        let start = center + vec2((bar.x + bubble::SIZE) * 0.5 + GAP, 0.0);
+        if bubble::show(ctx, start, lang.get("game.start")) {
+            self.launch();
+        }
         // In the library a drop parts from the bar and becomes the plus.
-        let plus = Rect::from_center_size(center + vec2((bar.x + PLUS) * 0.5 + GAP, 0.0), Vec2::splat(PLUS));
+        let plus = Rect::from_center_size(center - vec2((bar.x + PLUS) * 0.5 + GAP, 0.0), Vec2::splat(PLUS));
         let tuning = if adds { Tuning::new(0.46, 0.70) } else { Tuning::new(0.28, 1.0) };
         let t = ctx.animate_bool(Id::new("plus"), adds, tuning);
         let mut again = false;
@@ -374,8 +394,8 @@ impl Shell {
         let was: bool = ctx.get(id.with("near"));
         let reach = if was { NEAR + 16.0 } else { NEAR };
         let zone = Rect {
-            min: bar.min - Vec2::splat(reach),
-            max: vec2(bar.max.x + reach + if adds { PLUS + GAP } else { 0.0 }, area.max.y + 1.0),
+            min: bar.min - vec2(reach + if adds { PLUS + GAP } else { 0.0 }, reach),
+            max: vec2(bar.max.x + reach + bubble::SIZE + GAP, area.max.y + 1.0),
         };
         let near = ctx.input.pointer.is_some_and(|p| zone.contains(p));
         ctx.set(id.with("near"), near);
@@ -493,6 +513,9 @@ impl Shell {
             View::Categories => self.rail_categories.len(),
             view => self.query(view, "").len(),
         });
+        // A mod with several of them counts once.
+        let problems = PLACES[PROBLEMS..].iter().flat_map(|(view, ..)| self.query(view.clone(), "").iter().copied().collect::<Vec<_>>());
+        self.problems = problems.collect::<HashSet<_>>().len();
         self.installed = self.library.mods.iter().filter_map(|m| gb_id(&m.url)).collect();
         self.requery();
         if let Some(d) = &mut self.detail
@@ -825,7 +848,12 @@ impl App for Shell {
         ctx.theme.dates = self.dates;
         // Everything in the program is about a game, so without one there is
         // only the choice.
-        let has_game = self.settings.game().is_some();
+        let home = self.home;
+        if home && !self.is_busy(ctx) && (ctx.input.take_key(Key::Escape) || ctx.input.back) {
+            self.home = false;
+            ctx.request_repaint();
+        }
+        let has_game = self.settings.game().is_some() && !home;
         if !has_game {
             self.close_detail();
             (self.page, self.queue_open) = (Page::Library, false);
@@ -836,8 +864,10 @@ impl App for Shell {
             self.take_files(picked, None);
         }
         self.record_hotkey(ctx);
-        self.shortcuts(ctx);
-        self.back(ctx);
+        if !home {
+            self.shortcuts(ctx);
+            self.back(ctx);
+        }
         self.find = None;
         self.keep_settings(ctx);
 

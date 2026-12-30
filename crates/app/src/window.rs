@@ -102,7 +102,7 @@ pub fn place(w: &Window, at: Option<(i32, i32)>, size: Option<(u32, u32)>) {
 }
 
 /// The handle of a window, usable from any thread.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Handle(#[cfg_attr(not(windows), allow(dead_code))] isize);
 
 impl Handle {
@@ -172,6 +172,12 @@ impl Handle {
     pub fn conceal(self) {
         sys::conceal(self.0);
     }
+    /// Takes a window from the screen, or gives it back. Unlike a hidden one
+    /// it keeps the keyboard, so neither that nor a controller is for the game.
+    #[cfg(windows)]
+    pub fn cloak(self, on: bool) {
+        sys::cloak(self.0, on);
+    }
     /// The window never gets the keyboard, not even with a click.
     #[cfg(windows)]
     pub fn never_active(self) {
@@ -204,6 +210,7 @@ mod sys {
     use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
     use windows_sys::Win32::UI::Controls::MARGINS;
     use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, SendInput};
     use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows_sys::Win32::System::Ole::RevokeDragDrop;
     use windows_sys::Win32::UI::Shell::{
@@ -416,6 +423,14 @@ mod sys {
         // SAFETY: a stale handle only makes the calls fail.
         unsafe {
             SetForegroundWindow(h);
+            if GetForegroundWindow() == h {
+                return;
+            }
+            // Windows only lets the program choose that had the last input. A
+            // controller is none, so we make one: a mouse that does not move.
+            let nothing: INPUT = std::mem::zeroed();
+            SendInput(1, &nothing, size_of::<INPUT>() as i32);
+            SetForegroundWindow(h);
             let front = GetForegroundWindow();
             if front == h {
                 return;
@@ -477,6 +492,13 @@ mod sys {
         let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_HIDEWINDOW;
         // SAFETY: our own window.
         unsafe { SetWindowPos(h as _, std::ptr::null_mut(), 0, 0, 0, 0, how) };
+    }
+
+    pub fn cloak(h: isize, on: bool) {
+        const DWMWA_CLOAK: i32 = 13;
+        if !set_attribute(h, DWMWA_CLOAK, i32::from(on)) {
+            log::warn!("a window could not be cloaked");
+        }
     }
 
     pub fn never_active(h: isize) {

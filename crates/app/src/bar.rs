@@ -7,12 +7,11 @@ use rust_glass::prelude::*;
 
 use crate::components::{self as c, WINDOW_BUTTONS};
 use crate::design::{self, BAR, CORNER, GAP, PAD};
+use crate::queue_key::KEY;
 use crate::shell::Shell;
 
 /// Where pages start below the bar.
 pub const BELOW: f32 = GAP + BAR + GAP;
-
-const KEY: f32 = 38.0;
 
 impl Shell {
     /// Draws the bar with what `f` puts into the rectangle it gets.
@@ -51,45 +50,6 @@ impl Shell {
         });
     }
 
-    /// Opens the queue. While it works, a ring around it shows how far it is.
-    fn queue_key(&mut self, ui: &mut Ui) {
-        let jobs = self.engine.queue().jobs();
-        let open = jobs.iter().filter(|j| matches!(j.state, JobState::Queued | JobState::Running)).count();
-        let whole = ui.available();
-        let id = ui.make_id("queue key");
-        let r = Response { rect: Rect::from_center_size(whole.center(), Vec2::splat(KEY)), ..ui.interact(id, whole, Sense::Click) };
-        ui.ctx.focusable(r.id);
-        let hover = ui.ctx.animate_bool(r.id.with("hover"), r.hovered || self.queue_open, Tuning::SNAP);
-        let fill = ui.surface.strong_fill_color();
-        ui.painter().fill(r.rect.shrink(2.0), CORNER, fill.fade(hover));
-        let color = ui.surface.text_color();
-        if self.crop.aside && self.engine.crop_request().is_some() {
-            // It waits for the user, who put the question aside.
-            ui.painter().icon(r.rect.center(), 18.0, Icon::Photo, design::WARN);
-        } else if open == 0 {
-            ui.painter().icon(r.rect.center(), 18.0, Icon::List, color);
-        } else {
-            let ring = r.rect.shrink(4.0);
-            let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.3 * ui.surface.darkness());
-            ui.in_rect("ring", ring, |ui| match progress(&jobs) {
-                Some(p) => drop(ui.add(Gauge::new(p, "").size(ring.width()).thickness(3.0).tint(accent))),
-                None => drop(ui.add(Spinner::new().size(ring.width()))),
-            });
-            let n = ui.layout_text(&open.to_string(), &TextStyle::new(11.5).weight(Weight::Bold));
-            ui.painter().text_centered(r.rect, &n, color, 1.0);
-            // The ring lies above the key, and would take its clicks.
-            ui.interact(id, whole, Sense::Click);
-        }
-        ui.focus_ring(r.id, r.rect, CORNER);
-        let label = self.lang.get("queue.title");
-        if let Some(n) = ui.access(r.id, rust_glass::accessibility::Role::Button, r.rect) {
-            n.label(label);
-        }
-        if r.on_hover_text(ui, label).clicked() {
-            self.queue_open ^= true;
-        }
-    }
-
     /// The queue floats, so it can be put aside while it works.
     pub fn queue_window(&mut self, ctx: &mut Context) {
         let lang = self.lang.clone();
@@ -119,12 +79,6 @@ enum Act {
 
 /// Diameter of the dots of a job, and of the drops they part into.
 const DOT: f32 = 32.0;
-
-/// How far the running jobs are; `None` while nobody knows.
-fn progress(jobs: &[Job]) -> Option<f32> {
-    let known: Vec<f32> = jobs.iter().filter(|j| j.state == JobState::Running).filter_map(|j| j.progress).collect();
-    (!known.is_empty()).then(|| known.iter().sum::<f32>() / known.len() as f32)
-}
 
 /// Running first, then waiting ones, which can be dragged into another
 /// order, then finished ones. True to show the question a job waits with.

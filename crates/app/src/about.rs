@@ -3,13 +3,16 @@
 
 use std::f32::consts::TAU;
 
-use flairx_core::platform;
+use flairx_core::{Game, platform};
 use rust_glass::accessibility::Role;
 use rust_glass::context::Cursor;
-use rust_glass::paint::Tilt;
+use rust_glass::paint::{Feather, Tilt};
 use rust_glass::prelude::*;
 
-use crate::design;
+use crate::components::smooth;
+use crate::design::{self, game_color};
+use crate::game_effects;
+use crate::game_picker::GEL;
 use crate::shell::Shell;
 
 const HOME: &str = "https://gitlab.com/Jank8/flairx-mod-manager";
@@ -20,6 +23,12 @@ const DROP: f32 = 50.0;
 const WAY: Vec2 = Vec2 { x: 158.0, y: 44.0 };
 /// How fast it turns by itself, in radians per second.
 const CALM: f32 = 0.38;
+/// Seconds the light of one game is on the stage, and the part of that in
+/// which it turns into the next.
+const EACH: f32 = 8.0;
+const CHANGE: f32 = 0.16;
+/// Seconds of the wave when the icon is poked.
+const WAVE: f64 = 0.9;
 /// What the icon says when it is poked, one after the other.
 const SAYS: usize = 7;
 
@@ -62,12 +71,15 @@ struct Turn {
     flip: Spring,
     flips: u32,
     lean: [Spring; 2],
+    /// How long the stage has been lit, and when the icon was poked.
+    lit: f32,
+    poked: f64,
 }
 
 impl Default for Turn {
     fn default() -> Self {
         let zero = Spring::new(0.0);
-        Self { angle: -0.6, speed: 2.6, out: zero, flip: zero, flips: 0, lean: [zero; 2] }
+        Self { angle: -0.6, speed: 2.6, out: zero, flip: zero, flips: 0, lean: [zero; 2], lit: 0.0, poked: -10.0 }
     }
 }
 
@@ -87,6 +99,10 @@ impl Shell {
         let hand = ui.interact(key.with("stage"), stage, Sense::Click);
         let dt = ui.ctx.dt.clamp(0.001, 0.05);
         let calm = ui.ctx.theme.reduce_motion;
+        if !calm {
+            t.lit += dt;
+        }
+        self.stage_light(ui, stage, &t);
         let over = self.turn_drops(ui, &mut t, middle);
         let icon = Rect::from_center_size(middle, Vec2::splat(ICON));
         if hand.held {
@@ -104,6 +120,10 @@ impl Shell {
             t.flips += 1;
             // They fall into the icon, and it throws them out again.
             t.out.velocity = -9.0;
+            t.poked = ui.ctx.time;
+            // And the stage goes on to the next game.
+            let change = ((t.lit / EACH).floor() + 1.0 - CHANGE) * EACH;
+            t.lit = t.lit.max(change);
             t.speed += 9.0;
         } else if poked {
             t.flips += 1;
@@ -141,6 +161,54 @@ impl Shell {
             }
             ui.add(Button::new(lang.get("common.ok")).width(w * 0.5 - 5.0).prominent()).clicked().then_some(false)
         })
+    }
+
+    /// The stage: the light of one game after the other, from the one that is
+    /// chosen on.
+    fn stage_light(&self, ui: &mut Ui, r: Rect, t: &Turn) {
+        let first = Game::ALL.iter().position(|g| Some(*g) == self.settings.game()).unwrap_or(0);
+        let step = (t.lit / EACH) as usize;
+        let game = |n: usize| Game::ALL[(first + n) % Game::ALL.len()];
+        let k = smooth(1.0 - CHANGE, 1.0, (t.lit / EACH).fract());
+        let color = game_color(game(step)).lerp(game_color(game(step + 1)), k);
+        let round = 18.0;
+        let corner = Corner::Circular(round);
+        let mut glass = Glass::new(r, corner, GEL);
+        ui.ctx.prepare_glass(Id::new("about stage"), &mut glass, true);
+        let pointer = ui.ctx.input.pointer.filter(|p| r.contains(*p));
+        let since = ui.ctx.time - t.poked;
+        let mut p = ui.painter();
+        p.gradient(r, corner, color.lerp(Color::BLACK, 0.12), color.lerp(Color::BLACK, 0.62), vec2(0.6, 0.8));
+        let mask = p.add_mask(r, corner, false, Feather::default());
+        let mut lamps = Vec::new();
+        p.with_mask(mask, |p| {
+            let half = r.size() * 0.5;
+            for (i, glow) in [color.lerp(Color::WHITE, 0.4), design::NEW, design::GO].into_iter().enumerate() {
+                let a = t.lit * 0.5 + i as f32 * TAU / 3.0;
+                let at = r.center() + vec2(half.x * 0.7 * a.cos(), half.y * 0.6 * (a * 1.3).sin());
+                let blob = Rect::from_center_size(at, Vec2::splat(half.y));
+                p.shadow(blob, Corner::Circular(half.y * 0.5), half.y, glow.fade(0.26));
+            }
+            for (n, show) in [(step, 1.0 - k), (step + 1, k)] {
+                if show > 0.01 {
+                    lamps.extend(game_effects::draw_even(p, game(n), r, t.lit, pointer, show).into_iter().map(|(at, s)| (at, s * show)));
+                }
+            }
+            // A wave goes out from the icon when it is poked.
+            if (0.0..WAVE).contains(&since) {
+                let k = (since / WAVE) as f32;
+                let far = ICON * 0.5 + half.x * (1.0 - (1.0 - k).powi(3));
+                for (back, strong) in [(0.0, 0.9), (16.0, 0.45), (30.0, 0.2)] {
+                    let ring = Color::white(strong * (1.0 - k).powi(2));
+                    p.arc(r.center(), (far - back).max(1.0), 3.0 * (1.0 - k) + 0.6, 0.0, TAU, ring, ring);
+                }
+                for side in [-1.0, 1.0] {
+                    lamps.push((r.center() + vec2(far.min(half.x) * side, 0.0), 1.5 * (1.0 - k)));
+                }
+            }
+        });
+        p.glass(&glass);
+        game_effects::edge(&mut p, color, r, round, &lamps, 1.0);
     }
 
     /// Paints the icon and the drops, those behind it first. Returns the one
@@ -194,7 +262,16 @@ impl Shell {
         glass.fuse = 18.0 + 26.0 * (1.0 - out).clamp(0.0, 1.0);
         ui.ctx.prepare_glass(Id::new(id), &mut glass, false);
         ui.painter().glass(&glass);
+        // A light runs around each, and they light each other as they meet.
+        let time = if ui.ctx.theme.reduce_motion { 0.0 } else { (ui.ctx.time % 1000.0) as f32 };
+        let pointer = ui.ctx.input.pointer;
         for (i, r, near) in drops {
+            let a = time * 1.4 + *i as f32 * 2.4;
+            let mut lamps = vec![(r.center() + vec2(a.cos(), a.sin()) * (r.width() * 0.5), 0.9)];
+            lamps.extend(drops.iter().filter(|d| d.0 != *i).map(|d| (d.1.center(), 1.4)));
+            lamps.extend(pointer.map(|at| (at, 1.0)));
+            let show = (0.75 + 0.25 * near) * out.clamp(0.0, 1.0);
+            game_effects::edge(&mut ui.painter(), ITEMS[*i].color, *r, r.width() * 0.5, &lamps, show);
             let color = Color::WHITE.fade(0.80 + 0.20 * near);
             match ITEMS[*i].face {
                 Face::Icon(icon) => ui.painter().icon(r.center(), r.width() * 0.44, icon, color),

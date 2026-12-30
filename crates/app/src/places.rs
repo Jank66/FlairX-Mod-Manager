@@ -116,6 +116,7 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 11] = [
     (Tab::Overlay, &[
         ("keys.section_preview", "keys.overlay_about"),
         ("settings.theme", ""),
+        ("keys.hotkeys_side", ""),
         ("keys.toggle_hotkey", ""),
         ("keys.overlay_linux", "keys.overlay_linux_about"),
         ("keys.gamepad_enabled", "keys.gamepad_enabled_about"),
@@ -129,6 +130,7 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 11] = [
         ("keys.prev_category", ""),
         ("keys.mod_favorite", ""),
         ("keys.category_favorite", ""),
+        ("keys.hotkeys_button", ""),
         ("keys.pad_layout", "keys.pad_layout_about"),
     ]),
     (Tab::Web, &[
@@ -338,8 +340,7 @@ impl Shell {
                 }
             });
         }
-        let used = ui.next_pos().y - top.y;
-        ui.reserve(vec2(0.0, places.len().div_ceil(grid.columns()) as f32 * STEP - used));
+        ui.allocate(vec2(0.0, places.len().div_ceil(grid.columns()) as f32 * STEP));
         if let Some(p) = go {
             self.go_to(ui.ctx, p);
         }

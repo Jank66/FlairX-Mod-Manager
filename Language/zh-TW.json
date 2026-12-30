@@ -67,7 +67,6 @@
     "launcher_not_found": "未找到XXMI啟動器",
     "launcher_not_found_about": "未找到XXMI啟動器。請下載並安裝它以啟動遊戲。",
     "start": "啟動XXMI啟動器",
-    "choose": "選擇遊戲",
     "show": "顯示",
     "exit": "結束",
     "starter_pack_ready": "新手包可用",
@@ -312,6 +311,7 @@
     "authors": "作者清單",
     "mods": "模組",
     "hidden": "被你的設定隱藏：{0}",
+    "hide_installed": "隱藏已安裝的模組",
     "search": "模組、作者、網址或 ID",
     "refresh": "重新整理",
     "replies": "回覆（{0}）",
@@ -616,7 +616,11 @@
     "pad_prev_view": "上一個分頁",
     "pad_layout": "固定",
     "pad_layout_about": "十字鍵和左搖桿選擇模組，右搖桿滾動其快速鍵。",
-    "combo_used": "覆蓋層已在使用這些按鈕。請選擇至少兩個其他按鈕的組合。"
+    "combo_used": "覆蓋層已在使用這些按鈕。請選擇至少兩個其他按鈕的組合。",
+    "hotkeys_button": "僅快速鍵",
+    "hotkeys_side": "快速鍵所在的螢幕邊緣",
+    "side_left": "左",
+    "side_right": "右"
   },
   "panel": {
     "title": "瀏覽器面板",

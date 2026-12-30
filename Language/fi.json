@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcheria ei löytynyt",
     "launcher_not_found_about": "XXMI Launcheria ei löytynyt. Lataa ja asenna se käynnistääksesi pelin.",
     "start": "Käynnistä XXMI Launcher",
-    "choose": "VALITSE PELI",
     "show": "Näytä",
     "exit": "Poistu",
     "starter_pack_ready": "Aloituspaketti saatavilla",
@@ -312,6 +311,7 @@
     "authors": "Tekijät",
     "mods": "Modit",
     "hidden": "Asetustesi piilottamia: {0}",
+    "hide_installed": "Piilota asennetut",
     "search": "Modit, tekijät, osoite tai tunnus",
     "refresh": "Päivitä",
     "replies": "Vastaukset ({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Edellinen välilehti",
     "pad_layout": "Kiinteä",
     "pad_layout_about": "Risti ja vasen sauva valitsevat modin, oikea sauva vierittää sen pikanäppäimiä.",
-    "combo_used": "Overlay käyttää jo näitä painikkeita. Valitse yhdistelmä vähintään kahdesta muusta."
+    "combo_used": "Overlay käyttää jo näitä painikkeita. Valitse yhdistelmä vähintään kahdesta muusta.",
+    "hotkeys_button": "Vain pikanäppäimet",
+    "hotkeys_side": "Näytön reuna pikanäppäimille",
+    "side_left": "Vasen",
+    "side_right": "Oikea"
   },
   "panel": {
     "title": "Paneeli selaimessa",

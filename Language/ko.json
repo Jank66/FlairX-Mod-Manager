@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI 런처를 찾을 수 없음",
     "launcher_not_found_about": "XXMI 런처를 찾을 수 없습니다. 게임을 실행하려면 다운로드하여 설치하세요.",
     "start": "XXMI 런처 시작",
-    "choose": "게임 선택",
     "show": "표시",
     "exit": "종료",
     "starter_pack_ready": "스타터 팩 사용 가능",
@@ -312,6 +311,7 @@
     "authors": "제작자 목록",
     "mods": "모드",
     "hidden": "설정에 따라 숨김: {0}",
+    "hide_installed": "설치된 모드 숨기기",
     "search": "모드, 제작자, 주소 또는 ID",
     "refresh": "새로 고침",
     "replies": "답글({0})",
@@ -616,7 +616,11 @@
     "pad_prev_view": "이전 탭",
     "pad_layout": "고정",
     "pad_layout_about": "십자 키와 왼쪽 스틱으로 모드를 고르고, 오른쪽 스틱으로 단축키를 스크롤합니다.",
-    "combo_used": "오버레이가 이미 쓰는 버튼입니다. 다른 버튼 두 개 이상을 조합하세요."
+    "combo_used": "오버레이가 이미 쓰는 버튼입니다. 다른 버튼 두 개 이상을 조합하세요.",
+    "hotkeys_button": "단축키만 보기",
+    "hotkeys_side": "단축키를 둘 화면 가장자리",
+    "side_left": "왼쪽",
+    "side_right": "오른쪽"
   },
   "panel": {
     "title": "브라우저 패널",

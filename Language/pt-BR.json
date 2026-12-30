@@ -1,5 +1,5 @@
 {
-  "language": "Português (brasil)",
+  "language": "Português (Brasil)",
   "common": {
     "all_mods": "Todos os mods",
     "cancel": "Cancelar",
@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher não encontrado",
     "launcher_not_found_about": "O XXMI Launcher não foi encontrado. Por favor, baixe e instale-o para iniciar o jogo.",
     "start": "Iniciar XXMI Launcher",
-    "choose": "SELECIONAR JOGO",
     "show": "Mostrar",
     "exit": "Sair",
     "starter_pack_ready": "Pacote inicial disponível",
@@ -312,6 +311,7 @@
     "authors": "Autores",
     "mods": "Mods",
     "hidden": "Ocultos pelas suas configurações: {0}",
+    "hide_installed": "Ocultar os instalados",
     "search": "Mods, autores, endereço ou ID",
     "refresh": "Atualizar",
     "replies": "Respostas ({0})",
@@ -591,7 +591,7 @@
     "controller_not_connected": "Nenhum controle detectado",
     "controller_test": "Testar",
     "select_button": "Selecionar / alternar mod",
-    "back_button": "Voltar / Fechar Overlay",
+    "back_button": "Voltar / Fechar overlay",
     "next_category": "Próxima categoria",
     "prev_category": "Categoria anterior",
     "toggle_overlay_combo": "Combinação para o overlay",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Aba anterior",
     "pad_layout": "Fixo",
     "pad_layout_about": "O direcional e o analógico esquerdo escolhem um mod, o direito rola pelos atalhos dele.",
-    "combo_used": "O overlay já usa estes botões. Escolha uma combinação de pelo menos dois outros."
+    "combo_used": "O overlay já usa estes botões. Escolha uma combinação de pelo menos dois outros.",
+    "hotkeys_button": "Só atalhos",
+    "hotkeys_side": "Borda da tela para os atalhos",
+    "side_left": "Esquerda",
+    "side_right": "Direita"
   },
   "panel": {
     "title": "Painel no navegador",

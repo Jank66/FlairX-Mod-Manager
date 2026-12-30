@@ -41,7 +41,7 @@ Vendored from https://github.com/MasterKPG/rust-glass (MIT OR Apache-2.0).
 - `Context::pointer_on` tells whether the pointer is on a layer.
 - `SplitButton::{upward, material}`: `upward` lets the drops rise and stretches each to hold its
   label. A click anywhere else closes it.
-- `TabBar::{size, again, bud}`: `bud` lets a round button part from the end of the bar like a drop.
+- `TabBar::{size, again, bud}`: `bud` lets a round button part from either end of the bar like a drop.
 - `SplitButton::{size, labels}`; `Segmented::width` holds also in a row pushed to the right.
 - `Window` has its title on the left and its buttons on the right.
 - The response of a `DatePicker` is `clicked` when a day was.
@@ -102,6 +102,7 @@ Vendored from https://github.com/MasterKPG/rust-glass (MIT OR Apache-2.0).
 - `Painter::edge_light`: the same light on the edge of any shape.
 - `Tilt::seen`: where a part of a leaning card is on the screen, for clicks.
 - `TabBar::pitch`, `pitch_of`, `size_with`: tabs stand further apart when their names are long.
+- Menus, submenus and `ComboBox` scroll when the window is less tall; `ComboBox::columns`.
 - More icons, at the top of `icon.rs`.
 - `Theme::hands`: hands as the mouse pointer, sharp at the scale of the screen. They, the keys and the
   buttons of a controller in `icon.rs` are from Input Prompts by Kenney (kenney.nl, CC0).

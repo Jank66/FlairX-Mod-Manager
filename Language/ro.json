@@ -67,7 +67,6 @@
     "launcher_not_found": "XXMI Launcher nu a fost găsit",
     "launcher_not_found_about": "XXMI Launcher nu a fost găsit. Te rugăm să-l descarci și să-l instalezi pentru a lansa jocul.",
     "start": "Pornește XXMI Launcher",
-    "choose": "SELECTEAZĂ JOCUL",
     "show": "Arată",
     "exit": "Ieșire",
     "starter_pack_ready": "Pachet de pornire disponibil",
@@ -312,6 +311,7 @@
     "authors": "Autori",
     "mods": "Moduri",
     "hidden": "Ascunse de setările tale: {0}",
+    "hide_installed": "Ascunde modurile instalate",
     "search": "Moduri, autori, adresă sau ID",
     "refresh": "Reîmprospătează",
     "replies": "Răspunsuri ({0})",
@@ -500,7 +500,7 @@
     "create_backups": "Creează copii de rezervă înainte de optimizare",
     "create_backups_about": "Pune mai întâi originalele într-un fișier ZIP în dosarul modului.",
     "keep_originals": "Păstrează fișierele originale după optimizare",
-    "keep_originals_about": "Fișierele adăugate de dvs. rămân lângă cele gata.",
+    "keep_originals_about": "Fișierele adăugate de tine rămân lângă cele gata.",
     "optimize_previews": "Optimizează previzualizări",
     "image_crop_type": "Decuparea imaginii",
     "crop_type_center": "Centru",
@@ -511,7 +511,7 @@
     "preview_before_crop_about": "Vă lasă să decupați fiecare imagine înainte de salvare.",
     "reoptimize": "Optimizează din nou ce este deja optimizat",
     "reoptimize_about": "Prelucrează din nou și imaginile care sunt deja gata.",
-    "screenshot_capture": "Capturare Screenshot",
+    "screenshot_capture": "Captură de ecran",
     "screenshot_directory": "Dosarul capturilor de ecran",
     "optimize": "Se optimizează imaginile",
     "no_pictures": "Adaugă mai întâi o imagine.",
@@ -558,7 +558,7 @@
     "title": "Copii de rezervă"
   },
   "import": {
-    "about": "Alegeți un dosar cu moduri. Fiecare dosar din el este un mod și se copiază în categoria potrivită. Dosarul dvs. rămâne neschimbat.",
+    "about": "Alege un dosar cu moduri. Fiecare dosar din el este un mod și se copiază în categoria potrivită. Dosarul tău rămâne neschimbat.",
     "source_folder": "Dosarul sursă",
     "scan_results": "Rezultatele scanării",
     "auto_assigned": "Atribuite automat:",
@@ -579,7 +579,7 @@
     "job": "Se importă modurile"
   },
   "keys": {
-    "title": "Taste Rapide",
+    "title": "Taste rapide",
     "section_preview": "Previzualizare",
     "section_gamepad": "Gamepad (XInput)",
     "section_gamepad_hotkeys": "Taste rapide gamepad",
@@ -616,7 +616,11 @@
     "pad_prev_view": "Fila anterioară",
     "pad_layout": "Fix",
     "pad_layout_about": "Crucea și stickul stâng aleg un mod, stickul drept îi derulează tastele rapide.",
-    "combo_used": "Overlayul folosește deja aceste butoane. Alege o combinație din cel puțin alte două."
+    "combo_used": "Overlayul folosește deja aceste butoane. Alege o combinație din cel puțin alte două.",
+    "hotkeys_button": "Doar taste rapide",
+    "hotkeys_side": "Marginea ecranului pentru taste rapide",
+    "side_left": "Stânga",
+    "side_right": "Dreapta"
   },
   "panel": {
     "title": "Panou în browser",
