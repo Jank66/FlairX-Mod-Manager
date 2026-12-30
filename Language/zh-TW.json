@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "只貼上官方連結",
     "official_about": "那裡的內容會安裝到你的電腦上。陌生連結可能帶來病毒。如果不確定，請在 Discord 上詢問。",
+    "answers": "有回應。最新版本：{0}",
+    "empty": "有回應，但沒有適用於此系統的 FlairX。",
+    "page_answers": "有回應，並列出了位址。",
+    "page_empty": "有回應，但沒有列出位址。",
+    "gone": "不存在或已被封鎖。",
+    "silent": "沒有回應：{0}",
+    "no_link": "這不是合適的連結，因此不會使用。",
     "versions_since": "較新的版本：{0}",
     "force": "強制更新",
     "force_about": "重新下載版本 {0} 並取代程式檔案。設定和模組會保留。"

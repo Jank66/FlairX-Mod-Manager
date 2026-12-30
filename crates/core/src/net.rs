@@ -98,7 +98,10 @@ fn ok(url: &str, r: Response<ureq::Body>) -> Result<Response<ureq::Body>> {
     let host = host(url).to_owned();
     log::warn!("HTTP {} for {url}", r.status());
     let kind = r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    // GitHub says so when it was asked too often.
+    let used_up = r.headers().get("x-ratelimit-remaining").is_some_and(|v| v.as_bytes() == b"0");
     Err(match r.status().as_u16() {
+        403 if used_up => Error::Refused(host),
         404 | 410 => Error::Gone(host),
         // GameBanana says so of a mod that is private. Its bot check answers
         // with a page instead.
@@ -590,7 +593,7 @@ mod tests {
         let busy = &["429 Slow", "429 Slow", "429 Slow", "429 Slow", "200 OK"];
         assert!(matches!(ask(busy), (Err(Error::Refused(_)), 4)));
         // No use, or too long.
-        for head in [&["403 No", "200 OK"], &["503 No\r\ncf-mitigated: challenge", "200 OK"], &["429 No\r\nRetry-After: 600", "200 OK"]] {
+        for head in [&["403 No", "200 OK"], &["403 No\r\nContent-Type: application/json\r\nX-RateLimit-Remaining: 0", "200 OK"], &["503 No\r\ncf-mitigated: challenge", "200 OK"], &["429 No\r\nRetry-After: 600", "200 OK"]] {
             assert!(matches!(ask(head), (Err(Error::Refused(_)), 1)));
         }
     }

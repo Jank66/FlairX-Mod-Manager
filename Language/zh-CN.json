@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "只粘贴官方链接",
     "official_about": "那里的内容会安装到你的电脑上。陌生链接可能带来病毒。如果不确定，请在 Discord 上询问。",
+    "answers": "有响应。最新版本：{0}",
+    "empty": "有响应，但没有适用于此系统的 FlairX。",
+    "page_answers": "有响应，并列出了地址。",
+    "page_empty": "有响应，但没有列出地址。",
+    "gone": "不存在或已被封禁。",
+    "silent": "没有响应：{0}",
+    "no_link": "这不是合适的链接，因此不会使用。",
     "versions_since": "较新的版本：{0}",
     "force": "强制更新",
     "force_about": "重新下载版本 {0} 并替换程序文件。设置和模组会保留。"

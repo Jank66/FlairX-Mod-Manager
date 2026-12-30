@@ -3,7 +3,7 @@
 use flairx_core::lang::Lang;
 use flairx_core::platform;
 use flairx_core::settings::Settings;
-use flairx_core::update::{self, Source};
+use flairx_core::update::{self, Place, Source};
 use rust_glass::prelude::*;
 
 use super::{choice, number, segments};
@@ -90,22 +90,26 @@ impl Shell {
                 }
             });
             let logos = ["gamebanana", "github", "gitlab", "discord"].map(|n| self.logo(ui.ctx, n, ui.ctx.theme.dark));
-            // A field, and a button that opens what is in it.
-            let mut line = |title: &str, about: &str, (icon, logo): (Icon, c::Picture), hint: &str, text: &mut String| {
+            // Whether it answers, a button that opens it, and its address.
+            let mut line = |title: &str, about: &str, (icon, logo): (Icon, c::Picture), hint: &str, place: Place| {
                 setting(ui, l.get(title), about, |ui| {
+                    self.settings_page.alive[place as usize].show(ui, &self.engine, l, s, place);
+                    let text = match place {
+                        Place::Page => &mut s.update_page,
+                        Place::GitHub => &mut s.update_github,
+                        Place::GitLab => &mut s.update_gitlab,
+                    };
                     if ui.add(Button::icon_only(icon).image(logo)).on_hover_text(ui, l.get("common.open_in_browser")).clicked {
                         let page = Some(text.trim()).filter(|t| !t.is_empty()).unwrap_or(hint);
                         self.engine.report(platform::open(&format!("https://{}", page.trim_start_matches("https://"))));
                     }
-                    ui.add(TextEdit::new(text).hint(hint).width(272.0));
+                    ui.add(TextEdit::new(text).hint(hint).width(248.0));
                 });
             };
-            line("update.page", l.get("update.page_about"), (Icon::Globe, logos[0]), update::PAGE, &mut s.update_page);
-            for (at, title, logo) in
-                [(Source::GitHub, "update.github", logos[1]), (Source::GitLab, "update.gitlab", logos[2])]
-            {
-                line(title, "", (Icon::Branch, logo), &update::default_address(at), update::field(s, at));
-            }
+            line("update.page", l.get("update.page_about"), (Icon::Globe, logos[0]), update::PAGE, Place::Page);
+            let [github, gitlab] = [Source::GitHub, Source::GitLab].map(update::default_address);
+            line("update.github", "", (Icon::Branch, logos[1]), &github, Place::GitHub);
+            line("update.gitlab", "", (Icon::Branch, logos[2]), &gitlab, Place::GitLab);
             setting(ui, l.get("update.official"), l.get("update.official_about"), |ui| {
                 if ui.add(Button::new("Discord").icon(Icon::Chat).image(logos[3])).clicked() {
                     self.engine.report(platform::open(DISCORD));

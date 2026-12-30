@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Chỉ dán liên kết chính thức",
     "official_about": "Những gì ở đó sẽ được cài vào máy tính của bạn. Liên kết lạ có thể mang theo vi-rút. Nếu không chắc, hãy hỏi trên Discord.",
+    "answers": "Có phản hồi. Phiên bản mới nhất: {0}",
+    "empty": "Có phản hồi, nhưng không có FlairX cho hệ thống này.",
+    "page_answers": "Có phản hồi và cho biết các địa chỉ.",
+    "page_empty": "Có phản hồi, nhưng không cho biết địa chỉ nào.",
+    "gone": "Không tồn tại hoặc đã bị chặn.",
+    "silent": "Không phản hồi: {0}",
+    "no_link": "Đây không phải liên kết phù hợp nên không được dùng.",
     "versions_since": "Phiên bản mới hơn: {0}",
     "force": "Buộc cập nhật",
     "force_about": "Tải lại phiên bản {0} và thay thế các tệp của chương trình. Cài đặt và mod được giữ nguyên."

@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Zalijepite samo službene poveznice",
     "official_about": "Ono što je tamo instalira se na vaše računalo. Tuđa poveznica može donijeti virus. Ako niste sigurni, pitajte na Discordu.",
+    "answers": "Odgovara. Najnovija verzija: {0}",
+    "empty": "Odgovara, ali nema FlairX za ovaj sustav.",
+    "page_answers": "Odgovara i navodi adrese.",
+    "page_empty": "Odgovara, ali ne navodi adrese.",
+    "gone": "Ne postoji ili je blokirano.",
+    "silent": "Ne odgovara: {0}",
+    "no_link": "To nije odgovarajuća poveznica pa se ne koristi.",
     "versions_since": "Novije verzije: {0}",
     "force": "Prisilno ažuriranje",
     "force_about": "Ponovno preuzima verziju {0} i zamjenjuje datoteke programa. Postavke i modovi ostaju."

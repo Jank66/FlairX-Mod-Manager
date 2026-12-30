@@ -9,7 +9,7 @@ exclude = ["vendor"]
 wgpu-hal = { path = "vendor/wgpu-hal" }
 
 [workspace.package]
-version = "5.0.4"
+version = "5.0.5"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-only"

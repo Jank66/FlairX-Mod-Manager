@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Vkladajte iba oficiálne odkazy",
     "official_about": "Čo je tam, to sa nainštaluje do vášho počítača. Cudzí odkaz môže priniesť vírus. Ak si nie ste istí, opýtajte sa na Discorde.",
+    "answers": "Odpovedá. Najnovšia verzia: {0}",
+    "empty": "Odpovedá, ale FlairX pre tento systém tam nie je.",
+    "page_answers": "Odpovedá a uvádza adresy.",
+    "page_empty": "Odpovedá, ale neuvádza žiadne adresy.",
+    "gone": "Neexistuje alebo je zablokované.",
+    "silent": "Neodpovedá: {0}",
+    "no_link": "Toto nie je správny odkaz, preto sa nepoužíva.",
     "versions_since": "Novšie verzie: {0}",
     "force": "Vynútiť aktualizáciu",
     "force_about": "Znova stiahne verziu {0} a nahradí súbory programu. Nastavenia a mody zostanú."

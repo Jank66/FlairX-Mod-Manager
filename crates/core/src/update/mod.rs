@@ -24,7 +24,7 @@ use crate::{APP_VERSION, fsx, net};
 pub use changes::Change;
 pub use from_v4::{LAUNCHER as V4_LAUNCHER, PACKAGE as V4_PACKAGE, PROGRAM as V4_PROGRAM};
 pub use swap::{EXE, MANIFEST, finish, start_staged};
-pub use places::{PAGE, Said, default_address, field};
+pub use places::{PAGE, Place, Said, asked, default_address, try_out};
 use swap::{discard, start};
 
 /// Where releases come from.

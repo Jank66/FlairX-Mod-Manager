@@ -21,6 +21,7 @@ use crate::shell::Shell;
 
 mod admin;
 mod advanced;
+mod alive;
 mod files;
 mod general;
 mod keys;
@@ -97,6 +98,8 @@ pub struct SettingsPage {
     pub search: String,
     /// The files in `Assets/Logos`, once they were looked for.
     logos: Option<Vec<PathBuf>>,
+    /// The page of FlairX, GitHub and GitLab.
+    alive: [alive::Alive; 3],
 }
 
 impl SettingsPage {

@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Csak hivatalos linket illessz be",
     "official_about": "Ami ott van, az települ a gépedre. Egy idegen link vírust hozhat. Ha nem vagy biztos benne, kérdezz a Discordon.",
+    "answers": "Válaszol. Legújabb verzió: {0}",
+    "empty": "Válaszol, de nincs ott FlairX ehhez a rendszerhez.",
+    "page_answers": "Válaszol, és megadja a címeket.",
+    "page_empty": "Válaszol, de nem ad meg címeket.",
+    "gone": "Nem létezik, vagy le van tiltva.",
+    "silent": "Nem válaszol: {0}",
+    "no_link": "Ez nem megfelelő link, ezért nincs használatban.",
     "versions_since": "Újabb verziók: {0}",
     "force": "Frissítés kényszerítése",
     "force_about": "Újra letölti a(z) {0} verziót, és lecseréli a program fájljait. A beállítások és a modok megmaradnak."

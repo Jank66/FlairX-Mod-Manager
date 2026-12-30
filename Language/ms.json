@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Tampal pautan rasmi sahaja",
     "official_about": "Apa yang ada di sana dipasang pada komputer anda. Pautan asing boleh membawa virus. Jika tidak pasti, tanya di Discord.",
+    "answers": "Memberi respons. Versi terbaharu: {0}",
+    "empty": "Memberi respons, tetapi tiada FlairX untuk sistem ini.",
+    "page_answers": "Memberi respons dan menyatakan alamatnya.",
+    "page_empty": "Memberi respons, tetapi tidak menyatakan alamat.",
+    "gone": "Tidak wujud atau disekat.",
+    "silent": "Tidak memberi respons: {0}",
+    "no_link": "Ini bukan pautan yang sesuai, jadi ia tidak digunakan.",
     "versions_since": "Versi lebih baharu: {0}",
     "force": "Paksa kemas kini",
     "force_about": "Memuat turun semula versi {0} dan menggantikan fail program. Tetapan dan mod kekal."

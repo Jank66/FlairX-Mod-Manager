@@ -1106,7 +1106,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "flairx-app"
-version = "5.0.4"
+version = "5.0.5"
 dependencies = [
  "chrono",
  "flairx-core",
@@ -1129,7 +1129,7 @@ dependencies = [
 
 [[package]]
 name = "flairx-core"
-version = "5.0.4"
+version = "5.0.5"
 dependencies = [
  "chrono",
  "gilrs",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "flairx-web"
-version = "5.0.4"
+version = "5.0.5"
 dependencies = [
  "chrono",
  "flairx-core",
@@ -4810,7 +4810,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "5.0.4"
+version = "5.0.5"
 dependencies = [
  "flairx-core",
  "serde_json",

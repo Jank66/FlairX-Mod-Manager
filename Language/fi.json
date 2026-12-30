@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Liitä vain virallisia linkkejä",
     "official_about": "Se, mitä siellä on, asennetaan tietokoneellesi. Vieras linkki voi tuoda viruksen. Jos et ole varma, kysy Discordissa.",
+    "answers": "Vastaa. Uusin versio: {0}",
+    "empty": "Vastaa, mutta siellä ei ole FlairXiä tälle järjestelmälle.",
+    "page_answers": "Vastaa ja kertoo osoitteet.",
+    "page_empty": "Vastaa, mutta ei kerro osoitteita.",
+    "gone": "Ei ole olemassa tai on estetty.",
+    "silent": "Ei vastaa: {0}",
+    "no_link": "Tämä ei ole sopiva linkki, joten sitä ei käytetä.",
     "versions_since": "Uudemmat versiot: {0}",
     "force": "Pakota päivitys",
     "force_about": "Lataa version {0} uudelleen ja korvaa ohjelman tiedostot. Asetukset ja modit säilyvät."

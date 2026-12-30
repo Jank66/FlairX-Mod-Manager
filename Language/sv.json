@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Klistra bara in officiella länkar",
     "official_about": "Det som finns där installeras på din dator. En främmande länk kan ge dig ett virus. Är du osäker, fråga på Discord.",
+    "answers": "Svarar. Senaste version: {0}",
+    "empty": "Svarar, men har inte FlairX för det här systemet.",
+    "page_answers": "Svarar och anger adresserna.",
+    "page_empty": "Svarar, men anger inga adresser.",
+    "gone": "Finns inte eller är blockerad.",
+    "silent": "Svarar inte: {0}",
+    "no_link": "Det här är ingen giltig länk, så den används inte.",
     "versions_since": "Nyare versioner: {0}",
     "force": "Tvinga uppdatering",
     "force_about": "Laddar ner version {0} igen och ersätter programmets filer. Inställningar och moddar finns kvar."

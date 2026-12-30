@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Wrażuj ino ôficjalne linki",
     "official_about": "To, co tam je, instaluje sie na twojim kōmputrze. Cudzy link może prziniyść wirusa. Jak niy mŏsz pewności, spytej sie na Discordzie.",
+    "answers": "Ôdpowiado. Nojnowszo wersyjo: {0}",
+    "empty": "Ôdpowiado, ale niy ma tam FlairX dlo tego systymu.",
+    "page_answers": "Ôdpowiado i podowo adresy.",
+    "page_empty": "Ôdpowiado, ale niy podowo żodnych adresōw.",
+    "gone": "Niy istniyje abo je zablokowane.",
+    "silent": "Niy ôdpowiado: {0}",
+    "no_link": "To niy ma dobry link, beztōż niy ma używany.",
     "versions_since": "Nowsze wersyje: {0}",
     "force": "Przimusowo aktualizacyjo",
     "force_about": "Pobiere wersyjo {0} jeszcze roz i podmiyni zbiory programu. Sztalōnki i mody ôstajōm."

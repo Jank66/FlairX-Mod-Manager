@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Wklejaj tylko oficjalne linki",
     "official_about": "To, co tam jest, instaluje się na Twoim komputerze. Obcy link może przynieść wirusa. Nie masz pewności? Zapytaj na Discordzie.",
+    "answers": "Odpowiada. Najnowsza wersja: {0}",
+    "empty": "Odpowiada, ale nie ma tam FlairX dla tego systemu.",
+    "page_answers": "Odpowiada i podaje adresy.",
+    "page_empty": "Odpowiada, ale nie podaje żadnych adresów.",
+    "gone": "Nie istnieje albo jest zablokowane.",
+    "silent": "Nie odpowiada: {0}",
+    "no_link": "To nie jest właściwy link, więc nie jest używany.",
     "versions_since": "Nowszych wersji: {0}",
     "force": "Wymuś aktualizację",
     "force_about": "Pobierze wersję {0} jeszcze raz i podmieni pliki programu. Ustawienia i mody zostają."

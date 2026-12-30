@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Tempel hanya tautan resmi",
     "official_about": "Apa pun yang ada di sana akan diinstal di komputer Anda. Tautan asing bisa membawa virus. Jika ragu, tanyakan di Discord.",
+    "answers": "Merespons. Versi terbaru: {0}",
+    "empty": "Merespons, tetapi tidak ada FlairX untuk sistem ini.",
+    "page_answers": "Merespons dan menyebutkan alamatnya.",
+    "page_empty": "Merespons, tetapi tidak menyebutkan alamat.",
+    "gone": "Tidak ada atau diblokir.",
+    "silent": "Tidak merespons: {0}",
+    "no_link": "Ini bukan tautan yang sesuai, jadi tidak digunakan.",
     "versions_since": "Versi lebih baru: {0}",
     "force": "Paksa pembaruan",
     "force_about": "Mengunduh ulang versi {0} dan mengganti file program. Pengaturan dan mod tetap ada."

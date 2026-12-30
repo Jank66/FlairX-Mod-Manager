@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Plak alleen officiële links",
     "official_about": "Wat daar staat, wordt op je computer geïnstalleerd. Een vreemde link kan een virus brengen. Weet je het niet zeker, vraag het dan op Discord.",
+    "answers": "Antwoordt. Nieuwste versie: {0}",
+    "empty": "Antwoordt, maar heeft geen FlairX voor dit systeem.",
+    "page_answers": "Antwoordt en noemt de adressen.",
+    "page_empty": "Antwoordt, maar noemt geen adressen.",
+    "gone": "Bestaat niet of is geblokkeerd.",
+    "silent": "Antwoordt niet: {0}",
+    "no_link": "Dit is geen geschikte link, dus hij wordt niet gebruikt.",
     "versions_since": "Nieuwere versies: {0}",
     "force": "Update forceren",
     "force_about": "Downloadt versie {0} opnieuw en vervangt de programmabestanden. Instellingen en mods blijven behouden."

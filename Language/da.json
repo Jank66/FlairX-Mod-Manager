@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Indsæt kun officielle links",
     "official_about": "Det, der ligger der, bliver installeret på din computer. Et fremmed link kan give dig en virus. Er du i tvivl, så spørg på Discord.",
+    "answers": "Svarer. Nyeste version: {0}",
+    "empty": "Svarer, men har ikke FlairX til dette system.",
+    "page_answers": "Svarer og oplyser adresserne.",
+    "page_empty": "Svarer, men oplyser ingen adresser.",
+    "gone": "Findes ikke eller er blokeret.",
+    "silent": "Svarer ikke: {0}",
+    "no_link": "Det er ikke et rigtigt link, så det bruges ikke.",
     "versions_since": "Nyere versioner: {0}",
     "force": "Gennemtving opdatering",
     "force_about": "Downloader version {0} igen og erstatter programmets filer. Indstillinger og mods bevares."

@@ -12,7 +12,7 @@ use crate::settings::Settings;
 pub const PAGE: &str = "https://gamebanana.com/tools/20322";
 const HOSTS: [&str; 2] = ["github.com/", "gitlab.com/"];
 /// Account and name of the project.
-const HOME: [&str; 2] = ["Jank8/FlairX-Mod-Manager", "Jank8/flairx-mod-manager"];
+const HOME: [&str; 2] = ["Jank66/FlairX-Mod-Manager", "Jank8/flairx-mod-manager"];
 
 /// The address of a project, as the settings show it.
 fn address(at: Source, project: &str) -> String {
@@ -79,6 +79,39 @@ pub fn releases(s: &Settings, at: Source) -> String {
             format!("https://gitlab.com/api/v4/projects/{}/releases?per_page=100", p.replace('/', "%2F"))
         }
     }
+}
+
+/// Something updates depend on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Page,
+    GitHub,
+    GitLab,
+}
+
+/// The address that is asked for `place`, and whether it is the one the
+/// settings have. What is no link there is not used.
+pub fn asked(s: &Settings, place: Place) -> (String, bool) {
+    let repo = |at, own: &str| (releases(s, at), own.trim().is_empty() || project(own, HOSTS[at as usize]).is_some());
+    match place {
+        Place::Page => match api(&s.update_page) {
+            Some(page) => (page, true),
+            None => (api(PAGE).unwrap_or_default(), s.update_page.trim().is_empty()),
+        },
+        Place::GitHub => repo(Source::GitHub, &s.update_github),
+        Place::GitLab => repo(Source::GitLab, &s.update_gitlab),
+    }
+}
+
+/// Asks an address of [`asked`]: the newest version for this system in a
+/// project, or what the page names. `None` if it answers but has nothing.
+pub fn try_out(address: &str, place: Place) -> Result<Option<String>> {
+    if place != Place::Page {
+        return Ok(super::pick(&super::list(address)?, "0", super::PACKAGE, net::text)?.map(|r| r.version));
+    }
+    let page: Value = net::json(address)?;
+    let said = Said::read(page["_sText"].as_str().unwrap_or_default()).0;
+    Ok(said.into_iter().flatten().reduce(|a, b| format!("{a}, {b}")))
 }
 
 /// Where the text of a page such as `https://gamebanana.com/tools/20322` is.
@@ -183,6 +216,12 @@ mod tests {
         for page in [PAGE, "gamebanana.com/tools/20322/", " https://gamebanana.com/tools/20322?x=1 "] {
             assert_eq!(api(page).as_deref(), Some(tool), "{page}");
         }
+        let mut s = Settings { update_page: "https://evil.test/tools/1".into(), ..Settings::default() };
+        assert_eq!(asked(&s, Place::Page), (tool.into(), false));
+        s.update_page.clear();
+        assert_eq!(asked(&s, Place::Page), (tool.into(), true));
+        s.update_gitlab = "https://github.com/X/y".into();
+        assert!(asked(&s, Place::GitHub).1 && !asked(&s, Place::GitLab).1);
         assert!(api("https://gamebanana.com/mods/5").unwrap().contains("/Mod/5?"));
         assert!(["", "https://evil.test/tools/1", "https://gamebanana.com/tools/x"].iter().all(|p| api(p).is_none()));
     }

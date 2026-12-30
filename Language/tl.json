@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Mga opisyal na link lang ang i-paste",
     "official_about": "Kung ano ang naroon, iyon ang mai-install sa computer mo. Puwedeng magdala ng virus ang link ng hindi kilala. Kung hindi sigurado, magtanong sa Discord.",
+    "answers": "Sumasagot. Pinakabagong bersyon: {0}",
+    "empty": "Sumasagot, pero walang FlairX doon para sa system na ito.",
+    "page_answers": "Sumasagot at ibinibigay ang mga address.",
+    "page_empty": "Sumasagot, pero walang ibinibigay na address.",
+    "gone": "Wala ito o naka-block.",
+    "silent": "Hindi sumasagot: {0}",
+    "no_link": "Hindi ito tamang link, kaya hindi ito ginagamit.",
     "versions_since": "Mas bagong bersyon: {0}",
     "force": "Pilitin ang update",
     "force_about": "Ida-download muli ang bersyon {0} at papalitan ang mga file ng program. Mananatili ang mga setting at mod."

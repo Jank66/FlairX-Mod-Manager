@@ -190,7 +190,8 @@ one: every file is replaced in one step, the program last. Killed at any moment,
 still starts, and goes on with the update. Files that a version no longer has are removed if
 `Assets/files.txt` of the old one lists them; everything else in the folder belongs to the user.
 
-`Settings > General > Force update` does the same with the version that runs already, for broken files.
+`Settings > General` shows whether the page, GitHub and GitLab answer (`settings_page/alive.rs`).
+`Force update` does the same with the version that runs already, for broken files.
 
 ## Releases
 
@@ -206,7 +207,8 @@ it connects the folder to the repository; the code becomes the next commit there
 stays. `-CodeOnly` only pushes, `-DryRun` only shows what would be published. The token (scope `api`)
 can be kept, encrypted for the Windows account, outside this folder.
 
-`publish` knows GitLab only. A release on GitHub is made by hand, with the same tag and the same files.
+`publish` knows GitLab only. For GitHub `publish-release.cmd` pushes the same commit and makes the same
+release, without the package for 4.x. `-GitHubOnly` does that alone, `-GitLabOnly` leaves it out.
 
 The version comes from `Cargo.toml` and is the tag. A release has four files:
 

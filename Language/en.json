@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Paste official links only",
     "official_about": "What is there gets installed on your computer. A link from a stranger can bring a virus. If you are not sure, ask on Discord.",
+    "answers": "It answers. Newest version: {0}",
+    "empty": "It answers, but has no FlairX for this system.",
+    "page_answers": "It answers and names the addresses.",
+    "page_empty": "It answers, but names no addresses.",
+    "gone": "It does not exist or is blocked.",
+    "silent": "It does not answer: {0}",
+    "no_link": "This is not a fitting link, so it is not used.",
     "versions_since": "Newer versions: {0}",
     "force": "Force update",
     "force_about": "Downloads version {0} again and replaces the files of the program. Settings and mods stay."

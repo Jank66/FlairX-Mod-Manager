@@ -736,6 +736,13 @@
     "gitlab": "GitLab",
     "official": "Incolla solo link ufficiali",
     "official_about": "Quello che c'è lì viene installato sul tuo computer. Un link estraneo può portare un virus. Se non sei sicuro, chiedi su Discord.",
+    "answers": "Risponde. Ultima versione: {0}",
+    "empty": "Risponde, ma non ha FlairX per questo sistema.",
+    "page_answers": "Risponde e indica gli indirizzi.",
+    "page_empty": "Risponde, ma non indica alcun indirizzo.",
+    "gone": "Non esiste o è bloccato.",
+    "silent": "Non risponde: {0}",
+    "no_link": "Questo non è un link adatto, quindi non viene usato.",
     "versions_since": "Versioni più recenti: {0}",
     "force": "Forza aggiornamento",
     "force_about": "Scarica di nuovo la versione {0} e sostituisce i file del programma. Impostazioni e mod restano."
