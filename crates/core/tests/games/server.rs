@@ -207,7 +207,7 @@ fn answer(path: &str, q: &HashMap<String, String>) -> Answer {
         }
         ["gamebanana.com", "apiv11", "Tool", id] => {
             let name = if id == "20322" { "locked" } else { "pack" };
-            json_answer(&json!({"_idRow": 1, "_aFiles": [{"_idRow": 1, "_sFile": "pack.7z", "_nFilesize": 1, "_sDownloadUrl": format!("https://gamebanana.com/dl/{name}")}]}))
+            json_answer(&json!({"_idRow": 1, "_sText": "Update-GitLab: https://gitlab.com/Other/place", "_aFiles": [{"_idRow": 1, "_sFile": "pack.7z", "_nFilesize": 1, "_sDownloadUrl": format!("https://gamebanana.com/dl/{name}")}]}))
         }
         ["gamebanana.com", "apiv11", "Mod", id] => {
             let id: u64 = id.parse().unwrap();
@@ -232,6 +232,7 @@ fn answer(path: &str, q: &HashMap<String, String>) -> Answer {
         ["api.github.com", "repos", _, "umu-launcher", ..] => json_answer(&json!({"assets": [
             {"name": "umu-launcher_1.4.4_all.deb", "browser_download_url": "https://files.test/none", "size": 1},
             {"name": "umu-launcher-1.4.4-zipapp.tar", "browser_download_url": "https://files.test/umu", "size": 1}]})),
+        ["api.github.com", "repos", _, "FlairX-Mod-Manager", ..] => json_answer(&json!([])),
         ["api.github.com", ..] => json_answer(&json!({"assets": [
             {"name": "XXMI-Installer.msi", "browser_download_url": "https://files.test/none", "size": 1},
             {"name": "XXMI-Launcher-Portable-v1.zip", "browser_download_url": "https://files.test/xxmi", "size": 1}]})),

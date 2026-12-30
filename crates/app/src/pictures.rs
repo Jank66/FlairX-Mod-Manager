@@ -89,11 +89,48 @@ const WEB_THREADS: usize = 6;
 
 fn decode(key: &Key) -> Option<Pixels> {
     let data = match &key.0 {
+        Source::File(p) if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) => {
+            return Some(Pixels::new(key.1, key.1, drawing(&std::fs::read(p).ok()?, key.1)?));
+        }
         Source::File(p) => std::fs::read(p).ok()?,
         Source::Url(u) => net::bytes(u).ok()?,
     };
     let (w, h, rgba) = images::thumbnail(&data, key.1).ok()?;
     Some(Pixels::new(w, h, rgba))
+}
+
+/// An SVG on a square canvas of `side` pixels. What is drawn fills it as far as
+/// its proportions let it, whatever room the file leaves around it.
+fn drawing(svg: &[u8], side: u32) -> Option<Vec<u8>> {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_data(svg, &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
+    if !tree.root().has_children() {
+        return None;
+    }
+    let r = tree.root().abs_layer_bounding_box()?;
+    // Drawn larger and then averaged: parts that touch show no seam, as they
+    // would where an edge falls into the middle of a pixel.
+    const FINE: u32 = 16;
+    let large = side * FINE;
+    let scale = large as f32 / r.width().max(r.height());
+    let to_middle = |from: f32, size: f32| (large as f32 - size * scale) * 0.5 - from * scale;
+    let (x, y) = (to_middle(r.x(), r.width()), to_middle(r.y(), r.height()));
+    let mut canvas = tiny_skia::Pixmap::new(large, large)?;
+    resvg::render(&tree, tiny_skia::Transform::from_row(scale, 0.0, 0.0, scale, x, y), &mut canvas.as_mut());
+    let mut sums = vec![[0u32; 4]; (side * side) as usize];
+    for (i, p) in canvas.pixels().iter().enumerate() {
+        let (x, y) = (i as u32 % large / FINE, i as u32 / large / FINE);
+        let sum = &mut sums[(y * side + x) as usize];
+        for (sum, v) in sum.iter_mut().zip([p.red(), p.green(), p.blue(), p.alpha()]) {
+            *sum += u32::from(v);
+        }
+    }
+    // Ours are not premultiplied.
+    let rgba = sums.iter().flat_map(|&[r, g, b, a]| {
+        let color = |v: u32| ((v * 255 + a / 2) / a.max(1)).min(255) as u8;
+        [color(r), color(g), color(b), ((a + FINE * FINE / 2) / (FINE * FINE)) as u8]
+    });
+    Some(rgba.collect())
 }
 
 fn modified(source: &Source) -> Option<SystemTime> {
@@ -270,5 +307,26 @@ impl Pictures {
     /// Width and height of a picture file as it is shown.
     pub fn size(&mut self, path: &Path) -> Option<(u32, u32)> {
         *self.sizes.entry(path.into()).or_insert_with(|| images::dimensions(path).ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drawing_fills_a_square() {
+        // Twice as wide as high, in a corner of a large page.
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+            <rect x="400" y="200" width="80" height="40" fill="#ff0000" fill-opacity="0.5"/></svg>"##;
+        let rgba = drawing(svg, 40).unwrap();
+        assert_eq!(rgba.len(), 40 * 40 * 4);
+        let at = |x: usize, y: usize| &rgba[(y * 40 + x) * 4..][..4];
+        assert_eq!((at(20, 5)[3], at(20, 35)[3]), (0, 0));
+        for (x, y) in [(0, 20), (39, 20), (20, 10), (20, 29)] {
+            assert!(at(x, y)[0] > 250 && at(x, y)[3].abs_diff(128) < 3, "{x} {y}: {:?}", at(x, y));
+        }
+        assert!(drawing(b"no drawing", 40).is_none());
+        assert!(drawing(b"<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>", 40).is_none());
     }
 }

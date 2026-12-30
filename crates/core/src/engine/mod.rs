@@ -277,7 +277,8 @@ impl Engine {
 
     /// Asks for a new version of the program and of the mods.
     fn check_online(&self) {
-        match update::check() {
+        self.ask_where_updates_are();
+        match update::check(&self.settings()) {
             Ok(Some(r)) if self.settings().skipped_version.as_ref() != Some(&r.version) => {
                 *self.0.release.lock() = Some(r);
                 self.changed();

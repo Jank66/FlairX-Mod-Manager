@@ -233,7 +233,9 @@ impl Shell {
         if !bare {
             return;
         }
-        let b = Button::new(self.lang.get("library.browse_gamebanana")).icon(Icon::Globe).prominent();
+        // The button is dark in both themes.
+        let logo = self.logo(ui.ctx, "gamebanana", true);
+        let b = Button::new(self.lang.get("library.browse_gamebanana")).icon(Icon::Globe).image(logo).prominent();
         if ui.horizontal_centered(|ui| ui.add(b).clicked()) {
             if let Some(name) = category {
                 self.browser = Browser::look_for(&name);

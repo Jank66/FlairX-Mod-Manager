@@ -16,6 +16,8 @@ flairx-core = { path = "../core" }
 flairx-web = { path = "../web" }
 rust-glass = { path = "../../vendor/rust-glass" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+# Logos as their owners offer them. Without text and pictures inside.
+resvg = { version = "0.51", default-features = false }
 chrono = { version = "0.4", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
 # The names of months and days in the languages of the program.

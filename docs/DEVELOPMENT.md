@@ -168,10 +168,23 @@ keys while they are in front. So with the panel on, FlairX asks for these rights
 runs without them. On Windows the game or FlairX has to be in front, or another program would get the keys; on Linux they
 go into the Wine of the game and cannot reach anything else.
 
+## Logos
+
+Links to Discord, GameBanana, GitHub and GitLab have plain icons. A file in `Assets/Logos` takes the
+place of one: `discord.svg`, `gamebanana.svg`, `github.svg`, `gitlab.svg`, as their owners offer them.
+For dark places there can be another one with `-dark` in its name, such as `github-dark.svg`. Each is
+fitted into a square canvas without the empty room around it, and neither recolored nor stretched. To
+change one, replace the file. Text in an SVG has to be paths.
+
 ## Updates
 
-`crates/core/src/update`. The program reads the newest GitLab release, downloads the archive for
-its system and checks it against `SHA256SUMS.txt`. It unpacks the new version to `.fxmm-update`
+`crates/core/src/update`. The program reads the newest release on GitHub, or on GitLab if the
+first has nothing new or does not answer; the settings turn that round. Before that it asks the page
+of FlairX on GameBanana, whose description has two lines, `Update-GitHub:` and `Update-GitLab:`, each
+with the address of the project. Change them there when it moves, and every program follows at its
+next start. An address the user puts in stays until the page has a new one.
+
+It downloads the archive for its system and checks it against `SHA256SUMS.txt`. It unpacks the new version to `.fxmm-update`
 beside `Settings`, starts it once to see that it runs, and then lets it take the place of the old
 one: every file is replaced in one step, the program last. Killed at any moment, the program
 still starts, and goes on with the update. Files that a version no longer has are removed if
@@ -192,6 +205,8 @@ code to the default branch, then publishes with the notes from `CHANGELOG-VERSIO
 it connects the folder to the repository; the code becomes the next commit there, so the history
 stays. `-CodeOnly` only pushes, `-DryRun` only shows what would be published. The token (scope `api`)
 can be kept, encrypted for the Windows account, outside this folder.
+
+`publish` knows GitLab only. A release on GitHub is made by hand, with the same tag and the same files.
 
 The version comes from `Cargo.toml` and is the tag. A release has four files:
 

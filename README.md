@@ -174,6 +174,10 @@ projects it stands on: XXMI, GameBanana, [7-Zip](https://www.7-zip.org/),
 [gilrs](https://gitlab.com/gilrs-project/gilrs), [Noto Fonts](https://notofonts.github.io/) and
 [Input Prompts](https://kenney.nl/assets/input-prompts) by Kenney (CC0).
 
+Names and logos of Discord, GameBanana, GitHub, GitLab and others belong to their owners. They only
+mark links to these services, are not covered by the license of FlairX, and do not mean that their
+owners support it.
+
 ---
 
 <div align="center">

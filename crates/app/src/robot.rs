@@ -1436,6 +1436,56 @@ fn the_tab_bar_makes_room() {
     assert!((bar(&r) - there).abs() < 1.0, "comes back when it goes up");
 }
 
+/// A tile grows to where there is room, and never over a bar.
+#[test]
+fn a_large_tile_covers_no_bar() {
+    let mut r = Robot::new(Game::Genshin);
+    for i in 0..60 {
+        r.write(&format!("Amber/DISABLED_Mod {i}"));
+    }
+    r.click(Game::Genshin.title());
+    r.until("the library", |r| r.has("Mod 59").is_some());
+    let tiles = |r: &Robot| -> Vec<(String, rust_glass::geometry::Rect)> {
+        let nodes = r.host.ctx.access_nodes().iter().filter(|n| n.label.starts_with("Mod "));
+        nodes.map(|n| (n.label.clone(), n.rect)).collect()
+    };
+    r.step(&[Event::PointerMoved(vec2(5.0, 5.0))]);
+    r.run(80);
+    let all: Vec<_> = tiles(&r).into_iter().filter(|t| t.1.max.y < 780.0).collect();
+    let left = all.iter().map(|t| t.1.min.x).fold(f32::MAX, f32::min);
+    let right = all.iter().map(|t| t.1.max.x).fold(0.0, f32::max);
+    let mut free = 0;
+    for (name, small) in &all {
+        r.step(&[Event::PointerMoved(small.center())]);
+        let now = |r: &Robot| tiles(r).into_iter().find(|t| t.0 == *name).unwrap().1;
+        for _ in 0..60 {
+            r.run(1);
+            let n = now(&r);
+            assert!(n.min.x > left - 0.5 && n.max.x < right + 0.5 && n.min.y > 62.0, "{name}: {small:?} {n:?}");
+        }
+        let n = now(&r);
+        assert!(n.width() > small.width() * 1.1, "it grows: {small:?} {n:?}");
+        free += i32::from((n.center() - small.center()).length() < 1.0);
+    }
+    assert!(free > 0, "with room all around they stay where they are");
+
+    // One that is partly under the bar comes out below it.
+    r.step(&[Event::PointerMoved(vec2(5.0, 5.0))]);
+    r.run(80);
+    let place = all[0].1;
+    r.step(&[Event::PointerMoved(vec2(place.center().x, 400.0))]);
+    r.step(&[Event::Scroll(vec2(0.0, -90.0))]);
+    r.run(100);
+    r.step(&[Event::PointerMoved(vec2(5.0, 5.0))]);
+    r.run(80);
+    let under: Vec<_> = tiles(&r).into_iter().filter(|t| t.1.min.y < 60.0 && t.1.max.y > 90.0).collect();
+    let (name, small) = under.first().expect("a tile under the bar").clone();
+    r.step(&[Event::PointerMoved(vec2(small.center().x, small.max.y - 12.0))]);
+    r.run(100);
+    let now = tiles(&r).into_iter().find(|t| t.0 == name).unwrap().1;
+    assert!(now.min.y > 62.0 && now.width() > small.width() * 1.1, "{name}: {small:?} {now:?}");
+}
+
 /// Tiles look out above the page of a mod, and rest there.
 #[test]
 fn tiles_rest_under_an_open_page() {

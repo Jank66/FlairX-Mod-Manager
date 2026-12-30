@@ -1,4 +1,4 @@
-//! What is new, from the descriptions of the releases on GitLab.
+//! What is new, from the descriptions of the releases.
 
 use serde_json::Value;
 

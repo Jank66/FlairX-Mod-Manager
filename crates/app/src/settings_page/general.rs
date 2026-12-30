@@ -3,13 +3,17 @@
 use flairx_core::lang::Lang;
 use flairx_core::platform;
 use flairx_core::settings::Settings;
+use flairx_core::update::{self, Source};
 use rust_glass::prelude::*;
 
 use super::{choice, number, segments};
-use crate::components::{block, setting, switch};
+use crate::components::{self as c, block, setting, switch};
 use crate::dialogs::Dialog;
 use crate::shell::Shell;
 use crate::window::Material;
+
+/// Where to ask.
+const DISCORD: &str = "https://discord.gg/ykzUkm9Qkn";
 
 impl Shell {
     pub(super) fn general_tab(&mut self, ui: &mut Ui, s: &mut Settings, l: &Lang) {
@@ -76,6 +80,35 @@ impl Shell {
                     }
                 } else if ui.add(Button::new(l.get("update.check_for_updates")).icon(Icon::Refresh)).clicked() {
                     self.engine.check_release();
+                }
+            });
+            setting(ui, l.get("update.source"), l.get("update.source_about"), |ui| {
+                let names = Source::NAMES;
+                let mut at = names.iter().position(|n| n.eq_ignore_ascii_case(&s.update_source)).unwrap_or(0);
+                if ui.add(Segmented::new(&mut at, &names).fit().width(300.0)).changed() {
+                    s.update_source = names[at].into();
+                }
+            });
+            let logos = ["gamebanana", "github", "gitlab", "discord"].map(|n| self.logo(ui.ctx, n, ui.ctx.theme.dark));
+            // A field, and a button that opens what is in it.
+            let mut line = |title: &str, about: &str, (icon, logo): (Icon, c::Picture), hint: &str, text: &mut String| {
+                setting(ui, l.get(title), about, |ui| {
+                    if ui.add(Button::icon_only(icon).image(logo)).on_hover_text(ui, l.get("common.open_in_browser")).clicked {
+                        let page = Some(text.trim()).filter(|t| !t.is_empty()).unwrap_or(hint);
+                        self.engine.report(platform::open(&format!("https://{}", page.trim_start_matches("https://"))));
+                    }
+                    ui.add(TextEdit::new(text).hint(hint).width(272.0));
+                });
+            };
+            line("update.page", l.get("update.page_about"), (Icon::Globe, logos[0]), update::PAGE, &mut s.update_page);
+            for (at, title, logo) in
+                [(Source::GitHub, "update.github", logos[1]), (Source::GitLab, "update.gitlab", logos[2])]
+            {
+                line(title, "", (Icon::Branch, logo), &update::default_address(at), update::field(s, at));
+            }
+            setting(ui, l.get("update.official"), l.get("update.official_about"), |ui| {
+                if ui.add(Button::new("Discord").icon(Icon::Chat).image(logos[3])).clicked() {
+                    self.engine.report(platform::open(DISCORD));
                 }
             });
             if !new {

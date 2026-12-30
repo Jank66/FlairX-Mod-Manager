@@ -187,6 +187,8 @@ impl Browser {
             self.place.entries.clear();
             self.place.authors.clear();
             self.selection.clear();
+            // Another list starts at its top, however fast it comes.
+            (self.place.scroll, self.returned) = (Vec2::ZERO, true);
         }
         if self.place.followed {
             self.place.query.followed = engine.settings().followed_authors.iter().map(|a| a.id).collect();

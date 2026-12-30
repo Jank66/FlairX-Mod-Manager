@@ -79,7 +79,7 @@ fn program(version: &str, args: &[String]) {
             Command::new(std::env::current_exe().unwrap()).arg("--overlay").stdin(Stdio::piped()).spawn().unwrap();
         let exe = std::env::current_exe().unwrap();
         match how.as_str() {
-            "--force" => prepare_release(update::check_again_at(url).unwrap(), &paths, &exe).unwrap(),
+            "--force" => prepare_release(update::check_again_at(url).unwrap().unwrap(), &paths, &exe).unwrap(),
             _ => prepare(url, &paths, &exe).unwrap(),
         }
         update::start_staged(&paths.base, &std::env::current_exe().unwrap()).unwrap();
@@ -261,7 +261,7 @@ fn puts_the_same_version_in_place_again() {
     let twice = format!("{APP_VERSION}\n{APP_VERSION}\n");
     wait("the second start", || read(t.path().join("Settings/ran")) == twice);
     check_updated(t.path(), &exe, APP_VERSION);
-    assert!(update::check_again_at(&release("1.0", "1.0", |_| {}).url).is_err());
+    assert!(update::check_again_at(&release("1.0", "1.0", |_| {}).url).unwrap().is_none());
 }
 
 fn refuses_what_is_not_right() {

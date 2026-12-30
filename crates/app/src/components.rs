@@ -509,7 +509,7 @@ pub fn before_tiles(ui: &mut Ui, places: &mut [(usize, Rect)], zoom: f32) {
     let key = Id::new("hot tile");
     let mut hot: Hot = ui.ctx.try_get(key).unwrap_or_default();
     // It keeps the pointer as long as it is seen there.
-    let held = places.iter().find(|(i, r)| Some(*i) == hot.0 && is_near(ui, zoomed(*r, r.center(), 1.0 + zoom)));
+    let held = places.iter().find(|(i, r)| Some(*i) == hot.0 && is_near(ui, enlarged(ui, *r, zoom)));
     let now = held.or_else(|| places.iter().find(|(_, r)| is_near(ui, *r))).copied();
     if now.map(|n| n.0) != hot.0 {
         hot = Hot(now.map(|n| n.0), hot.0.or(hot.1), None);
@@ -528,46 +528,46 @@ fn zoomed(r: Rect, middle: Vec2, by: f32) -> Rect {
     Rect::from_center_size(middle + (r.center() - middle) * by, r.size() * by)
 }
 
+/// The place of a tile that is `zoom` larger when it is `grown` (0 to 1). It
+/// grows only to where there is room, and comes out from under a bar: down
+/// from the one at the top, up from the one at the bottom.
+fn aside(ui: &Ui, r: Rect, zoom: f32, grown: f32) -> Rect {
+    /// So much of its height at most, so one that is all but gone does not
+    /// lie on the whole row beside it.
+    const OUT: f32 = 0.6;
+    let more = r.size() * (zoom * grown).max(0.0) * 0.5;
+    let out = r.height() * OUT * grown.clamp(0.0, 1.0);
+    let page = room(ui);
+    let x = (page.min.x - r.min.x + more.x).clamp(0.0, more.x) - (r.max.x + more.x - page.max.x).clamp(0.0, more.x);
+    let part = |under: f32| {
+        // What it grows by is made room for at once, the rest as it grows.
+        let hidden = under.max(0.0);
+        (under + more.y).clamp(0.0, more.y) + (hidden * grown.clamp(0.0, 1.0)).min(out)
+    };
+    r.translate(vec2(x, part(page.min.y - r.min.y) - part(r.max.y - page.max.y)))
+}
+
+/// What the bars, the column at the left and the scroll bar leave of the page
+/// the tiles are on.
+fn room(ui: &Ui) -> Rect {
+    let (left, screen) = (ui.next_pos().x, ui.ctx.screen);
+    Rect {
+        // A tile that leans comes a little closer.
+        min: vec2(left, screen.min.y + GAP + BAR + 5.0),
+        max: vec2(left + ui.available_width(), screen.max.y - TABS - GAP),
+    }
+}
+
+/// Where a tile is seen when it is all of `zoom` larger.
+fn enlarged(ui: &Ui, r: Rect, zoom: f32) -> Rect {
+    let place = aside(ui, r, zoom, 1.0);
+    zoomed(place, place.center(), 1.0 + zoom)
+}
+
 /// A picture with its name on a strip of glass. The picture opens the mod,
 /// the strip switches it. Its shadow comes from [`before_tiles`].
 pub fn tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClicks) {
-    arrive::piece(ui, r, |ui| {
-        let mask = ui.mask;
-        ui.lift = lifted(ui, id, r, t);
-        if ui.lift.is_some() {
-            // It would fade at the edge of the page.
-            ui.mask = 0;
-        }
-        let out = draw_tile(ui, id, r, t);
-        (ui.lift, ui.mask) = (None, mask);
-        out
-    })
-}
-
-/// A tile that gets larger where the bars or the side cover it comes out over
-/// them, and slips back under their edge afterwards. The bars keep their
-/// clicks, and the one at the bottom stays on top. Returns where it is drawn then.
-fn lifted(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> Option<(usize, Rect)> {
-    let near = is_hot(ui, r);
-    let out = ui.ctx.animate_bool(id.with("out"), near, Tuning::new(if near { 0.20 } else { 0.28 }, 1.0)).clamp(0.0, 1.0);
-    if out < 0.01 {
-        return None;
-    }
-    let screen = ui.ctx.screen;
-    // With its light and shadow.
-    let seen = zoomed(r, r.center(), 1.0 + if t.framed { ZOOM_FRAMED } else { ZOOM }).expand(34.0);
-    let top = ui.clip.min.y.max(screen.min.y + GAP + BAR);
-    let (left, right) = (ui.clip.min.x, ui.clip.max.x);
-    let free = seen.min.x >= left && seen.min.y >= top && seen.max.x <= right && seen.max.y <= screen.max.y - TABS - GAP;
-    if free {
-        return None;
-    }
-    // From the edge it is under to its own.
-    let clip = Rect {
-        min: vec2(left + (seen.min.x - left).min(0.0) * out, top + (seen.min.y - top).min(0.0) * out),
-        max: vec2(right + (seen.max.x - right).max(0.0) * out, screen.max.y),
-    };
-    Some((ui.ctx.layer(Id::new("lifted tile"), Order::Raised), clip))
+    arrive::piece(ui, r, |ui| draw_tile(ui, id, r, t))
 }
 
 /// It is the one under the pointer, see [`before_tiles`].
@@ -580,9 +580,10 @@ fn draw_tile(ui: &mut Ui, id: Id, r: Rect, t: &TileView) -> (Response, TileClick
     // It jumps at the pointer and swings a little, and goes back calmly.
     let spring = if near { Tuning::new(0.42, 0.48) } else { Tuning::new(0.36, 0.72) };
     let grown = ui.ctx.animate_bool(id.with("zoom"), near, spring);
-    let zoom = 1.0 + grown * if t.framed { ZOOM_FRAMED } else { ZOOM };
+    let most = if t.framed { ZOOM_FRAMED } else { ZOOM };
+    let zoom = 1.0 + grown * most;
     // All of the tile is laid out in `place` and seen `zoom` times as large.
-    let place = r;
+    let place = aside(ui, r, most, grown);
     let r = zoomed(place, place.center(), zoom);
     let body = Response { rect: place, ..ui.interact(id, r, Sense::Click) };
     let mut clicks = TileClicks { open: body.clicked, ..Default::default() };

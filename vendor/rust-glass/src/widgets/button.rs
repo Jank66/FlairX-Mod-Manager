@@ -1,5 +1,6 @@
 //! Buttons, button groups, split buttons and links.
 
+use crate::ImageId;
 use crate::accessibility::Role;
 use crate::animation::Tuning;
 use crate::color::Color;
@@ -52,6 +53,7 @@ pub enum ButtonSize {
 pub struct Button<'a> {
     label: &'a str,
     icon: Option<Icon>,
+    image: Option<(ImageId, Vec2)>,
     kind: ButtonKind,
     size: ButtonSize,
     corner: Corner,
@@ -67,6 +69,7 @@ impl<'a> Button<'a> {
         Self {
             label,
             icon: None,
+            image: None,
             kind: ButtonKind::Glass,
             size: ButtonSize::Regular,
             corner: Corner::Capsule,
@@ -79,6 +82,12 @@ impl<'a> Button<'a> {
     /// Round button with only an icon.
     pub fn icon_only(icon: Icon) -> Self {
         Self { icon: Some(icon), ..Self::new("") }
+    }
+    /// Shows a picture of this size in the place of the icon, in its own
+    /// colors and proportions. Without an icon it has no place.
+    pub fn image(mut self, image: Option<(ImageId, Vec2)>) -> Self {
+        self.image = image;
+        self
     }
     /// Shows `icon` before the label.
     pub fn icon(mut self, icon: Icon) -> Self {
@@ -243,7 +252,14 @@ impl Widget for Button<'_> {
         let mut x = c.x - total * 0.5;
         let mut p = ui.painter();
         if let Some(i) = self.icon {
-            p.icon(vec2(x + iw * gel.scale * 0.5, c.y), icon_size * gel.scale, i, color);
+            let (at, size) = (vec2(x + iw * gel.scale * 0.5, c.y), icon_size * gel.scale);
+            match self.image {
+                Some((image, own)) => {
+                    let place = Rect::from_center_size(at, own * (size / own.x.max(own.y).max(1.0)));
+                    p.image(place, 0.0, image, Rect::from_min_size(Vec2::ZERO, vec2(1.0, 1.0)), Color::WHITE);
+                }
+                None => p.icon(at, size, i, color),
+            }
             x += (iw + gap) * gel.scale;
         }
         if let Some(t) = &text {

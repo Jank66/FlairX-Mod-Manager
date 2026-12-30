@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+use crate::update::{self, Source};
 use crate::error::Result;
 use crate::fsx::{self, contains_ci};
 use crate::game::Game;
@@ -114,6 +115,14 @@ pub struct Settings {
     pub game_banana_auto_update_enabled: bool,
     pub game_banana_auto_update_interval_days: i32,
     pub game_banana_last_auto_update: String,
+    /// Where new versions are looked for first: `GitHub` or `GitLab`.
+    pub update_source: String,
+    /// The page that says where they are, and the addresses.
+    pub update_page: String,
+    pub update_github: String,
+    pub update_gitlab: String,
+    /// What the page said last.
+    pub update_said: Vec<String>,
     /// The update the user does not want to hear of.
     pub skipped_version: Option<String>,
     pub hide_broken_mods: bool,
@@ -233,6 +242,11 @@ impl Default for Settings {
             gamepad_mod_favorite_button: "XB Y".into(),
             gamepad_hotkeys_button: "XB RS".into(),
             overlay_hotkeys_side: "Right".into(),
+            update_source: "GitHub".into(),
+            update_page: update::PAGE.into(),
+            update_github: update::default_address(Source::GitHub),
+            update_gitlab: update::default_address(Source::GitLab),
+            update_said: Vec::new(),
             gamepad_vibrate_on_navigation: false,
             overlay_last_category_path: None,
             overlay_last_mod_index: -1,

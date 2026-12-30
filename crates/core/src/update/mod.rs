@@ -1,15 +1,17 @@
-//! Updates of the program itself, from GitLab releases. There is no separate
+//! Updates of the program itself, from the releases on GitHub and GitLab: one
+//! is asked first, the other is there in case. There is no separate
 //! updater. The new version is unpacked beside the program, tried, and then
 //! puts itself in the place of the old one, see [`swap`].
 
 mod changes;
 mod from_v4;
+mod places;
 mod swap;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Error, IoContext, Result};
@@ -22,9 +24,32 @@ use crate::{APP_VERSION, fsx, net};
 pub use changes::Change;
 pub use from_v4::{LAUNCHER as V4_LAUNCHER, PACKAGE as V4_PACKAGE, PROGRAM as V4_PROGRAM};
 pub use swap::{EXE, MANIFEST, finish, start_staged};
+pub use places::{PAGE, Said, default_address, field};
 use swap::{discard, start};
 
-const RELEASES: &str = "https://gitlab.com/api/v4/projects/Jank8%2Fflairx-mod-manager/releases?per_page=100";
+/// Where releases come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    GitHub,
+    GitLab,
+}
+
+impl Source {
+    /// Their names, as the settings have them.
+    pub const NAMES: [&str; 2] = ["GitHub", "GitLab"];
+
+    /// The one to ask first.
+    pub fn of(s: &Settings) -> Self {
+        if s.update_source.eq_ignore_ascii_case(Self::NAMES[1]) { Self::GitLab } else { Self::GitHub }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Self::GitHub => Self::GitLab,
+            Self::GitLab => Self::GitHub,
+        }
+    }
+}
 
 /// The archives of a release, by system.
 pub const WINDOWS_PACKAGE: &str = "FlairX-Mod-Manager-windows.zip";
@@ -94,27 +119,74 @@ fn pick(releases: &Value, have: &str, package: &str, text: impl Fn(&str) -> Resu
     Ok(Some(Release { version: version.to_owned(), changes, url, sha256 }))
 }
 
+/// The list of releases at `url`. That of GitHub is put as GitLab has it.
+fn list(url: &str) -> Result<Value> {
+    let mut all: Value = net::json(url)?;
+    for r in all.as_array_mut().into_iter().flatten().filter(|r| r["assets"].is_array()) {
+        *r = from_github(r);
+    }
+    Ok(all)
+}
+
+fn from_github(r: &Value) -> Value {
+    let files = r["assets"].as_array().into_iter().flatten();
+    let links: Vec<Value> = files.map(|a| json!({ "name": a["name"], "url": a["browser_download_url"] })).collect();
+    json!({
+        "tag_name": r["tag_name"],
+        "description": r["body"],
+        "released_at": r["published_at"],
+        "upcoming_release": r["draft"] == true || r["prerelease"] == true,
+        "assets": { "links": links },
+    })
+}
+
+/// Asks `first`, and the other one if that does not answer or has nothing.
+fn ask<T>(first: Source, at: impl Fn(Source) -> Result<Option<T>>) -> Result<Option<T>> {
+    let one = at(first);
+    if let Err(e) = &one {
+        log::warn!("releases on {first:?}: {e}");
+    }
+    if matches!(one, Ok(Some(_))) {
+        return one;
+    }
+    match (one, at(first.other())) {
+        (_, Ok(Some(found))) => Ok(Some(found)),
+        // One of them knows that there is nothing.
+        (Ok(None), Err(e)) => {
+            log::warn!("releases on {:?}: {e}", first.other());
+            Ok(None)
+        }
+        (_, Ok(None)) => Ok(None),
+        (one, Err(_)) => one,
+    }
+}
+
 /// The release this program should be replaced with, if there is one.
-pub fn check() -> Result<Option<Release>> {
+pub fn check(s: &Settings) -> Result<Option<Release>> {
+    at_each(s, check_at)
+}
+
+fn at_each(s: &Settings, at: impl Fn(&str) -> Result<Option<Release>>) -> Result<Option<Release>> {
     // Tests with the real program have a server of their own.
-    let url = std::env::var("FLAIRX_RELEASES").ok().filter(|_| cfg!(debug_assertions));
-    check_at(url.as_deref().unwrap_or(RELEASES))
+    if let Some(url) = std::env::var("FLAIRX_RELEASES").ok().filter(|_| cfg!(debug_assertions)) {
+        return at(&url);
+    }
+    ask(Source::of(s), |source| at(&places::releases(s, source)))
 }
 
 pub fn check_at(url: &str) -> Result<Option<Release>> {
-    pick(&net::json(url)?, APP_VERSION, PACKAGE, net::text)
+    pick(&list(url)?, APP_VERSION, PACKAGE, net::text)
 }
 
 /// The newest release even if this program is that version already, to put it
 /// in place once more. An older one is not offered.
-pub fn check_again() -> Result<Release> {
-    let url = std::env::var("FLAIRX_RELEASES").ok().filter(|_| cfg!(debug_assertions));
-    check_again_at(url.as_deref().unwrap_or(RELEASES))
+pub fn check_again(s: &Settings) -> Result<Release> {
+    at_each(s, check_again_at)?.ok_or_else(|| Error::Gone(format!("FlairX {APP_VERSION}")))
 }
 
-pub fn check_again_at(url: &str) -> Result<Release> {
-    let newest = pick(&net::json(url)?, "0", PACKAGE, net::text)?;
-    newest.filter(|r| !is_newer(&r.version, APP_VERSION)).ok_or_else(|| Error::Gone("gitlab.com".into()))
+pub fn check_again_at(url: &str) -> Result<Option<Release>> {
+    let newest = pick(&list(url)?, "0", PACKAGE, net::text)?;
+    Ok(newest.filter(|r| !is_newer(&r.version, APP_VERSION)))
 }
 
 /// What is wrong with a published release, for whoever publishes it: whether
@@ -229,7 +301,6 @@ pub fn clean_up(paths: &Paths) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn versions() {
@@ -276,6 +347,35 @@ mod tests {
         let bare = json!([release("7.0", &[WINDOWS_PACKAGE])]);
         assert!(pick(&bare, "5.3.0", WINDOWS_PACKAGE, sums).is_err());
         assert!(pick(&list, "5.3.0", WINDOWS_PACKAGE, |_| Ok("A".repeat(64))).is_err());
+    }
+
+    #[test]
+    fn releases_of_github() {
+        let file = |n: &str| json!({ "name": n, "browser_download_url": format!("https://github.com/{n}") });
+        let release = |tag: &str, draft: bool, early: bool| {
+            from_github(&json!({ "tag_name": tag, "body": "- new", "published_at": "2026-12-30T10:00:00Z",
+                "draft": draft, "prerelease": early, "assets": [file(WINDOWS_PACKAGE), file(CHECKSUMS)] }))
+        };
+        let list = json!([release("9.0", true, false), release("8.0", false, true), release("v7.0", false, false)]);
+        let r = pick(&list, "5.3.0", WINDOWS_PACKAGE, sums).unwrap().unwrap();
+        assert_eq!((&*r.version, r.url), ("7.0", format!("https://github.com/{WINDOWS_PACKAGE}")));
+        assert_eq!((&*r.changes[0].date, r.changes.len()), ("2026-12-30", 1));
+    }
+
+    #[test]
+    fn the_other_source_steps_in() {
+        let gone = || Err(Error::Gone("x".into()));
+        for first in [Source::GitHub, Source::GitLab] {
+            let run = |one: fn() -> Result<Option<u8>>, two: fn() -> Result<Option<u8>>| {
+                ask(first, |source| if source == first { one() } else { two() })
+            };
+            assert_eq!(run(|| Ok(Some(1)), || panic!("not asked")).unwrap(), Some(1));
+            assert_eq!(run(|| Ok(None), || Ok(Some(2))).unwrap(), Some(2));
+            assert_eq!(run(|| Ok(None), || Err(Error::Gone("x".into()))).unwrap(), None);
+            assert_eq!(run(|| Err(Error::Gone("x".into())), || Ok(Some(2))).unwrap(), Some(2));
+            assert_eq!(run(|| Err(Error::Gone("x".into())), || Ok(None)).unwrap(), None);
+        }
+        assert!(ask::<u8>(Source::GitHub, |_| gone()).is_err());
     }
 
     #[test]

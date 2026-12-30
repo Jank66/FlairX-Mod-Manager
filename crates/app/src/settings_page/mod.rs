@@ -95,6 +95,8 @@ pub struct SettingsPage {
     asks_for_admin: bool,
     /// What is looked for among the settings.
     pub search: String,
+    /// The files in `Assets/Logos`, once they were looked for.
+    logos: Option<Vec<PathBuf>>,
 }
 
 impl SettingsPage {
@@ -121,6 +123,21 @@ impl SettingsPage {
 }
 
 impl Shell {
+    /// The logo of a service: `NAME.svg` in `Assets/Logos`, or `NAME-dark.svg`
+    /// where it is `on_dark`. It is shown as it is. Without one an icon of ours
+    /// takes its place.
+    pub fn logo(&mut self, ctx: &Context, name: &str, on_dark: bool) -> c::Picture {
+        let logos = self.settings_page.logos.get_or_insert_with(|| {
+            let dir = std::fs::read_dir(self.engine.paths().assets().join("Logos"));
+            dir.into_iter().flatten().flatten().map(|e| e.path()).collect()
+        });
+        let find = |name: &str| logos.iter().find(|p| p.file_name().is_some_and(|f| f.eq_ignore_ascii_case(name)));
+        let dark = on_dark.then(|| find(&format!("{name}-dark.svg"))).flatten();
+        let file = dark.or_else(|| find(&format!("{name}.svg")))?.clone();
+        // As large as the icon of a button, so it is sharp.
+        self.pics.file(ctx, &file, (17.0 * ctx.pixels_per_point).ceil() as u32)
+    }
+
     pub fn settings_page(&mut self, ctx: &mut Context, area: Rect) {
         let lang = self.lang.clone();
         let body = Rect { min: vec2(area.min.x + GAP, 0.0), max: vec2(area.max.x - GAP, area.max.y) };

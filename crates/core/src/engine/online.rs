@@ -433,11 +433,22 @@ impl Engine {
         self.0.release.lock().clone()
     }
 
+    /// Takes over the addresses of the page of FlairX.
+    pub(super) fn ask_where_updates_are(&self) {
+        match update::Said::ask(&self.settings()) {
+            Ok(said) => self.edit(|s| said.apply(s)),
+            Err(e) => log::warn!("the page of FlairX: {e}"),
+        }
+    }
+
     pub fn check_release(&self) {
         let e = self.clone();
         std::thread::spawn(move || {
             let lang = e.lang();
-            match update::check() {
+            match {
+                e.ask_where_updates_are();
+                update::check(&e.settings())
+            } {
                 Ok(None) => e.notify(NoticeKind::Info, lang.format("update.up_to_date", &[&crate::APP_VERSION])),
                 Ok(r) => {
                     *e.0.release.lock() = r;
@@ -465,7 +476,11 @@ impl Engine {
     /// The same with the newest version even if that is this one, for
     /// whoever has broken files.
     pub fn force_release(&self, restart: impl Fn() + Send + Sync + 'static) {
-        self.install_release(crate::APP_VERSION, update::check_again, restart);
+        let e = self.clone();
+        self.install_release(crate::APP_VERSION, move || {
+            e.ask_where_updates_are();
+            update::check_again(&e.settings())
+        }, restart);
     }
 
     fn install_release(

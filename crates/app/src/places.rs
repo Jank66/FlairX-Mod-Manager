@@ -54,6 +54,11 @@ const SETTINGS: [(Tab, &[(&str, &str)]); 11] = [
         ("settings.as_admin", "settings.as_admin_about"),
         ("settings.skip_xxmi_launcher", "settings.skip_xxmi_launcher_about"),
         ("update.updates", "update.check_for_updates"),
+        ("update.source", "update.source_about"),
+        ("update.page", "update.page_about"),
+        ("update.github", ""),
+        ("update.gitlab", ""),
+        ("update.official", "update.official_about"),
         ("update.force", "update.force_about"),
     ]),
     (Tab::Library, &[
